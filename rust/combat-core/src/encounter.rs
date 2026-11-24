@@ -194,6 +194,7 @@ pub struct EncounterRun {
     pub(crate) all_players_dead: bool,
     pub(crate) operations: Vec<Value>,
     pub(crate) max_enrage: f64,
+    rating_powers: combat_math::RatingPowers,
     trigger_snapshot: Vec<UnitId>,
     blaze: Ability,
     bloom: Ability,
@@ -262,6 +263,7 @@ impl EncounterRun {
             all_players_dead: false,
             operations: vec![],
             max_enrage: 0.0,
+            rating_powers: combat_math::RatingPowers::default(),
             trigger_snapshot: Vec::new(),
             blaze: Ability::proc("blaze"),
             bloom: Ability::proc("bloom"),
@@ -1303,7 +1305,9 @@ impl EncounterRun {
             .units
             .pair_mut(source, target)
             .ok_or("Invalid attack identities")?;
-        combat_math::attack(source, target, effect, &mut self.rng)
+        combat_math::attack_with_power(source, target, effect, &mut self.rng, |v| {
+            self.rating_powers.power(v)
+        })
     }
     pub(crate) fn record_attack(
         &mut self,
@@ -1994,6 +1998,34 @@ pub fn encounter_trace(cases: &[EncounterCase], data: Rc<DefinitionSet>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mana_history_records_initial_false_and_transitions_for_shared_names() {
+        let mut run = test_run();
+        let player = run.players[0];
+        let other = run.enemies.as_ref().unwrap()[0];
+        let name = run.unit(player).hrid.clone();
+        run.unit_mut(other).hrid.clone_from(&name);
+        let mut result = crate::result::SimResult::new(None, None, 1);
+        for (id, out, time, expected) in [
+            (player, false, 1.0, json!([false, 0, 0])),
+            (other, false, 2.0, json!([false, 0, 0])),
+            (player, true, 3.0, json!([true, 3.0, 0])),
+            (other, true, 8.0, json!([true, 3.0, 0])),
+            (other, false, 12.0, json!([false, 3.0, 9.0])),
+            (player, false, 14.0, json!([false, 3.0, 9.0])),
+        ] {
+            result.apply(ResultOp::Oom(id, out), &run.units, time, &run.data);
+            let entry = &result.value["playerRanOutOfManaTime"][&name];
+            let actual = json!([
+                entry["isOutOfMana"],
+                entry["startTimeForOutOfMana"],
+                entry["totalTimeForOutOfMana"]
+            ]);
+            assert_eq!(actual.to_string(), expected.to_string());
+        }
+        assert_eq!(result.value["playerRanOutOfMana"][&name], true);
+    }
 
     #[test]
     fn attack_index_follows_the_heap_after_cancels_and_pops() {

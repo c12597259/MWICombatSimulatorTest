@@ -196,20 +196,30 @@ buff_kinds! {
     Threat => "threat",
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct BuffBoostGroup {
-    values: smallvec::SmallVec<[(f64, f64); 2]>,
+    first: usize,
+    last: usize,
     total: (f64, f64),
+}
+
+struct OrderedBoost {
+    ratio: f64,
+    flat: f64,
+    next: usize,
 }
 
 struct BuffBoosts {
     groups: [BuffBoostGroup; BUFF_KIND_COUNT],
+    // One shared inline buffer; zero is the end of a group's one-based chain.
+    entries: smallvec::SmallVec<[OrderedBoost; 32]>,
 }
 
 impl BuffBoosts {
     fn new(buffs: &[BuffEntry], shrines: Option<[f64; 5]>) -> Self {
         let mut index = Self {
-            groups: std::array::from_fn(|_| BuffBoostGroup::default()),
+            groups: [BuffBoostGroup::default(); BUFF_KIND_COUNT],
+            entries: smallvec::SmallVec::new(),
         };
         // Preserve JS property order within each type. Keep individual values:
         // levels, evasion and resistances must not use a pre-summed boost.
@@ -240,13 +250,29 @@ impl BuffBoosts {
 
     fn push(&mut self, kind: BuffKind, ratio: f64, flat: f64) {
         let group = &mut self.groups[kind as usize];
-        group.values.push((ratio, flat));
+        let index = self.entries.len() + 1;
+        if group.last == 0 {
+            group.first = index;
+        } else {
+            self.entries[group.last - 1].next = index;
+        }
+        self.entries.push(OrderedBoost {
+            ratio,
+            flat,
+            next: 0,
+        });
+        group.last = index;
         group.total.0 += ratio;
         group.total.1 += flat;
     }
 
     fn get(&self, kind: BuffKind) -> impl Iterator<Item = (f64, f64)> + '_ {
-        self.groups[kind as usize].values.iter().copied()
+        let mut next = self.groups[kind as usize].first;
+        std::iter::from_fn(move || {
+            let entry = self.entries.get(next.checked_sub(1)?)?;
+            next = entry.next;
+            Some((entry.ratio, entry.flat))
+        })
     }
 
     fn total(&self, kind: BuffKind) -> (f64, f64) {
@@ -1157,6 +1183,27 @@ mod tests {
             buffs.iter().map(|b| b.key.as_str()).collect::<Vec<_>>(),
             ["0", "2", "10", "4294967294", "tail", "01", "4294967295"]
         );
+    }
+
+    #[test]
+    fn ordered_boosts_survive_interleaved_groups_and_inline_buffer_spill() {
+        let mut boosts = BuffBoosts::new(&[], None);
+        for n in 0..72 {
+            let kind = if n % 3 == 0 {
+                BuffKind::Evasion
+            } else {
+                BuffKind::Armor
+            };
+            boosts.push(kind, f64::from(n), -f64::from(n));
+        }
+        for (kind, evasion) in [(BuffKind::Evasion, true), (BuffKind::Armor, false)] {
+            let expected: Vec<_> = (0..72)
+                .filter(|n| (n % 3 == 0) == evasion)
+                .map(|n| (f64::from(n), -f64::from(n)))
+                .collect();
+            assert_eq!(boosts.get(kind).collect::<Vec<_>>(), expected);
+        }
+        assert_eq!(boosts.get(BuffKind::Damage).count(), 0);
     }
 
     #[test]

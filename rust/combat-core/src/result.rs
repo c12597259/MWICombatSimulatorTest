@@ -122,8 +122,48 @@ impl AttackCounts {
     }
 }
 
+type NamedTotals<T> = IndexMap<String, T, rustc_hash::FxBuildHasher>;
+
+fn named_total<'a, T: Default>(map: &'a mut NamedTotals<T>, name: &str) -> &'a mut T {
+    let index = map
+        .get_index_of(name)
+        .unwrap_or_else(|| map.insert_full(name.to_owned(), T::default()).0);
+    map.get_index_mut(index).unwrap().1
+}
+
+#[derive(Default)]
+struct ResourceTotals(NamedTotals<NamedTotals<f64>>);
+
+impl ResourceTotals {
+    fn add(&mut self, unit: &str, label: &str, amount: f64) {
+        let total = named_total(named_total(&mut self.0, unit), label);
+        // An overflow was a JSON null; its next increment starts from zero.
+        *total = if total.is_finite() { *total } else { 0.0 } + amount;
+    }
+
+    fn to_json(&self) -> Value {
+        Value::Object(
+            self.0
+                .iter()
+                .map(|(unit, labels)| {
+                    let totals = labels
+                        .iter()
+                        .map(|(label, n)| (label.clone(), json!(n)))
+                        .collect();
+                    (unit.clone(), Value::Object(totals))
+                })
+                .collect(),
+        )
+    }
+}
+
 pub struct SimResult {
+    hp: ResourceTotals,
+    mp: ResourceTotals,
+    hp_spent: ResourceTotals,
+    consumables: ResourceTotals,
     attacks: AttackCounts,
+    last_oom: IndexMap<String, bool, rustc_hash::FxBuildHasher>,
     pub value: Value,
 }
 fn increment(root: &mut Value, keys: &[&str], amount: f64) {
@@ -162,16 +202,30 @@ impl SimResult {
         Self {
             value,
             attacks: AttackCounts::default(),
+            last_oom: IndexMap::default(),
+            hp: ResourceTotals::default(),
+            mp: ResourceTotals::default(),
+            hp_spent: ResourceTotals::default(),
+            consumables: ResourceTotals::default(),
         }
     }
+    fn write_resources(&self, value: &mut Value) {
+        value["hitpointsGained"] = self.hp.to_json();
+        value["manapointsGained"] = self.mp.to_json();
+        value["hitpointsSpent"] = self.hp_spent.to_json();
+        value["consumablesUsed"] = self.consumables.to_json();
+    }
+
     pub(crate) fn snapshot(&self) -> Value {
         let mut value = self.value.clone();
+        self.write_resources(&mut value);
         value["attacks"] = self.attacks.to_json();
         value
     }
 
     pub(crate) fn take_value(&mut self) -> Value {
         let mut value = std::mem::take(&mut self.value);
+        self.write_resources(&mut value);
         value["attacks"] = std::mem::take(&mut self.attacks).to_json();
         value
     }
@@ -236,24 +290,23 @@ impl SimResult {
                     self.alive(name, false, time);
                 }
             }
-            ResultOp::Consume(_, item) => {
-                increment(&mut self.value, &["consumablesUsed", name, item], 1.0)
-            }
-            ResultOp::Hp(_, label, amount)
-            | ResultOp::Mp(_, label, amount)
-            | ResultOp::HpSpent(_, label, amount) => {
-                let field = match op {
-                    ResultOp::Hp(..) => "hitpointsGained",
-                    ResultOp::Mp(..) => "manapointsGained",
-                    _ => "hitpointsSpent",
-                };
-                increment(
-                    &mut self.value,
-                    &[field, name, label],
-                    finite_amount(amount),
-                );
+            ResultOp::Consume(_, item) => self.consumables.add(name, item, 1.0),
+            ResultOp::Hp(_, label, amount) => self.hp.add(name, label, finite_amount(amount)),
+            ResultOp::Mp(_, label, amount) => self.mp.add(name, label, finite_amount(amount)),
+            ResultOp::HpSpent(_, label, amount) => {
+                self.hp_spent.add(name, label, finite_amount(amount))
             }
             ResultOp::Oom(_, out) => {
+                // A repeated observation leaves both timestamps and totals unchanged.
+                // Key by HRID as the public statistics do, including duplicate names.
+                if let Some(previous) = self.last_oom.get_mut(name) {
+                    if *previous == out {
+                        return;
+                    }
+                    *previous = out;
+                } else {
+                    self.last_oom.insert(name.to_owned(), out);
+                }
                 if out {
                     self.value["playerRanOutOfMana"][name] = json!(true);
                 }
@@ -381,6 +434,27 @@ mod tests {
             increment(&mut legacy, &[source, target, ability, &damage], 1.0);
             counts.record(source, target, ability, hit);
             assert_eq!(counts.to_json().to_string(), legacy.to_string());
+        }
+    }
+
+    #[test]
+    fn resource_totals_match_json_at_each_update_including_overflow() {
+        let mut typed = ResourceTotals::default();
+        let mut reference = json!({});
+        for (unit, label, amount) in [
+            ("p2", "regen", -0.0),
+            ("p1", "cast", 0.25),
+            ("p2", "cast", 5.0),
+            ("p1", "regen", f64::MAX),
+            ("p1", "regen", f64::MAX),
+            ("p1", "regen", 1.5),
+            ("p2", "regen", 1e16),
+            ("p2", "regen", 1.0),
+            ("p2", "regen", -1e16),
+        ] {
+            typed.add(unit, label, amount);
+            increment(&mut reference, &[unit, label], amount);
+            assert_eq!(typed.to_json().to_string(), reference.to_string());
         }
     }
 

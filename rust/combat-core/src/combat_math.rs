@@ -58,11 +58,47 @@ pub struct AttackResult {
     pub mana_leech_mana: f64,
     pub is_crit: bool,
 }
+pub(crate) struct RatingPowers {
+    // An all-zero entry is already the correct answer for positive zero.
+    entries: [(u64, f64); 128],
+}
+
+impl Default for RatingPowers {
+    fn default() -> Self {
+        Self {
+            entries: [(0, 0.0); 128],
+        }
+    }
+}
+
+impl RatingPowers {
+    pub(crate) fn power(&mut self, rating: f64) -> f64 {
+        let bits = rating.to_bits();
+        let folded = bits as u32 ^ (bits >> 32) as u32;
+        let slot = (folded.wrapping_mul(0x9e37_79b9) >> 25) as usize;
+        let entry = &mut self.entries[slot];
+        if entry.0 != bits {
+            *entry = (bits, js_pow_1p4(rating));
+        }
+        entry.1
+    }
+}
+
 pub fn attack(
     source: &mut RuntimeUnit,
     target: &mut RuntimeUnit,
     effect: Option<&AbilityEffect>,
     rng: &mut CombatRng,
+) -> Result<AttackResult, String> {
+    attack_with_power(source, target, effect, rng, js_pow_1p4)
+}
+
+pub(crate) fn attack_with_power(
+    source: &mut RuntimeUnit,
+    target: &mut RuntimeUnit,
+    effect: Option<&AbilityEffect>,
+    rng: &mut CombatRng,
+    mut power: impl FnMut(f64) -> f64,
 ) -> Result<AttackResult, String> {
     let s = &source.attributes.details;
     let t = &target.attributes.details;
@@ -155,7 +191,8 @@ pub fn attack(
     if source.weakened {
         accuracy = accuracy - source.weaken_percentage * accuracy;
     }
-    let hit_chance = js_pow_1p4(accuracy) / (js_pow_1p4(accuracy) + js_pow_1p4(evasion));
+    let attack_power = power(accuracy);
+    let hit_chance = attack_power / (attack_power + power(evasion));
     let crit_chance = (if style == "/combat_styles/ranged" {
         0.3 * hit_chance
     } else {
@@ -211,8 +248,8 @@ pub fn attack(
         0.0
     };
     let retaliation = if target_stats.retaliation > 0.0 {
-        let chance = js_pow_1p4(t.smash_accuracy_rating)
-            / (js_pow_1p4(t.smash_accuracy_rating) + js_pow_1p4(s.smash_evasion_rating));
+        let retaliation_power = power(t.smash_accuracy_rating);
+        let chance = retaliation_power / (retaliation_power + power(s.smash_evasion_rating));
         if chance > rng.next_f64() {
             let resistance = if s.total_armor > 0.0 {
                 s.total_armor / (1.0 + target_stats.armor_penetration)
@@ -349,4 +386,29 @@ pub fn math_trace(cases: &[MathCase]) -> Result<Value, String> {
         });
     }
     Ok(json!(result))
+}
+
+#[cfg(test)]
+mod rating_power_tests {
+    use super::*;
+
+    #[test]
+    fn cached_values_keep_the_original_bits_across_collisions() {
+        let mut cache = RatingPowers::default();
+        let mut inputs = vec![
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::from_bits(0x7ff8_0000_0000_0042),
+            f64::from_bits(1),
+            f64::MAX,
+        ];
+        inputs.extend((1..=512).map(|n| f64::from(n) / 3.0));
+        for &input in inputs.iter().chain(inputs.iter().rev()) {
+            assert_eq!(cache.power(input).to_bits(), js_pow_1p4(input).to_bits());
+        }
+    }
 }

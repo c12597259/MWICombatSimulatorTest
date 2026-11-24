@@ -79,9 +79,32 @@ impl<T: TimedEvent> CompatEventQueue<T> {
             self.uncount(last.pending_attack_slot());
             return Some(last);
         }
-        let root = std::mem::replace(&mut self.heap[0], last);
+        // Choose exactly the same path as sort_down, including left-first ties.
+        // Insert the last event once and shift each ancestor up one level.
+        let mut index = 0;
+        loop {
+            let left = 2 * index + 1;
+            if left >= self.heap.len() {
+                break;
+            }
+            let right = left + 1;
+            let best =
+                if right < self.heap.len() && self.heap[right].time() < self.heap[left].time() {
+                    right
+                } else {
+                    left
+                };
+            if last.time() <= self.heap[best].time() {
+                break;
+            }
+            index = best;
+        }
+        let mut root = std::mem::replace(&mut self.heap[index], last);
+        while index > 0 {
+            index = (index - 1) / 2;
+            root = std::mem::replace(&mut self.heap[index], root);
+        }
         self.uncount(root.pending_attack_slot());
-        self.sort_down(0);
         Some(root)
     }
 
