@@ -10,6 +10,7 @@ struct DataEnvelope {
 }
 
 pub struct DefinitionSet {
+    pub(crate) strings: std::rc::Rc<crate::interner::InternTable>,
     source_hash: String,
     definitions: Value,
 }
@@ -39,6 +40,7 @@ impl DefinitionSet {
             }
         }
         Ok(Self {
+            strings: crate::interner::InternTable::definitions(&envelope.definitions),
             source_hash: envelope.source_sha256,
             definitions: envelope.definitions,
         })

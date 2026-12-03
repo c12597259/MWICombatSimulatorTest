@@ -175,6 +175,7 @@ pub struct EncounterCase {
     pub scheduled: Vec<ScheduledEvent>,
 }
 pub struct EncounterRun {
+    pub(crate) strings: Rc<crate::interner::Interner>,
     pub(crate) full: Option<crate::simulation::SimulationState>,
     pub(crate) tracing: bool,
     pub(crate) retain_unit_history: bool,
@@ -243,7 +244,12 @@ impl EncounterRun {
             }
         }
         let rng = CombatRng::new(case.seed);
+        let strings = Rc::new(crate::interner::Interner::new(data.strings.clone()));
+        for unit in units.iter_mut() {
+            unit.hid = strings.intern(&unit.hrid);
+        }
         let mut run = Self {
+            strings,
             full: None,
             tracing: false,
             retain_unit_history: true,
@@ -962,15 +968,15 @@ impl EncounterRun {
             cd /= 1.0 + food_haste;
         }
         self.at(EventKind::Cooldown, self.time + cd, None)?;
-        self.emit(ResultOp::Consume(id, &item.hrid));
+        self.emit(ResultOp::Consume(id, item.hid));
         if item.recovery == 0.0 {
             if item.hp > 0.0 {
                 let value = self.unit_mut(id).add_hp(item.hp);
-                self.emit(ResultOp::Hp(id, &item.hrid, value));
+                self.emit(ResultOp::Hp(id, item.hid, value));
             }
             if item.mp > 0.0 {
                 let value = self.unit_mut(id).add_mp(item.mp);
-                self.emit(ResultOp::Mp(id, &item.hrid, value));
+                self.emit(ResultOp::Mp(id, item.hid, value));
                 if self.unit(id).out_of_mana {
                     self.at(EventKind::Await, self.time, Some(id))?;
                 }
@@ -1011,13 +1017,13 @@ impl EncounterRun {
             let value = self
                 .unit_mut(id)
                 .add_hp(combat_math::tick_value(item.hp, ticks, tick));
-            self.emit(ResultOp::Hp(id, &item.hrid, value));
+            self.emit(ResultOp::Hp(id, item.hid, value));
         }
         if item.mp > 0.0 {
             let value = self
                 .unit_mut(id)
                 .add_mp(combat_math::tick_value(item.mp, ticks, tick));
-            self.emit(ResultOp::Mp(id, &item.hrid, value));
+            self.emit(ResultOp::Mp(id, item.hid, value));
             if self.unit(id).out_of_mana {
                 self.at(EventKind::Await, self.time, Some(id))?;
             }
@@ -1041,7 +1047,7 @@ impl EncounterRun {
         self.emit(ResultOp::Attack {
             source,
             target,
-            ability: "damageOverTime",
+            ability: 2,
             hit: Hit::Damage(damage),
         });
         if tick < ticks {
@@ -1065,9 +1071,9 @@ impl EncounterRun {
             let hp = (details.max_hitpoints * details.combat_stats.hp_regen_per10).floor();
             let mp = (details.max_manapoints * details.combat_stats.mp_regen_per10).floor();
             let hp = self.unit_mut(id).add_hp(hp);
-            self.emit(ResultOp::Hp(id, "regen", hp));
+            self.emit(ResultOp::Hp(id, 3, hp));
             let mp = self.unit_mut(id).add_mp(mp);
-            self.emit(ResultOp::Mp(id, "regen", mp));
+            self.emit(ResultOp::Mp(id, 3, mp));
             if self.unit(id).out_of_mana {
                 self.at(EventKind::Await, self.time, Some(id))?;
             }
@@ -1153,25 +1159,7 @@ impl EncounterRun {
                             full.result
                                 .alive(&format!("#{}", zone.killed - 1), false, self.time);
                             if zone.killed > zone.max_waves {
-                                if let Some(start) = full.result.value["timeSpentAlive"]
-                                    .as_array()
-                                    .unwrap()
-                                    .iter()
-                                    .find(|entry| entry["name"] == "#1")
-                                    .and_then(|entry| entry["spawnedAt"].as_f64())
-                                {
-                                    let elapsed = self.time - start;
-                                    for key in ["minDungenonTime", "maxDungenonTime"] {
-                                        let previous = full.result.value[key].as_f64().unwrap();
-                                        if previous == 0.0
-                                            || (key == "minDungenonTime" && previous > elapsed)
-                                            || (key == "maxDungenonTime" && previous < elapsed)
-                                        {
-                                            full.result.value[key] = json!(elapsed);
-                                        }
-                                    }
-                                }
-                                full.result.value["lastDungeonFinishTime"] = json!(self.time);
+                                full.result.dungeon_finished(self.time);
                             }
                         }
                     }
@@ -1207,8 +1195,11 @@ impl EncounterRun {
                 .is_some_and(|full| full.zone.as_ref().is_some_and(|zone| zone.dungeon))
             {
                 let full = self.full.as_mut().unwrap();
-                full.result.value["wipeEvents"].as_array_mut().unwrap().push(json!({"simulationTime":self.time,"logs":&full.logs,"wave":full.zone.as_ref().unwrap().killed-1,"timestamp":"runtime-clock"}));
-                full.logs.clear();
+                full.result.wipe_events.push(crate::result::WipeRecord {
+                    simulation_time: self.time,
+                    logs: full.logs.drain(..).collect(),
+                    wave: full.zone.as_ref().unwrap().killed - 1,
+                });
                 for kind in [
                     EventKind::Attack,
                     EventKind::Cast,
@@ -1313,7 +1304,7 @@ impl EncounterRun {
         &mut self,
         source: UnitId,
         target: UnitId,
-        ability: &str,
+        ability: u32,
         result: &AttackResult,
     ) {
         self.emit(ResultOp::Attack {
@@ -1336,10 +1327,10 @@ impl EncounterRun {
         logs: bool,
     ) {
         if resources && result.life_steal_heal > 0.0 {
-            self.emit(ResultOp::Hp(source, "lifesteal", result.life_steal_heal));
+            self.emit(ResultOp::Hp(source, 4, result.life_steal_heal));
         }
         if resources && result.mana_leech_mana > 0.0 {
-            self.emit(ResultOp::Mp(source, "manaLeech", result.mana_leech_mana));
+            self.emit(ResultOp::Mp(source, 5, result.mana_leech_mana));
         }
         if result.thorn_damage_done > 0.0 {
             if logs && self.unit(source).player {
@@ -1354,7 +1345,7 @@ impl EncounterRun {
             self.emit(ResultOp::Attack {
                 source: target,
                 target: source,
-                ability: &result.thorn_type,
+                ability: self.strings.intern(&result.thorn_type),
                 hit: Hit::Damage(result.thorn_damage_done),
             });
         }
@@ -1378,7 +1369,7 @@ impl EncounterRun {
             self.emit(ResultOp::Attack {
                 source: target,
                 target: source,
-                ability: "retaliation",
+                ability: 7,
                 hit: if result.retaliation_damage_done > 0.0 {
                     Hit::Damage(result.retaliation_damage_done)
                 } else {
@@ -1551,16 +1542,7 @@ impl EncounterRun {
                 self.unit(source).attributes.details.combat_stats.mayhem > self.rng.next_f64();
             self.stacks(source, target, &result, false)?;
             if !mayhem || result.did_hit || index == alive.len() - 1 {
-                self.record_attack(
-                    source,
-                    target,
-                    if parry.is_some() {
-                        "parry"
-                    } else {
-                        "autoAttack"
-                    },
-                    &result,
-                );
+                self.record_attack(source, target, if parry.is_some() { 1 } else { 0 }, &result);
             }
             self.record_returns(source, target, &result, true, true);
             self.death_if_zero(target);
@@ -1638,7 +1620,7 @@ impl EncounterRun {
                             * effect.spend_hp_ratio)
                             .floor();
                         self.unit_mut(source).attributes.details.current_hitpoints -= spent;
-                        self.emit(ResultOp::HpSpent(source, &ability.hrid, spent));
+                        self.emit(ResultOp::HpSpent(source, ability.hid, spent));
                     }
                     "/ability_effect_types/promote" => {
                         let Some(slot) = self
@@ -1674,6 +1656,7 @@ impl EncounterRun {
                             steps: vec![],
                         };
                         let mut piece = RuntimeUnit::new(case, &self.data)?;
+                        piece.hid = self.strings.intern(&piece.hrid);
                         let in_labyrinth =
                             self.full.as_ref().is_some_and(|full| full.lab.is_some());
                         piece.reset(time, false, &self.data, &mut self.rng, in_labyrinth)?;
@@ -1696,7 +1679,7 @@ impl EncounterRun {
         let ripple = self.unit(source).attributes.details.combat_stats.ripple;
         if ripple > 0.0 && self.rng.next_f64() < ripple {
             let value = self.unit_mut(source).add_mp(10.0);
-            self.emit(ResultOp::Mp(source, "ripple", value));
+            self.emit(ResultOp::Mp(source, 6, value));
             let time = self.time;
             for ability in self.unit_mut(source).abilities.iter_mut().flatten() {
                 if ability.last_used != 0.0 && ability.last_used + ability.cooldown - time > 0.0 {
@@ -1771,7 +1754,7 @@ impl EncounterRun {
             };
             if let Some(parry) = parry {
                 let result = self.attack(parry, source, None)?;
-                self.record_attack(parry, source, "parry", &result);
+                self.record_attack(parry, source, 1, &result);
                 self.record_returns(parry, source, &result, true, false);
                 self.death_if_zero(source);
                 if self.unit(parry).attributes.details.current_hitpoints == 0.0
@@ -1801,7 +1784,7 @@ impl EncounterRun {
                 );
             }
             if result.hp_drain > 0.0 {
-                self.emit(ResultOp::Hp(source, &ability.hrid, result.hp_drain));
+                self.emit(ResultOp::Hp(source, ability.hid, result.hp_drain));
             }
             if result.did_hit {
                 for buff in effect.buffs.as_deref().unwrap_or_default() {
@@ -1844,7 +1827,7 @@ impl EncounterRun {
                 }
             }
             self.stacks(source, target, &result, true)?;
-            self.record_attack(source, target, &ability.hrid, &result);
+            self.record_attack(source, target, ability.hid, &result);
             self.record_returns(source, target, &result, false, true);
             self.death_if_zero(target);
             if result.did_hit && effect.pierce > self.rng.next_f64() {
@@ -1959,7 +1942,7 @@ impl EncounterRun {
                 unit.attributes.details.current_manapoints = unit.attributes.details.max_manapoints;
                 unit.clear_cc();
             }
-            self.emit(ResultOp::Hp(target, &ability.hrid, healed));
+            self.emit(ResultOp::Hp(target, ability.hid, healed));
             if revive {
                 self.next_attack(target)?;
                 if !self.unit(target).player {
@@ -2006,7 +1989,9 @@ mod tests {
         let other = run.enemies.as_ref().unwrap()[0];
         let name = run.unit(player).hrid.clone();
         run.unit_mut(other).hrid.clone_from(&name);
-        let mut result = crate::result::SimResult::new(None, None, 1);
+        run.unit_mut(other).hid = run.unit(player).hid;
+        let mut result =
+            crate::result::SimResult::with_interner(None, None, 1, run.strings.clone());
         for (id, out, time, expected) in [
             (player, false, 1.0, json!([false, 0, 0])),
             (other, false, 2.0, json!([false, 0, 0])),
@@ -2016,7 +2001,8 @@ mod tests {
             (player, false, 14.0, json!([false, 3.0, 9.0])),
         ] {
             result.apply(ResultOp::Oom(id, out), &run.units, time, &run.data);
-            let entry = &result.value["playerRanOutOfManaTime"][&name];
+            let snapshot = result.snapshot();
+            let entry = &snapshot["playerRanOutOfManaTime"][&name];
             let actual = json!([
                 entry["isOutOfMana"],
                 entry["startTimeForOutOfMana"],
@@ -2024,7 +2010,7 @@ mod tests {
             ]);
             assert_eq!(actual.to_string(), expected.to_string());
         }
-        assert_eq!(result.value["playerRanOutOfMana"][&name], true);
+        assert_eq!(result.snapshot()["playerRanOutOfMana"][&name], true);
     }
 
     #[test]
@@ -2050,6 +2036,7 @@ mod tests {
         let data = Rc::new(DefinitionSet::parse(&json!({
             "schemaVersion": 1, "sourceSha256": "test", "definitions": {
                 "actionDetailMap": {}, "abilityDetailMap": {}, "itemDetailMap": {},
+                "combatStyleDetailMap": {"/combat_styles/smash":{"skillExpMap":{"/skills/attack":true}}},
                 "combatMonsterDetailMap": {"/monsters/crab": {
                     "abilities": [], "enrageTime": 60e9,
                     "combatDetails": {"combatStats": {"combatStyleHrids": ["/combat_styles/stab"]}}
@@ -2080,6 +2067,25 @@ mod tests {
             data.clone(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn experience_zero_rates_keep_integer_zero() {
+        let run = test_run();
+        let mut r = crate::result::SimResult::with_interner(None, None, 1, run.strings.clone());
+        r.apply(
+            ResultOp::Experience(run.players[0], 2.0),
+            &run.units,
+            0.0,
+            &run.data,
+        );
+        let v = r.snapshot();
+        let xp = &v["experienceGained"]["player1"];
+        for key in ["stamina", "intelligence", "defense", "ranged", "magic"] {
+            assert_eq!(xp[key].to_string(), "0");
+        }
+        assert_eq!(xp["attack"].to_string(), "1.4");
+        assert_eq!(xp["melee"].to_string(), "0.6");
     }
 
     #[test]
@@ -2193,6 +2199,7 @@ mod tests {
         run.unit_mut(id).attributes.details.current_hitpoints = 10.0;
         run.unit_mut(id).food = vec![Some(Consumable {
             hrid: "test".into(),
+            hid: 0,
             is_food: true,
             is_drink: false,
             cooldown: 1.0,

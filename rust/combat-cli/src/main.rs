@@ -54,7 +54,12 @@ fn execute() -> Result<(), String> {
             let data = Rc::new(data);
             let mut values = Vec::new();
             for case in cases {
-                values.push(mwi_combat_core::simulation::simulate(case, data.clone())?);
+                values.push(
+                    serde_json::from_str::<serde_json::Value>(
+                        &mwi_combat_core::simulation::simulate(case, data.clone())?,
+                    )
+                    .map_err(|_| "Cannot decode simulation")?,
+                );
             }
             serde_json::json!(values)
         }

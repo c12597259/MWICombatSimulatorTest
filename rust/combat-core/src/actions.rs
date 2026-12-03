@@ -449,6 +449,7 @@ pub struct Ability {
 #[derive(Clone)]
 pub struct AbilityDefinition {
     pub hrid: String,
+    pub hid: u32,
     pub level: f64,
     pub mana_cost: f64,
     pub cooldown: f64,
@@ -540,6 +541,7 @@ impl Ability {
         }
         Ok(Self::from_definition(AbilityDefinition {
             hrid: hrid.into(),
+            hid: data.strings.id(hrid),
             level,
             mana_cost: number(raw, "manaCost"),
             cooldown: number(raw, "cooldownDuration"),
@@ -591,6 +593,7 @@ impl Ability {
         };
         Self::from_definition(AbilityDefinition {
             hrid: kind.into(),
+            hid: if kind == "blaze" { 11 } else { 12 },
             level: 1.0,
             mana_cost: 0.0,
             cooldown: 0.0,
@@ -604,6 +607,7 @@ impl Ability {
 #[derive(Clone)]
 pub struct Consumable {
     pub hrid: String,
+    pub hid: u32,
     // Preserve the two independent substring checks, including categories
     // containing both names or neither; classification is fixed at creation.
     pub is_food: bool,
@@ -633,6 +637,7 @@ impl Consumable {
             .unwrap_or_default();
         Ok(Self {
             hrid: value.hrid.clone(),
+            hid: data.strings.id(&value.hrid),
             is_food: category.contains("food"),
             is_drink: category.contains("drink"),
             cooldown: number(raw, "cooldownDuration"),

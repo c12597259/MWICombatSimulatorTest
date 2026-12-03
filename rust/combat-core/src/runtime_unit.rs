@@ -18,6 +18,7 @@ pub struct RuntimeUnit {
     pub case: AttributeCase,
     pub attributes: AttributeUnit,
     pub hrid: String,
+    pub hid: u32,
     pub player: bool,
     pub tier: f64,
     pub enrage_time: f64,
@@ -115,6 +116,7 @@ impl RuntimeUnit {
         Ok(Self {
             case,
             attributes,
+            hid: 0,
             hrid,
             player,
             tier,

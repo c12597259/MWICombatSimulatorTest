@@ -15,3 +15,5 @@ mod js_pow;
 pub mod result;
 pub mod simulation;
 pub mod zone;
+
+pub mod interner;

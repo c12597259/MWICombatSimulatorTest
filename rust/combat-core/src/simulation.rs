@@ -35,29 +35,6 @@ pub struct LabyrinthStats {
     pub min_duration: f64,
     pub max_duration: f64,
 }
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PlayerHp {
-    hrid: String,
-    current: f64,
-    max: f64,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct CombatLog {
-    time: f64,
-    wave: u32,
-    source: String,
-    ability: String,
-    target: String,
-    damage: f64,
-    before_hp: f64,
-    after_hp: f64,
-    players_hp: Vec<PlayerHp>,
-    is_crit: bool,
-}
-
 pub struct SimulationState {
     pub zone: Option<ZoneState>,
     pub lab: Option<LabyrinthInput>,
@@ -68,7 +45,7 @@ pub struct SimulationState {
     pub result: SimResult,
     monster_templates:
         std::collections::HashMap<(String, u64, u64), crate::runtime_unit::RuntimeUnit>,
-    pub(crate) logs: VecDeque<CombatLog>,
+    pub(crate) logs: VecDeque<crate::result::CompactCombatLog>,
     pub visualization: bool,
 }
 impl EncounterRun {
@@ -113,11 +90,6 @@ impl EncounterRun {
                 player.zone_hrid = input.zone.as_ref().map(|zone| zone.hrid.clone());
             }
         }
-        let result = SimResult::new(
-            input.zone.as_ref(),
-            input.labyrinth.as_ref(),
-            input.players.len(),
-        );
         let dummy = AttributeCase {
             input: UnitInput::Monster(MonsterInput {
                 hrid: "/monsters/crab".into(),
@@ -140,6 +112,12 @@ impl EncounterRun {
             },
             data,
         )?;
+        let result = SimResult::with_interner(
+            input.zone.as_ref(),
+            input.labyrinth.as_ref(),
+            run.players.len(),
+            run.strings.clone(),
+        );
         run.units.truncate(run.players.len());
         run.retain_unit_history = false;
         run.enemies = None;
@@ -214,6 +192,7 @@ impl EncounterRun {
                 }
             };
             let mut unit = prototype.clone();
+            unit.hid = self.strings.intern(&unit.hrid);
             unit.reset(
                 self.time,
                 false,
@@ -239,12 +218,13 @@ impl EncounterRun {
         self.check_triggers()?;
         self.start_attacks()
     }
-    pub(crate) fn emit(&mut self, op: ResultOp<'_>) {
+    pub(crate) fn emit(&mut self, op: ResultOp) {
         if let Some(full) = &mut self.full {
             full.result.apply(op, &self.units, self.time, &self.data);
         }
         if self.full.is_none() || self.tracing {
-            self.operations.push(op.trace_json(self.time));
+            self.operations
+                .push(op.trace_json(self.time, &self.strings));
         }
     }
     pub(crate) fn full_log(
@@ -263,15 +243,13 @@ impl EncounterRun {
         }
         let target_unit = self.unit(target);
         let hp = target_unit.attributes.details.current_hitpoints;
-        let log = CombatLog {
+        let strings = &self.strings;
+        let log = crate::result::CompactCombatLog {
             time: self.time,
             wave: full.zone.as_ref().unwrap().killed - 1,
-            source: source
-                .map(|id| self.unit(id).hrid.as_str())
-                .unwrap_or("UNKNOWN_SOURCE")
-                .to_owned(),
-            ability: ability.to_owned(),
-            target: target_unit.hrid.clone(),
+            source: source.map(|id| self.unit(id).hid),
+            ability: strings.intern(ability),
+            target: target_unit.hid,
             damage,
             before_hp: (hp + damage).max(0.0),
             after_hp: hp,
@@ -279,12 +257,12 @@ impl EncounterRun {
                 .players
                 .iter()
                 .map(|id| {
-                    let unit = self.unit(*id);
-                    PlayerHp {
-                        hrid: unit.hrid.clone(),
-                        current: unit.attributes.details.current_hitpoints,
-                        max: unit.attributes.details.max_hitpoints,
-                    }
+                    let u = self.unit(*id);
+                    (
+                        u.hid,
+                        u.attributes.details.current_hitpoints,
+                        u.attributes.details.max_hitpoints,
+                    )
                 })
                 .collect(),
             is_crit: crit,
@@ -300,37 +278,20 @@ impl EncounterRun {
             && self.processed.is_multiple_of(1000)
         {
             let mut full = self.full.take().unwrap();
-            let series = &mut full.result.value["timeSeriesData"];
-            series["timestamps"]
-                .as_array_mut()
-                .unwrap()
-                .push(json!(self.time));
+            let series = &mut full.result.time_series;
+            series.timestamps.push(self.time);
             for id in &self.players {
-                let unit = self.unit(*id);
-                let name = &unit.hrid;
-                if !series["players"][name].is_object() {
-                    series["players"][name] = json!({"hp":[],"mp":[],"maxHp":[],"maxMp":[]});
-                }
-                let details = &unit.attributes.details;
-                for (key, value) in [
-                    ("hp", details.current_hitpoints),
-                    ("mp", details.current_manapoints),
-                    ("maxHp", details.max_hitpoints),
-                    ("maxMp", details.max_manapoints),
-                ] {
-                    series["players"][name][key]
-                        .as_array_mut()
-                        .unwrap()
-                        .push(json!(value));
-                }
+                let u = self.unit(*id);
+                let name = u.hid;
+                let e = series.players.entry(name).or_default();
+                let d = &u.attributes.details;
+                e.hp.push(d.current_hitpoints);
+                e.mp.push(d.current_manapoints);
+                e.max_hp.push(d.max_hitpoints);
+                e.max_mp.push(d.max_manapoints);
             }
             self.full = Some(full);
         }
-    }
-    pub fn simulation_result(&self) -> Result<Value, String> {
-        self.check_simulation_result_ready()?;
-        let value = self.full.as_ref().unwrap().result.snapshot();
-        Ok(self.finalize_simulation_result(value))
     }
     fn check_simulation_result_ready(&self) -> Result<(), String> {
         if self.full.is_none() || !self.done() {
@@ -341,104 +302,31 @@ impl EncounterRun {
         }
         Ok(())
     }
-    // Both borrowed snapshots and the consuming exit use the same final fields.
-    fn finalize_simulation_result(&self, mut value: Value) -> Value {
-        let full = self.full.as_ref().unwrap();
-        value["maxEnrageStack"] = json!(self.max_enrage);
-        value["simulatedTime"] = json!(self.time);
-        if let Some(zone) = &full.zone {
-            value["isDungeon"] = json!(zone.dungeon);
-            if zone.dungeon {
-                value["dungeonsCompleted"] = json!(zone.completed);
-                value["dungeonsFailed"] = json!(zone.failed);
-                let mut wave = 0;
-                if zone.completed > 0 {
-                    wave = zone.max_waves;
-                } else {
-                    for index in 1..=zone.max_waves {
-                        if value["timeSpentAlive"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
-                            .any(|entry| {
-                                entry["name"] == format!("#{index}")
-                                    && entry["count"].as_f64().unwrap_or(0.0) > 0.0
-                            })
-                        {
-                            wave = index;
-                        } else {
-                            break;
-                        }
-                    }
-                }
-                value["maxWaveReached"] = json!(wave);
-                if let Some(map) = zone.waves["fixedSpawnsMap"].as_object() {
-                    let mut keys: Vec<u32> =
-                        map.keys().filter_map(|key| key.parse().ok()).collect();
-                    keys.sort_unstable();
-                    for key in keys {
-                        let mut name = format!("#{key}");
-                        for monster in map[&key.to_string()].as_array().unwrap() {
-                            name.push(',');
-                            name.push_str(monster["combatMonsterHrid"].as_str().unwrap());
-                        }
-                        value["bossSpawns"]
-                            .as_array_mut()
-                            .unwrap()
-                            .push(json!(name));
-                    }
-                }
-            } else if let Some(bosses) = zone.fight["bossSpawns"].as_array() {
-                for boss in bosses {
-                    value["bossSpawns"]
-                        .as_array_mut()
-                        .unwrap()
-                        .push(boss["combatMonsterHrid"].clone());
-                }
-            }
-        }
-        value["labyAttemptCount"] = json!(full.attempts);
-        if let Some(stats) = &full.labyrinth_stats {
-            value["labyrinthStats"] = json!(stats);
-        }
-        for id in &self.players {
-            let unit = self.unit(*id);
-            let name = &unit.hrid;
-            let stats = &unit.attributes.details.combat_stats;
-            value["dropRateMultiplier"][name] = json!(1.0 + stats.combat_drop_rate);
-            value["rareFindMultiplier"][name] = json!(1.0 + stats.combat_rare_find);
-            value["combatDropQuantity"][name] = json!(stats.combat_drop_quantity);
-            if let UnitInput::Player(input) = &unit.case.input {
-                value["debuffOnLevelGap"][name] = json!(input.debuff_on_level_gap);
-            }
-            value["manaUsed"][name] = json!({});
-            for (key, amount) in &unit.mana_costs {
-                value["manaUsed"][name][key] = json!(amount);
-            }
-        }
-        value
-    }
-    pub fn simulation_summary(&self) -> Result<Value, String> {
-        Ok(self.wrap_simulation_result(self.simulation_result()?))
-    }
-    pub fn simulation_time_series(&self) -> Result<&Value, String> {
-        let full = self.full.as_ref().ok_or("Missing simulation")?;
-        Ok(&full.result.value["timeSeriesData"])
-    }
-    pub fn into_simulation_summary(mut self) -> Result<Value, String> {
+    pub fn simulation_result(&self) -> Result<crate::result::ResultView<'_>, String> {
         self.check_simulation_result_ready()?;
-        // This run cannot be read again. Move its potentially large wipe history
-        // instead of cloning it; the borrowed Probe path still takes a snapshot.
-        let value = self.full.as_mut().unwrap().result.take_value();
-        let result = self.finalize_simulation_result(value);
-        Ok(self.wrap_simulation_result(result))
+        Ok(crate::result::ResultView {
+            result: &self.full.as_ref().unwrap().result,
+            run: Some(self),
+            finalized: true,
+            max_enrage: self.max_enrage,
+        })
     }
-    fn wrap_simulation_result(&self, result: Value) -> Value {
-        // Passing the result directly to json! serializes it into another Value,
-        // copying every nested log. Insert the owned value into the envelope.
-        let mut summary = json!({"result":null,"randomCalls":self.rng.calls(),"events":self.event_counts,"processed":self.processed});
-        summary["result"] = result;
-        summary
+    pub fn simulation_summary(&self) -> Result<SimulationSummary<'_>, String> {
+        Ok(SimulationSummary {
+            result: self.simulation_result()?,
+            run: self,
+        })
+    }
+    pub fn simulation_time_series(&self) -> Result<crate::result::SeriesView<'_>, String> {
+        let full = self.full.as_ref().ok_or("Missing simulation")?;
+        Ok(crate::result::SeriesView(
+            &full.result.time_series,
+            &self.strings,
+        ))
+    }
+    pub fn into_simulation_summary(self) -> Result<String, String> {
+        serde_json::to_string(&self.simulation_summary()?)
+            .map_err(|_| "Cannot encode simulation".into())
     }
     pub fn progress(&self) -> Value {
         json!({"done":self.done(),"time":self.time,"processed":self.processed,"randomCalls":self.rng.calls(),"progress":(self.time/self.case.time_limit).min(1.0)})
@@ -449,7 +337,7 @@ impl EncounterRun {
         self.tracing = true;
     }
 }
-pub fn simulate(input: SimulationInput, data: Rc<DefinitionSet>) -> Result<Value, String> {
+pub fn simulate(input: SimulationInput, data: Rc<DefinitionSet>) -> Result<String, String> {
     let mut run = EncounterRun::simulation(input, data)?;
     while !run.done() {
         run.advance(1000)?;
@@ -480,4 +368,20 @@ pub fn trace(input: TraceInput, data: Rc<DefinitionSet>) -> Result<Value, String
     }
     run.enable_trace();
     Ok(json!(run.advance(input.max_events)?))
+}
+
+pub struct SimulationSummary<'a> {
+    result: crate::result::ResultView<'a>,
+    run: &'a EncounterRun,
+}
+impl serde::Serialize for SimulationSummary<'_> {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut m = s.serialize_map(Some(4))?;
+        m.serialize_entry("result", &self.result)?;
+        m.serialize_entry("randomCalls", &self.run.rng.calls())?;
+        m.serialize_entry("events", &self.run.event_counts)?;
+        m.serialize_entry("processed", &self.run.processed)?;
+        m.end()
+    }
 }

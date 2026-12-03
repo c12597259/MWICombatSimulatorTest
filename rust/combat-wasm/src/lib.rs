@@ -69,7 +69,7 @@ impl PrototypeEngine {
             serde_json::from_str(input_json).map_err(|_| error("Invalid simulation input"))?;
         let value = mwi_combat_core::simulation::simulate(input, self.definitions.clone())
             .map_err(error)?;
-        serde_json::to_string(&value).map_err(|_| error("Cannot encode simulation"))
+        Ok(value)
     }
     pub fn simulation_trace(&self, input_json: &str) -> Result<String, JsValue> {
         let input =
@@ -176,14 +176,16 @@ impl SimulationProbe {
             .run
             .as_ref()
             .ok_or_else(|| error("Simulation already finished"))?;
-        Ok(run.simulation_summary().map_err(error)?.to_string())
+        serde_json::to_string(&run.simulation_summary().map_err(error)?)
+            .map_err(|_| error("Cannot encode simulation"))
     }
     pub fn time_series(&self) -> Result<String, JsValue> {
         let run = self
             .run
             .as_ref()
             .ok_or_else(|| error("Simulation already finished"))?;
-        Ok(run.simulation_time_series().map_err(error)?.to_string())
+        serde_json::to_string(&run.simulation_time_series().map_err(error)?)
+            .map_err(|_| error("Cannot encode time series"))
     }
     pub fn finish(&mut self) -> Result<String, JsValue> {
         if !self.done() {
@@ -193,7 +195,7 @@ impl SimulationProbe {
             .run
             .take()
             .ok_or_else(|| error("Simulation already finished"))?;
-        Ok(run.into_simulation_summary().map_err(error)?.to_string())
+        run.into_simulation_summary().map_err(error)
     }
 }
 impl Drop for SimulationProbe {
