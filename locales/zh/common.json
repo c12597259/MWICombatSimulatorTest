@@ -115,7 +115,7 @@
         "duration": "模拟时长",
         "encountersPerHour": "eph",
         "xpPerHour": "经验值/h",
-        "keyFragmentsPerDay": "钥匙碎片/24h",
+        "keyFragmentsPerDay": "钥匙碎片/天",
         "actions": "操作",
         "entry": "项目",
         "value": "数值",

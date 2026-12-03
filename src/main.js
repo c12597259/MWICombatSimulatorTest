@@ -2469,6 +2469,13 @@ function fillSimulationHistoryRecordSelect(select, records, preferredValue, fall
     } else if (records[fallbackIndex]) {
         select.value = records[fallbackIndex].id;
     }
+    updateHistorySelectionTier(select);
+}
+
+function updateHistorySelectionTier(select) {
+    const record = simulationHistoryRecords.find(entry => entry.id === select.value);
+    select.labels[0].querySelector('[data-history-tier]').textContent =
+        record ? ` (${getSimulationHistoryDifficulty(record)})` : '';
 }
 
 function renderSimulationHistoryRecordRows(records) {
@@ -3139,16 +3146,17 @@ function appendSimulationHistoryComparisonRow(
     table.tBodies[0].appendChild(row);
 }
 
-function createSimulationHistoryComparisonTable() {
+function createSimulationHistoryComparisonTable(tiers) {
     return createSimulationHistoryTable([
         getSimulationHistoryText("entry", "Metric / Item"),
-        getSimulationHistoryText("baselineShort", "Baseline A"),
-        getSimulationHistoryText("comparisonShort", "Comparison B"),
+        `${getSimulationHistoryText("baselineShort", "Baseline A")} (${tiers.baseline})`,
+        `${getSimulationHistoryText("comparisonShort", "Comparison B")} (${tiers.comparison})`,
         getSimulationHistoryText("delta", "Change B-A"),
     ]);
 }
 
 function createSimulationHistoryRateComparisonSection(
+    tiers,
     title,
     rows,
     labelResolver,
@@ -3178,7 +3186,7 @@ function createSimulationHistoryRateComparisonSection(
         section.appendChild(empty);
         return section;
     }
-    const table = createSimulationHistoryComparisonTable();
+    const table = createSimulationHistoryComparisonTable(tiers);
     displayRows.forEach((row) => {
         const rowValueFormatter = typeof valueFormatter === "function"
             ? (value) => valueFormatter(value, row.key, row)
@@ -3205,7 +3213,7 @@ function createSimulationHistoryRateComparisonSection(
         for (const tile of display.querySelectorAll('.drop-inventory-tile')) {
             const row = displayRows.find(row => row.key === tile.dataset.itemHrid);
             const info = document.createElement('div'); info.className = 'history-drop-comparison-values';
-            for (const [label, value] of [['A', valueFormatter(row.baseline, row.key)], ['B', valueFormatter(row.comparison, row.key)], ['Δ', formatSimulationHistoryComparisonDelta(row, maximumFractionDigits, '', value => valueFormatter(value, row.key))]]) {
+            for (const [label, value] of [[`A (${tiers.baseline})`, valueFormatter(row.baseline, row.key)], [`B (${tiers.comparison})`, valueFormatter(row.comparison, row.key)], ['Δ', formatSimulationHistoryComparisonDelta(row, maximumFractionDigits, '', value => valueFormatter(value, row.key))]]) {
                 const line = document.createElement('div'); line.textContent = `${label}: ${value}`; info.append(line);
             }
             tile.parentElement.append(info);
@@ -3244,7 +3252,7 @@ function appendSimulationHistoryMissingPlayerBadge(header, playerComparison) {
     header.appendChild(badge);
 }
 
-function createSimulationHistoryPlayerComparison(playerComparison) {
+function createSimulationHistoryPlayerComparison(playerComparison, tiers) {
     const playerName = getSimulationHistoryComparisonPlayerName(playerComparison);
     const card = document.createElement("section");
     card.className = "card history-player-card history-stats-card mb-3";
@@ -3267,7 +3275,7 @@ function createSimulationHistoryPlayerComparison(playerComparison) {
     const overviewHeading = document.createElement("h6");
     overviewHeading.textContent = getSimulationHistoryText("sections.overview", "Main Metrics");
     overviewColumn.appendChild(overviewHeading);
-    const overviewTable = createSimulationHistoryComparisonTable();
+    const overviewTable = createSimulationHistoryComparisonTable(tiers);
     for (const definition of getSimulationHistoryMetricDefinitions()) {
         appendSimulationHistoryComparisonRow(
             overviewTable,
@@ -3303,6 +3311,7 @@ function createSimulationHistoryPlayerComparison(playerComparison) {
         const column = document.createElement("div");
         column.className = sectionData.className;
         column.appendChild(createSimulationHistoryRateComparisonSection(
+            tiers,
             sectionData.title,
             sectionData.rows,
             sectionData.resolver,
@@ -3321,6 +3330,7 @@ function createSimulationHistoryPlayerComparison(playerComparison) {
 
 function createSimulationHistoryDropComparison(
     playerComparison,
+    tiers,
     sharedPlayerNames = [],
     differenceOnly = false,
 ) {
@@ -3350,6 +3360,7 @@ function createSimulationHistoryDropComparison(
     const body = document.createElement("div");
     body.className = "card-body";
     body.appendChild(createSimulationHistoryRateComparisonSection(
+        tiers,
         getSimulationHistoryText(
             "sections.drops24",
             "Expected Drops per 24 Hours",
@@ -3369,6 +3380,7 @@ function createSimulationHistoryDropComparison(
 }
 
 function renderSimulationHistoryComparison(baseline, comparison) {
+    const tiers = { baseline: getSimulationHistoryDifficulty(baseline), comparison: getSimulationHistoryDifficulty(comparison) };
     const result = compareSimulationHistoryRecords(baseline, comparison);
     const container = document.getElementById("simulationHistoryComparisonResults");
     document.getElementById("simulationHistoryRecordDetails").replaceChildren();
@@ -3383,7 +3395,7 @@ function renderSimulationHistoryComparison(baseline, comparison) {
     direction.textContent = `A: ${formatSimulationHistoryDate(baseline.createdAt)} ${getSimulationHistoryDifficulty(baseline)} → B: ${formatSimulationHistoryDate(comparison.createdAt)} ${getSimulationHistoryDifficulty(comparison)}`;
     container.appendChild(direction);
 
-    const summaryTable = createSimulationHistoryComparisonTable();
+    const summaryTable = createSimulationHistoryComparisonTable(tiers);
     appendSimulationHistoryComparisonRow(
         summaryTable,
         getSimulationHistoryText("encountersPerHour", "eph"),
@@ -3420,6 +3432,7 @@ function renderSimulationHistoryComparison(baseline, comparison) {
     if (sharedRows.length > 0) {
         const sharedDrops = createSimulationHistoryDropComparison(
             { ...result.players[0], drops: sharedRows },
+            tiers,
             result.players.map(getSimulationHistoryComparisonPlayerName),
         );
         sharedDrops.classList.add("history-shared-drops");
@@ -3439,7 +3452,7 @@ function renderSimulationHistoryComparison(baseline, comparison) {
             statsColumn.className = hasPlayerDrops
                 ? "col-12 col-xl-6 history-comparison-column"
                 : "col-12 history-comparison-column";
-            statsColumn.appendChild(createSimulationHistoryPlayerComparison(playerComparison));
+            statsColumn.appendChild(createSimulationHistoryPlayerComparison(playerComparison, tiers));
             comparisonLayout.appendChild(statsColumn);
 
             if (hasPlayerDrops) {
@@ -3447,6 +3460,7 @@ function renderSimulationHistoryComparison(baseline, comparison) {
                 dropsColumn.className = "col-12 col-xl-6 history-comparison-column";
                 dropsColumn.appendChild(createSimulationHistoryDropComparison(
                     { ...playerComparison, drops: differingRows },
+                    tiers,
                     [],
                     sharedRows.length > 0,
                 ));
@@ -3645,6 +3659,9 @@ function compareSelectedSimulationHistoryRecords() {
 }
 
 function initSimulationHistory() {
+    for (const id of ['selectSimulationHistoryBaseline', 'selectSimulationHistoryComparison']) {
+        document.getElementById(id).addEventListener('change', event => updateHistorySelectionTier(event.target));
+    }
     document.getElementById('selectICTimeCharacter').addEventListener('change', updateICTimeExportControls);
     document.getElementById('buttonExportICTime').addEventListener('click', () => void exportICTimeHistory(false));
     document.getElementById('buttonCopyICTime').addEventListener('click', () => void exportICTimeHistory(true));

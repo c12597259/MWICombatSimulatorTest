@@ -115,7 +115,7 @@
         "duration": "Duration",
         "encountersPerHour": "eph",
         "xpPerHour": "XP/h",
-        "keyFragmentsPerDay": "Key fragments/24h",
+        "keyFragmentsPerDay": "Key fragments/day",
         "actions": "Actions",
         "entry": "Metric / Item",
         "value": "Value",
