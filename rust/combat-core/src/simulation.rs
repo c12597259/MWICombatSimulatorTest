@@ -44,7 +44,7 @@ pub struct SimulationState {
     pub dungeon_count: u32,
     pub result: SimResult,
     monster_templates:
-        std::collections::HashMap<(String, u64, u64), crate::runtime_unit::RuntimeUnit>,
+        std::collections::HashMap<(u32, u64, u64), Rc<crate::runtime_unit::MonsterTemplate>>,
     pub(crate) logs: VecDeque<crate::result::CompactCombatLog>,
     pub visualization: bool,
 }
@@ -161,15 +161,10 @@ impl EncounterRun {
         } else {
             let lab = full.lab.as_ref().unwrap();
             full.attempts += 1;
-            vec![AttributeCase {
-                input: UnitInput::Monster(MonsterInput {
-                    hrid: lab.hrid.clone(),
-                    difficulty_tier: 0.0,
-                    room_level: lab.room_level,
-                }),
-                zone_hrid: None,
-                extra: Value::Null,
-                steps: vec![],
+            vec![crate::zone::MonsterSpawn {
+                hrid: lab.hrid.clone().into(),
+                difficulty_tier: 0.0,
+                room_level: lab.room_level,
             }]
         };
         full.encounter_start = self.time;
@@ -177,21 +172,30 @@ impl EncounterRun {
         for entry in entries {
             // Wave and labyrinth entries describe fresh monsters using these three fields.
             // Cache only the pristine constructor state; reset and identity assignment run per spawn.
-            let UnitInput::Monster(monster) = &entry.input else {
-                return Err("Expected monster in wave".into());
-            };
             let key = (
-                monster.hrid.clone(),
-                monster.difficulty_tier.to_bits(),
-                monster.room_level.to_bits(),
+                self.strings.intern(&entry.hrid),
+                entry.difficulty_tier.to_bits(),
+                entry.room_level.to_bits(),
             );
             let prototype = match full.monster_templates.entry(key) {
                 std::collections::hash_map::Entry::Occupied(hit) => hit.into_mut(),
                 std::collections::hash_map::Entry::Vacant(miss) => {
-                    miss.insert(crate::runtime_unit::RuntimeUnit::new(entry, &self.data)?)
+                    let case = AttributeCase {
+                        input: UnitInput::Monster(MonsterInput {
+                            hrid: entry.hrid.to_string(),
+                            difficulty_tier: entry.difficulty_tier,
+                            room_level: entry.room_level,
+                        }),
+                        zone_hrid: None,
+                        extra: Value::Null,
+                        steps: vec![],
+                    };
+                    miss.insert(Rc::new(crate::runtime_unit::MonsterTemplate::new(
+                        case, &self.data,
+                    )?))
                 }
             };
-            let mut unit = prototype.clone();
+            let mut unit = prototype.spawn();
             unit.hid = self.strings.intern(&unit.hrid);
             unit.reset(
                 self.time,

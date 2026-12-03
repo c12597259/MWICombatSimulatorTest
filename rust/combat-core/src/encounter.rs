@@ -1,3 +1,4 @@
+use crate::kinds::{EffectKind, EffectTarget};
 use crate::{
     actions::{
         Ability, AbilityEffect, Consumable, Trigger, TriggerComparator, TriggerCondition,
@@ -99,7 +100,7 @@ pub struct CombatEvent {
     pub source_ref: Option<UnitId>,
     pub ability: Option<usize>,
     pub consumable: Option<(bool, usize)>,
-    pub hrid: Option<String>,
+    pub hrid: Option<Rc<str>>,
     pub amount: Option<f64>,
     pub ticks: Option<f64>,
     pub tick: Option<f64>,
@@ -1089,8 +1090,8 @@ impl EncounterRun {
             if stack <= 0.0 {
                 continue;
             }
-            let damage = Self::make_buff("enrage_damage", "damage", stack * 0.1, 0.0, ENRAGE);
-            let accuracy = Self::make_buff("enrage_accuracy", "accuracy", stack * 0.1, 0.0, ENRAGE);
+            let damage = self.make_buff("enrage_damage", "damage", stack * 0.1, 0.0, ENRAGE);
+            let accuracy = self.make_buff("enrage_accuracy", "accuracy", stack * 0.1, 0.0, ENRAGE);
             self.buff(id, &[damage, accuracy], None)?;
             self.max_enrage = self.max_enrage.max(stack);
         }
@@ -1099,6 +1100,7 @@ impl EncounterRun {
         self.push(event)
     }
     pub(crate) fn make_buff(
+        &self,
         unique: &str,
         kind: &str,
         ratio: f64,
@@ -1107,8 +1109,25 @@ impl EncounterRun {
     ) -> CombatBuff {
         CombatBuff {
             instance: None,
-            unique_hrid: format!("/buff_uniques/{unique}"),
-            type_hrid: format!("/buff_types/{kind}"),
+            unique_hrid: self.strings.text(self.strings.intern(match unique {
+                "fury_accuracy" => "/buff_uniques/fury_accuracy",
+                "fury_damage" => "/buff_uniques/fury_damage",
+                "curse" => "/buff_uniques/curse",
+                "weaken" => "/buff_uniques/weaken",
+                "enrage_damage" => "/buff_uniques/enrage_damage",
+                "enrage_accuracy" => "/buff_uniques/enrage_accuracy",
+                "shared" => "/buff_uniques/shared",
+                "test" => "/buff_uniques/test",
+                _ => unreachable!("Unknown runtime buff"),
+            })),
+            type_hrid: self.strings.text(self.strings.intern(match kind {
+                "fury_accuracy" => "/buff_types/fury_accuracy",
+                "fury_damage" => "/buff_types/fury_damage",
+                "damage_taken" => "/buff_types/damage_taken",
+                "damage" => "/buff_types/damage",
+                "accuracy" => "/buff_types/accuracy",
+                _ => unreachable!("Unknown runtime buff type"),
+            })),
             ratio_boost: ratio,
             flat_boost: flat,
             duration,
@@ -1172,7 +1191,7 @@ impl EncounterRun {
             if !self.unit(id).alive()
                 && !self.queue.events().iter().any(|event| {
                     event.kind == EventKind::Respawn
-                        && event.hrid.as_deref() == Some(self.unit(id).hrid.as_str())
+                        && event.hrid.as_deref() == Some(self.unit(id).hrid.as_ref())
                 })
             {
                 if self
@@ -1337,7 +1356,7 @@ impl EncounterRun {
                 self.full_log(
                     Some(target),
                     source,
-                    &result.thorn_type,
+                    result.thorn_type.label(),
                     result.thorn_damage_done,
                     false,
                 );
@@ -1345,7 +1364,7 @@ impl EncounterRun {
             self.emit(ResultOp::Attack {
                 source: target,
                 target: source,
-                ability: self.strings.intern(&result.thorn_type),
+                ability: result.thorn_type.id(),
                 hit: Hit::Damage(result.thorn_damage_done),
             });
         }
@@ -1406,13 +1425,7 @@ impl EncounterRun {
             event.amount = Some(amount);
             self.buff(
                 target,
-                &[Self::make_buff(
-                    "curse",
-                    "damage_taken",
-                    0.0,
-                    curse * amount,
-                    STACK_DURATION,
-                )],
+                &[self.make_buff("curse", "damage_taken", 0.0, curse * amount, STACK_DURATION)],
                 Some(self.time),
             )?;
             self.push(event)?;
@@ -1445,14 +1458,14 @@ impl EncounterRun {
                 self.buff(
                     source,
                     &[
-                        Self::make_buff(
+                        self.make_buff(
                             "fury_accuracy",
                             "fury_accuracy",
                             amount * fury,
                             0.0,
                             STACK_DURATION,
                         ),
-                        Self::make_buff(
+                        self.make_buff(
                             "fury_damage",
                             "fury_damage",
                             amount * fury,
@@ -1498,13 +1511,7 @@ impl EncounterRun {
             event.amount = Some(amount);
             self.buff(
                 source,
-                &[Self::make_buff(
-                    "weaken",
-                    "damage",
-                    -weaken * amount,
-                    0.0,
-                    STACK_DURATION,
-                )],
+                &[self.make_buff("weaken", "damage", -weaken * amount, 0.0, STACK_DURATION)],
                 Some(self.time),
             )?;
             self.push(event)?;
@@ -1601,19 +1608,13 @@ impl EncounterRun {
         let bloom = (bloom > 0.0 && self.rng.next_f64() < bloom).then(|| self.bloom.clone());
         for ability in [Some(ability), blaze, bloom].into_iter().flatten() {
             for effect in &ability.effects {
-                match effect.kind.as_str() {
-                    "/ability_effect_types/buff" => self.ability_buff(source, &ability, effect)?,
-                    "/ability_effect_types/damage" => {
-                        self.ability_damage(source, &ability, effect)?
-                    }
-                    "/ability_effect_types/heal" => {
-                        self.ability_heal(source, &ability, effect, false)?
-                    }
-                    "/ability_effect_types/revive" => {
-                        self.ability_heal(source, &ability, effect, true)?
-                    }
-                    "/ability_effect_types/spend_hp" => {
-                        if effect.target != "self" {
+                match effect.kind {
+                    EffectKind::Buff => self.ability_buff(source, &ability, effect)?,
+                    EffectKind::Damage => self.ability_damage(source, &ability, effect)?,
+                    EffectKind::Heal => self.ability_heal(source, &ability, effect, false)?,
+                    EffectKind::Revive => self.ability_heal(source, &ability, effect, true)?,
+                    EffectKind::SpendHp => {
+                        if effect.target != EffectTarget::SelfUnit {
                             return Err("Unsupported spend HP target".into());
                         }
                         let spent = (self.unit(source).attributes.details.current_hitpoints
@@ -1622,7 +1623,7 @@ impl EncounterRun {
                         self.unit_mut(source).attributes.details.current_hitpoints -= spent;
                         self.emit(ResultOp::HpSpent(source, ability.hid, spent));
                     }
-                    "/ability_effect_types/promote" => {
+                    EffectKind::Promote => {
                         let Some(slot) = self
                             .enemies
                             .as_ref()
@@ -1699,15 +1700,15 @@ impl EncounterRun {
         ability: &Ability,
         effect: &AbilityEffect,
     ) -> Result<(), String> {
-        let targets = match effect.target.as_str() {
-            "self" => vec![source],
-            "allAllies" => self.live(&self.sides(source).0),
+        let targets = match effect.target {
+            EffectTarget::SelfUnit => vec![source],
+            EffectTarget::AllAllies => self.live(&self.sides(source).0),
             _ => return Err("Unsupported buff target".into()),
         };
         for target in targets {
             for value in effect.buffs.as_deref().unwrap_or_default() {
-                let mut buff = value.buff.clone();
-                if effect.target == "allAllies"
+                let mut buff = ability.bound_buff(value);
+                if effect.target == EffectTarget::AllAllies
                     && ability.special
                     && !value.skill.is_empty()
                     && value.multiplier > 0.0
@@ -1738,14 +1739,14 @@ impl EncounterRun {
         ability: &Ability,
         effect: &AbilityEffect,
     ) -> Result<(), String> {
-        if effect.target != "enemy" && effect.target != "allEnemies" {
+        if effect.target != EffectTarget::Enemy && effect.target != EffectTarget::AllEnemies {
             return Err("Unsupported damage target".into());
         }
         let Some(mut targets) = self.sides(source).1 else {
             return Ok(());
         };
         let initial = self.live(&targets);
-        let mut avoid: Vec<String> = vec![];
+        let mut avoid: Vec<Rc<str>> = vec![];
         for (index, initial_target) in initial.iter().enumerate() {
             let parry = if index == 0 {
                 self.parry(&targets)
@@ -1766,7 +1767,10 @@ impl EncounterRun {
             }
             targets.retain(|id| self.unit(*id).alive() && !avoid.contains(&self.unit(*id).hrid));
             let mut target = *initial_target;
-            if !self.unit(source).player && !targets.is_empty() && effect.target == "enemy" {
+            if !self.unit(source).player
+                && !targets.is_empty()
+                && effect.target == EffectTarget::Enemy
+            {
                 target = self.threat_target(&targets)?;
                 avoid.push(self.unit(target).hrid.clone());
             }
@@ -1788,7 +1792,11 @@ impl EncounterRun {
             }
             if result.did_hit {
                 for buff in effect.buffs.as_deref().unwrap_or_default() {
-                    self.buff(target, std::slice::from_ref(&buff.buff), Some(self.time))?;
+                    self.buff(
+                        target,
+                        std::slice::from_ref(&ability.bound_buff(buff)),
+                        Some(self.time),
+                    )?;
                     self.at(
                         EventKind::BuffExpire,
                         self.time + buff.buff.duration,
@@ -1803,7 +1811,7 @@ impl EncounterRun {
                 event.amount = Some(result.damage_done * effect.dot_ratio);
                 event.ticks = Some(effect.dot_duration / DOT);
                 event.tick = Some(1.0);
-                event.style = Some(effect.style.clone());
+                event.style = Some(effect.style_hrid.clone());
                 self.push(event)?;
             }
             if result.did_hit {
@@ -1833,7 +1841,7 @@ impl EncounterRun {
             if result.did_hit && effect.pierce > self.rng.next_f64() {
                 continue;
             }
-            if effect.target == "enemy" {
+            if effect.target == EffectTarget::Enemy {
                 break;
             }
         }
@@ -1894,7 +1902,7 @@ impl EncounterRun {
     ) -> Result<(), String> {
         let allies = self.sides(source).0;
         let targets = if revive {
-            if effect.target != "deadAlly" {
+            if effect.target != EffectTarget::DeadAlly {
                 return Err("Unsupported revive target".into());
             }
             allies
@@ -1903,10 +1911,10 @@ impl EncounterRun {
                 .into_iter()
                 .collect::<Vec<_>>()
         } else {
-            match effect.target.as_str() {
-                "self" => vec![source],
-                "allAllies" => self.live(&allies),
-                "lowestHpAlly" => {
+            match effect.target {
+                EffectTarget::SelfUnit => vec![source],
+                EffectTarget::AllAllies => self.live(&allies),
+                EffectTarget::LowestHpAlly => {
                     let mut target = None;
                     for id in self.live(&allies) {
                         if target.is_none_or(|previous| {
@@ -2002,7 +2010,7 @@ mod tests {
         ] {
             result.apply(ResultOp::Oom(id, out), &run.units, time, &run.data);
             let snapshot = result.snapshot();
-            let entry = &snapshot["playerRanOutOfManaTime"][&name];
+            let entry = &snapshot["playerRanOutOfManaTime"][name.as_ref()];
             let actual = json!([
                 entry["isOutOfMana"],
                 entry["startTimeForOutOfMana"],
@@ -2010,7 +2018,7 @@ mod tests {
             ]);
             assert_eq!(actual.to_string(), expected.to_string());
         }
-        assert_eq!(result.snapshot()["playerRanOutOfMana"][&name], true);
+        assert_eq!(result.snapshot()["playerRanOutOfMana"][name.as_ref()], true);
     }
 
     #[test]
@@ -2114,7 +2122,7 @@ mod tests {
         dot.target = Some(target);
         run.push(dot).unwrap();
         run.at(EventKind::Await, 4e9, Some(promoted)).unwrap();
-        let mut buff = EncounterRun::make_buff("shared", "damage", 0.1, 0.0, 20e9);
+        let mut buff = run.make_buff("shared", "damage", 0.1, 0.0, 20e9);
         buff.instance = Some(((promoted.index() as u64 + 1) << 32) | 1);
         run.buff(player, &[buff.clone()], Some(1.0)).unwrap();
 
@@ -2269,7 +2277,7 @@ mod tests {
             let stats = &mut run.unit_mut(id).attributes.details.combat_stats;
             stats.food_haste = 1.0;
             stats.drink_concentration = 3.0;
-            item.buffs = vec![EncounterRun::make_buff("test", "damage", 0.25, 4.0, 80.0)];
+            item.buffs = vec![run.make_buff("test", "damage", 0.25, 4.0, 80.0)];
             run.unit_mut(id).food = vec![Some(item.clone())];
             run.consume(id, false, 0, &item).unwrap();
             assert_eq!(

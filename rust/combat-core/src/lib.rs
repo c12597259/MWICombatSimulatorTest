@@ -17,3 +17,5 @@ pub mod simulation;
 pub mod zone;
 
 pub mod interner;
+
+pub mod kinds;

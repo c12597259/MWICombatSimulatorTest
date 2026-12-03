@@ -1,3 +1,4 @@
+use crate::kinds::{CombatStyle, DamageType, ThornKind};
 use crate::{actions::AbilityEffect, rng::CombatRng, runtime_unit::RuntimeUnit};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -51,7 +52,7 @@ pub struct AttackResult {
     pub damage_done: f64,
     pub did_hit: bool,
     pub thorn_damage_done: f64,
-    pub thorn_type: String,
+    pub thorn_type: ThornKind,
     pub retaliation_damage_done: f64,
     pub life_steal_heal: f64,
     pub hp_drain: f64,
@@ -104,34 +105,32 @@ pub(crate) fn attack_with_power(
     let t = &target.attributes.details;
     let stats = &s.combat_stats;
     let target_stats = &t.combat_stats;
-    let style = effect
-        .map(|value| value.style.as_str())
-        .unwrap_or(&stats.combat_style_hrid);
+    let style = effect.map(|value| value.style).unwrap_or(stats.style);
     let damage_type = effect
-        .map(|value| value.damage_type.as_str())
-        .unwrap_or(&stats.damage_type);
+        .map(|value| value.damage_type)
+        .unwrap_or(stats.damage_kind);
     let (mut accuracy, max_damage, evasion) = match style {
-        "/combat_styles/stab" => (
+        CombatStyle::Stab => (
             s.stab_accuracy_rating,
             s.stab_max_damage,
             t.stab_evasion_rating,
         ),
-        "/combat_styles/slash" => (
+        CombatStyle::Slash => (
             s.slash_accuracy_rating,
             s.slash_max_damage,
             t.slash_evasion_rating,
         ),
-        "/combat_styles/smash" => (
+        CombatStyle::Smash => (
             s.smash_accuracy_rating,
             s.smash_max_damage,
             t.smash_evasion_rating,
         ),
-        "/combat_styles/ranged" => (
+        CombatStyle::Ranged => (
             s.ranged_accuracy_rating,
             s.ranged_max_damage,
             t.ranged_evasion_rating,
         ),
-        "/combat_styles/magic" => (
+        CombatStyle::Magic => (
             s.magic_accuracy_rating,
             s.magic_max_damage,
             t.magic_evasion_rating,
@@ -147,41 +146,41 @@ pub(crate) fn attack_with_power(
         target_penetration,
         thorn_type,
     ) = match damage_type {
-        "/damage_types/physical" => (
+        DamageType::Physical => (
             1.0 + stats.physical_amplify,
             s.total_armor,
             stats.armor_penetration,
             t.total_armor,
             target_stats.physical_thorns,
             target_stats.armor_penetration,
-            "physicalThorns",
+            ThornKind::Physical,
         ),
-        "/damage_types/water" => (
+        DamageType::Water => (
             1.0 + stats.water_amplify,
             s.total_water_resistance,
             stats.water_penetration,
             t.total_water_resistance,
             target_stats.elemental_thorns,
             target_stats.water_penetration,
-            "elementalThorns",
+            ThornKind::Elemental,
         ),
-        "/damage_types/nature" => (
+        DamageType::Nature => (
             1.0 + stats.nature_amplify,
             s.total_nature_resistance,
             stats.nature_penetration,
             t.total_nature_resistance,
             target_stats.elemental_thorns,
             target_stats.nature_penetration,
-            "elementalThorns",
+            ThornKind::Elemental,
         ),
-        "/damage_types/fire" => (
+        DamageType::Fire => (
             1.0 + stats.fire_amplify,
             s.total_fire_resistance,
             stats.fire_penetration,
             t.total_fire_resistance,
             target_stats.elemental_thorns,
             target_stats.fire_penetration,
-            "elementalThorns",
+            ThornKind::Elemental,
         ),
         _ => return Err("Unknown damage type".into()),
     };
@@ -193,7 +192,7 @@ pub(crate) fn attack_with_power(
     }
     let attack_power = power(accuracy);
     let hit_chance = attack_power / (attack_power + power(evasion));
-    let crit_chance = (if style == "/combat_styles/ranged" {
+    let crit_chance = (if style == CombatStyle::Ranged {
         0.3 * hit_chance
     } else {
         0.0
@@ -298,7 +297,7 @@ pub(crate) fn attack_with_power(
         damage_done: damage,
         did_hit,
         thorn_damage_done: thorn_damage,
-        thorn_type: thorn_type.into(),
+        thorn_type,
         retaliation_damage_done: retaliation,
         life_steal_heal,
         hp_drain,
@@ -311,7 +310,7 @@ pub fn heal_roll(
     effect: &AbilityEffect,
     rng: &mut CombatRng,
 ) -> Result<f64, String> {
-    if effect.style != "/combat_styles/magic" {
+    if effect.style != CombatStyle::Magic {
         return Err("Unsupported heal combat style".into());
     }
     let multiplier = 1.0 + source.attributes.details.combat_stats.healing_amplify;

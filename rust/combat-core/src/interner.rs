@@ -59,6 +59,21 @@ impl InternTable {
         for label in LABELS {
             t.intern(label);
         }
+        for s in [
+            "/buff_uniques/fury_accuracy",
+            "/buff_uniques/fury_damage",
+            "/buff_uniques/curse",
+            "/buff_uniques/weaken",
+            "/buff_uniques/enrage_damage",
+            "/buff_uniques/enrage_accuracy",
+            "/buff_types/fury_accuracy",
+            "/buff_types/fury_damage",
+            "/buff_types/damage_taken",
+            "/buff_types/damage",
+            "/buff_types/accuracy",
+        ] {
+            t.intern(s);
+        }
         visit(&mut t, value);
         Rc::new(t)
     }

@@ -1,7 +1,12 @@
-// Explicit JS-compatible attribute fields; recalculation is in attributes.rs.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CombatStats {
+use crate::kinds::{CombatStyle, DamageType};
+use std::{
+    cell::OnceCell,
+    ops::{Deref, DerefMut},
+    rc::Rc,
+};
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NumericCombatStats {
     pub attack_interval: f64,
     pub auto_attack_damage: f64,
     pub ability_damage: f64,
@@ -81,6 +86,16 @@ pub struct CombatStats {
     pub ability_haste: f64,
     pub tenacity: f64,
 
+    #[serde(skip)]
+    pub style: CombatStyle,
+    #[serde(skip)]
+    pub damage_kind: DamageType,
+    #[serde(skip)]
+    pub is_bulwark: bool,
+}
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatMetadata {
     pub combat_style_hrid: String,
     pub damage_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -89,96 +104,151 @@ pub struct CombatStats {
     pub focus_training: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub combat_style_hrids: Option<Vec<String>>,
+    #[serde(skip)]
+    pub rates: OnceCell<[f64; 7]>,
+}
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatStats {
+    #[serde(flatten)]
+    pub numeric: NumericCombatStats,
+    #[serde(flatten)]
+    pub metadata: Rc<CombatMetadata>,
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StatsWire {
+    #[serde(flatten)]
+    numeric: NumericCombatStats,
+    #[serde(flatten)]
+    metadata: CombatMetadata,
+}
+impl<'de> serde::Deserialize<'de> for CombatStats {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = StatsWire::deserialize(d)?;
+        let mut s = Self {
+            numeric: v.numeric,
+            metadata: Rc::new(v.metadata),
+        };
+        s.sync_kinds();
+        Ok(s)
+    }
+}
+impl Deref for CombatStats {
+    type Target = NumericCombatStats;
+    fn deref(&self) -> &Self::Target {
+        &self.numeric
+    }
+}
+impl DerefMut for CombatStats {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.numeric
+    }
+}
+impl CombatStats {
+    pub fn sync_kinds(&mut self) {
+        self.numeric.style = CombatStyle::parse(&self.metadata.combat_style_hrid);
+        self.numeric.damage_kind = DamageType::parse(&self.metadata.damage_type);
+    }
 }
 impl Default for CombatStats {
     fn default() -> Self {
         Self {
-            attack_interval: 3000000000.0,
-            auto_attack_damage: 0.0,
-            ability_damage: 0.0,
-            critical_rate: 0.0,
-            critical_damage: 0.0,
-            stab_accuracy: 0.0,
-            slash_accuracy: 0.0,
-            smash_accuracy: 0.0,
-            ranged_accuracy: 0.0,
-            magic_accuracy: 0.0,
-            stab_damage: 0.0,
-            slash_damage: 0.0,
-            smash_damage: 0.0,
-            ranged_damage: 0.0,
-            magic_damage: 0.0,
-            defensive_damage: 0.0,
-            task_damage: 0.0,
-            physical_amplify: 0.0,
-            water_amplify: 0.0,
-            nature_amplify: 0.0,
-            fire_amplify: 0.0,
-            healing_amplify: 0.0,
-            physical_thorns: 0.0,
-            elemental_thorns: 0.0,
-            max_hitpoints: 0.0,
-            max_manapoints: 0.0,
-            stab_evasion: 0.0,
-            slash_evasion: 0.0,
-            smash_evasion: 0.0,
-            ranged_evasion: 0.0,
-            magic_evasion: 0.0,
-            armor: 0.0,
-            water_resistance: 0.0,
-            nature_resistance: 0.0,
-            fire_resistance: 0.0,
-            life_steal: 0.0,
-            hp_regen_per10: 0.01,
-            mp_regen_per10: 0.01,
-            combat_drop_rate: 0.0,
-            combat_drop_quantity: 0.0,
-            combat_rare_find: 0.0,
-            combat_experience: 0.0,
-            food_slots: 1.0,
-            drink_slots: 1.0,
-            armor_penetration: 0.0,
-            water_penetration: 0.0,
-            nature_penetration: 0.0,
-            fire_penetration: 0.0,
-            mana_leech: 0.0,
-            cast_speed: 0.0,
-            threat: 100.0,
-            parry: 0.0,
-            mayhem: 0.0,
-            pierce: 0.0,
-            curse: 0.0,
-            ripple: 0.0,
-            bloom: 0.0,
-            blaze: 0.0,
-            weaken: 0.0,
-            fury: 0.0,
-            food_haste: 0.0,
-            drink_concentration: 0.0,
-            damage_taken: 0.0,
-            attack_speed: 0.0,
-            armor_damage_ratio: 0.0,
-            hp_drain_ratio: 0.0,
-            stamina_experience: 0.0,
-            intelligence_experience: 0.0,
-            attack_experience: 0.0,
-            defense_experience: 0.0,
-            melee_experience: 0.0,
-            ranged_experience: 0.0,
-            magic_experience: 0.0,
-            retaliation: 0.0,
-            max_hitpoints_ratio: 0.0,
-            max_manapoints_ratio: 0.0,
-            ability_haste: 0.0,
-            tenacity: 0.0,
-            combat_style_hrid: "/combat_styles/smash".into(),
-            damage_type: "/damage_types/physical".into(),
-            primary_training: Some(String::new()),
-            focus_training: Some(String::new()),
-            combat_style_hrids: None,
+            numeric: NumericCombatStats {
+                attack_interval: 3000000000.0,
+                auto_attack_damage: 0.0,
+                ability_damage: 0.0,
+                critical_rate: 0.0,
+                critical_damage: 0.0,
+                stab_accuracy: 0.0,
+                slash_accuracy: 0.0,
+                smash_accuracy: 0.0,
+                ranged_accuracy: 0.0,
+                magic_accuracy: 0.0,
+                stab_damage: 0.0,
+                slash_damage: 0.0,
+                smash_damage: 0.0,
+                ranged_damage: 0.0,
+                magic_damage: 0.0,
+                defensive_damage: 0.0,
+                task_damage: 0.0,
+                physical_amplify: 0.0,
+                water_amplify: 0.0,
+                nature_amplify: 0.0,
+                fire_amplify: 0.0,
+                healing_amplify: 0.0,
+                physical_thorns: 0.0,
+                elemental_thorns: 0.0,
+                max_hitpoints: 0.0,
+                max_manapoints: 0.0,
+                stab_evasion: 0.0,
+                slash_evasion: 0.0,
+                smash_evasion: 0.0,
+                ranged_evasion: 0.0,
+                magic_evasion: 0.0,
+                armor: 0.0,
+                water_resistance: 0.0,
+                nature_resistance: 0.0,
+                fire_resistance: 0.0,
+                life_steal: 0.0,
+                hp_regen_per10: 0.01,
+                mp_regen_per10: 0.01,
+                combat_drop_rate: 0.0,
+                combat_drop_quantity: 0.0,
+                combat_rare_find: 0.0,
+                combat_experience: 0.0,
+                food_slots: 1.0,
+                drink_slots: 1.0,
+                armor_penetration: 0.0,
+                water_penetration: 0.0,
+                nature_penetration: 0.0,
+                fire_penetration: 0.0,
+                mana_leech: 0.0,
+                cast_speed: 0.0,
+                threat: 100.0,
+                parry: 0.0,
+                mayhem: 0.0,
+                pierce: 0.0,
+                curse: 0.0,
+                ripple: 0.0,
+                bloom: 0.0,
+                blaze: 0.0,
+                weaken: 0.0,
+                fury: 0.0,
+                food_haste: 0.0,
+                drink_concentration: 0.0,
+                damage_taken: 0.0,
+                attack_speed: 0.0,
+                armor_damage_ratio: 0.0,
+                hp_drain_ratio: 0.0,
+                stamina_experience: 0.0,
+                intelligence_experience: 0.0,
+                attack_experience: 0.0,
+                defense_experience: 0.0,
+                melee_experience: 0.0,
+                ranged_experience: 0.0,
+                magic_experience: 0.0,
+                retaliation: 0.0,
+                max_hitpoints_ratio: 0.0,
+                max_manapoints_ratio: 0.0,
+                ability_haste: 0.0,
+                tenacity: 0.0,
+                style: CombatStyle::Smash,
+                damage_kind: DamageType::Physical,
+                is_bulwark: false,
+            },
+            metadata: Rc::new(CombatMetadata {
+                combat_style_hrid: "/combat_styles/smash".into(),
+                damage_type: "/damage_types/physical".into(),
+                primary_training: Some(String::new()),
+                focus_training: Some(String::new()),
+                combat_style_hrids: None,
+                rates: OnceCell::new(),
+            }),
         }
     }
 }
+
 impl CombatStats {
     pub fn get(&self, key: &str) -> f64 {
         match key {

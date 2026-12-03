@@ -528,46 +528,50 @@ impl SimResult {
                     "magic",
                 ];
                 let experience = self.experience_gained.entry(name).or_default();
-                let mut rates = [0.0; 7];
-                for (index, skill) in skills.iter().enumerate() {
-                    if stats
-                        .primary_training
-                        .as_deref()
-                        .unwrap_or("")
-                        .rsplit('/')
-                        .next()
-                        == Some(*skill)
-                    {
-                        rates[index] = 0.3;
-                    }
-                }
-                let style = &data.definition("combatStyleDetailMap").unwrap()
-                    [&stats.combat_style_hrid]["skillExpMap"];
-                let map = style.as_object().unwrap();
-                let focus = stats.focus_training.as_deref().unwrap_or("");
-                if !focus.is_empty()
-                    && map
-                        .get(focus)
-                        // skillExpMap uses booleans; JS tests the entry's truthiness.
-                        .is_some_and(|v| {
-                            v.as_bool().unwrap_or(false) || v.as_f64().unwrap_or(0.0) != 0.0
-                        })
-                {
+                let rates = stats.metadata.rates.get_or_init(|| {
+                    let mut rates = [0.0; 7];
                     for (index, skill) in skills.iter().enumerate() {
-                        if focus.rsplit('/').next() == Some(*skill) {
-                            rates[index] += 0.7;
+                        if stats
+                            .metadata
+                            .primary_training
+                            .as_deref()
+                            .unwrap_or("")
+                            .rsplit('/')
+                            .next()
+                            == Some(*skill)
+                        {
+                            rates[index] = 0.3;
                         }
                     }
-                } else {
-                    for key in map.keys() {
+                    let style = &data.definition("combatStyleDetailMap").unwrap()
+                        [&stats.metadata.combat_style_hrid]["skillExpMap"];
+                    let map = style.as_object().unwrap();
+                    let focus = stats.metadata.focus_training.as_deref().unwrap_or("");
+                    if !focus.is_empty()
+                        && map
+                            .get(focus)
+                            // skillExpMap uses booleans; JS tests the entry's truthiness.
+                            .is_some_and(|v| {
+                                v.as_bool().unwrap_or(false) || v.as_f64().unwrap_or(0.0) != 0.0
+                            })
+                    {
                         for (index, skill) in skills.iter().enumerate() {
-                            if key.rsplit('/').next() == Some(*skill) {
-                                rates[index] += 0.7 / map.len() as f64;
+                            if focus.rsplit('/').next() == Some(*skill) {
+                                rates[index] += 0.7;
+                            }
+                        }
+                    } else {
+                        for key in map.keys() {
+                            for (index, skill) in skills.iter().enumerate() {
+                                if key.rsplit('/').next() == Some(*skill) {
+                                    rates[index] += 0.7 / map.len() as f64;
+                                }
                             }
                         }
                     }
-                }
 
+                    rates
+                });
                 let bonuses = [
                     stats.stamina_experience,
                     stats.intelligence_experience,

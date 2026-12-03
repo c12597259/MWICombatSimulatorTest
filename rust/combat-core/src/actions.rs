@@ -1,3 +1,4 @@
+use crate::kinds::{CombatStyle, DamageType, EffectKind, EffectTarget};
 use crate::{
     attributes::{buff_definition, CombatBuff, SelectionInput},
     data::DefinitionSet,
@@ -390,10 +391,13 @@ mod trigger_tests {
         let ids = |a: &Ability| {
             a.effects
                 .iter()
-                .map(|effect| effect.buffs.as_ref().unwrap()[0].buff.instance)
+                .map(|effect| {
+                    Some(a.buff_instance_base + effect.buffs.as_ref().unwrap()[0].ordinal)
+                })
                 .collect::<Vec<_>>()
         };
-        assert_eq!(ids(&template), [None, None]);
+        assert_eq!(template.buff_instance_base, 0);
+        assert!(Rc::ptr_eq(&template.definition, &first.definition));
         assert_eq!(ids(&cast), [Some((1 << 32) | 3), Some((1 << 32) | 4)]);
         assert_eq!(ids(&second), [Some((2 << 32) | 1), Some((2 << 32) | 2)]);
         assert_eq!(ordinal, 4);
@@ -404,6 +408,7 @@ mod trigger_tests {
 
 #[derive(Clone)]
 pub struct EffectBuff {
+    pub ordinal: u64,
     pub buff: CombatBuff,
     pub skill: String,
     pub multiplier: f64,
@@ -411,6 +416,7 @@ pub struct EffectBuff {
 impl EffectBuff {
     fn new(value: &Value, level: f64) -> Result<Self, String> {
         Ok(Self {
+            ordinal: 0,
             buff: buff_definition(value, level)?,
             skill: text(value, "multiplierForSkillHrid"),
             multiplier: number(value, "multiplierPerSkillLevel"),
@@ -419,10 +425,11 @@ impl EffectBuff {
 }
 #[derive(Clone)]
 pub struct AbilityEffect {
-    pub target: String,
-    pub kind: String,
-    pub style: String,
-    pub damage_type: String,
+    pub target: EffectTarget,
+    pub kind: EffectKind,
+    pub style: CombatStyle,
+    pub style_hrid: String,
+    pub damage_type: DamageType,
     pub damage_flat: f64,
     pub damage_ratio: f64,
     pub bonus_accuracy: f64,
@@ -442,6 +449,7 @@ pub struct AbilityEffect {
 }
 #[derive(Clone)]
 pub struct Ability {
+    pub buff_instance_base: u64,
     definition: Rc<AbilityDefinition>,
     pub last_used: f64,
 }
@@ -456,6 +464,7 @@ pub struct AbilityDefinition {
     pub cast: f64,
     pub special: bool,
     pub effects: Vec<AbilityEffect>,
+    buff_count: u64,
     pub triggers: Vec<Trigger>,
 }
 
@@ -468,28 +477,30 @@ impl Deref for Ability {
 }
 
 impl Ability {
-    fn from_definition(definition: AbilityDefinition) -> Self {
+    fn from_definition(mut definition: AbilityDefinition) -> Self {
+        let mut ordinal = 0;
+        for effect in &mut definition.effects {
+            for buff in effect.buffs.iter_mut().flatten() {
+                ordinal += 1;
+                buff.ordinal = ordinal;
+            }
+        }
+        definition.buff_count = ordinal;
         Self {
+            buff_instance_base: 0,
             definition: Rc::new(definition),
             last_used: NEVER_USED,
         }
     }
 
     pub(crate) fn assign_buff_identities(&mut self, prefix: u64, ordinal: &mut u64) {
-        if !self
-            .effects
-            .iter()
-            .any(|effect| effect.buffs.as_ref().is_some_and(|buffs| !buffs.is_empty()))
-        {
-            return;
-        }
-        // A spawned unit owns its bound buff IDs. Later casts can share them.
-        for effect in &mut Rc::make_mut(&mut self.definition).effects {
-            for buff in effect.buffs.iter_mut().flatten() {
-                *ordinal += 1;
-                buff.buff.instance = Some(prefix | *ordinal);
-            }
-        }
+        self.buff_instance_base = prefix | *ordinal;
+        *ordinal += self.buff_count;
+    }
+    pub fn bound_buff(&self, value: &EffectBuff) -> CombatBuff {
+        let mut buff = value.buff.clone();
+        buff.instance = Some(self.buff_instance_base + value.ordinal);
+        buff
     }
 
     pub fn new(
@@ -517,10 +528,11 @@ impl Ability {
                 })
                 .transpose()?;
             effects.push(AbilityEffect {
-                target: text(effect, "targetType"),
-                kind: text(effect, "effectType"),
-                style: text(effect, "combatStyleHrid"),
-                damage_type: text(effect, "damageType"),
+                target: EffectTarget::parse(&text(effect, "targetType")),
+                kind: EffectKind::parse(&text(effect, "effectType")),
+                style: CombatStyle::parse(&text(effect, "combatStyleHrid")),
+                style_hrid: text(effect, "combatStyleHrid"),
+                damage_type: DamageType::parse(&text(effect, "damageType")),
                 damage_flat: scaled("baseDamageFlat"),
                 damage_ratio: scaled("baseDamageRatio"),
                 bonus_accuracy: scaled("bonusAccuracyRatio"),
@@ -548,6 +560,7 @@ impl Ability {
             cast: number(raw, "castDuration"),
             special: raw["isSpecialAbility"].as_bool().unwrap_or(false),
             effects,
+            buff_count: 0,
             triggers: triggers(selected, &raw["defaultCombatTriggers"])?,
         }))
     }
@@ -558,22 +571,22 @@ impl Ability {
     pub fn proc(kind: &str) -> Self {
         let effect = AbilityEffect {
             target: if kind == "blaze" {
-                "allEnemies"
+                EffectTarget::AllEnemies
             } else {
-                "lowestHpAlly"
-            }
-            .into(),
-            kind: format!(
-                "/ability_effect_types/{}",
-                if kind == "blaze" { "damage" } else { "heal" }
-            ),
-            style: "/combat_styles/magic".into(),
+                EffectTarget::LowestHpAlly
+            },
+            kind: if kind == "blaze" {
+                EffectKind::Damage
+            } else {
+                EffectKind::Heal
+            },
+            style: CombatStyle::Magic,
+            style_hrid: "/combat_styles/magic".into(),
             damage_type: if kind == "blaze" {
-                "/damage_types/fire"
+                DamageType::Fire
             } else {
-                ""
-            }
-            .into(),
+                DamageType::Unknown
+            },
             damage_flat: if kind == "blaze" { 0.0 } else { 10.0 },
             damage_ratio: if kind == "blaze" { 0.3 } else { 0.15 },
             bonus_accuracy: 0.0,
@@ -600,6 +613,7 @@ impl Ability {
             cast: 0.0,
             special: false,
             effects: vec![effect],
+            buff_count: 0,
             triggers: vec![],
         })
     }

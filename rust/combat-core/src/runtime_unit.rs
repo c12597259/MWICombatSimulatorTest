@@ -15,9 +15,9 @@ pub struct Dependency {
 
 #[derive(Clone)]
 pub struct RuntimeUnit {
-    pub case: AttributeCase,
+    pub case: std::rc::Rc<AttributeCase>,
     pub attributes: AttributeUnit,
-    pub hrid: String,
+    pub hrid: std::rc::Rc<str>,
     pub hid: u32,
     pub player: bool,
     pub tier: f64,
@@ -65,7 +65,7 @@ impl RuntimeUnit {
                         .collect::<Result<Vec<_>, String>>()
                 };
                 (
-                    input.hrid.clone(),
+                    input.hrid.clone().into(),
                     true,
                     0.0,
                     0.0,
@@ -103,7 +103,7 @@ impl RuntimeUnit {
                 }
                 attributes.constructor_monster_state();
                 (
-                    input.hrid.clone(),
+                    input.hrid.clone().into(),
                     false,
                     input.difficulty_tier,
                     number(raw, "enrageTime"),
@@ -114,7 +114,7 @@ impl RuntimeUnit {
             }
         };
         Ok(Self {
-            case,
+            case: std::rc::Rc::new(case),
             attributes,
             hid: 0,
             hrid,
@@ -285,6 +285,56 @@ impl RuntimeUnit {
             active: value != 0.0 && !value.is_nan(),
             object: false,
         })
+    }
+}
+
+/// Immutable constructor state. Instances share definitions and input metadata,
+/// while reset, HP/MP, cooldowns and buff timestamps remain local to each unit.
+pub struct MonsterTemplate {
+    case: std::rc::Rc<AttributeCase>,
+    attributes: AttributeUnit,
+    hrid: std::rc::Rc<str>,
+    tier: f64,
+    enrage_time: f64,
+    abilities: Vec<Option<Ability>>,
+}
+impl MonsterTemplate {
+    pub fn new(case: AttributeCase, data: &DefinitionSet) -> Result<Self, String> {
+        let u = RuntimeUnit::new(case, data)?;
+        Ok(Self {
+            case: u.case,
+            attributes: u.attributes,
+            hrid: u.hrid,
+            tier: u.tier,
+            enrage_time: u.enrage_time,
+            abilities: u.abilities,
+        })
+    }
+    pub fn spawn(&self) -> RuntimeUnit {
+        RuntimeUnit {
+            case: self.case.clone(),
+            attributes: self.attributes.clone(),
+            hrid: self.hrid.clone(),
+            hid: 0,
+            player: false,
+            tier: self.tier,
+            enrage_time: self.enrage_time,
+            experience_rate: 0.0,
+            abilities: self.abilities.clone(),
+            food: vec![None; 3],
+            drinks: vec![None; 3],
+            mana_costs: vec![],
+            stunned: false,
+            stun_expire: None,
+            blinded: false,
+            blind_expire: None,
+            silenced: false,
+            silence_expire: None,
+            out_of_mana: false,
+            weakened: false,
+            weaken_percentage: 0.0,
+            weaken_expire: None,
+        }
     }
 }
 

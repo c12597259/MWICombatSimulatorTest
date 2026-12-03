@@ -4,6 +4,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::rc::Rc;
 
 const LEVELS: [&str; 7] = [
     "stamina",
@@ -83,8 +84,8 @@ pub enum UnitInput {
 pub struct CombatBuff {
     #[serde(skip)]
     pub instance: Option<u64>,
-    pub unique_hrid: String,
-    pub type_hrid: String,
+    pub unique_hrid: Rc<str>,
+    pub type_hrid: Rc<str>,
     pub ratio_boost: f64,
     pub flat_boost: f64,
     #[serde(default)]
@@ -131,14 +132,20 @@ pub struct AttributeSnapshot {
 
 #[derive(Clone)]
 struct BuffEntry {
-    key: String,
+    key: Rc<str>,
+    key_id: u32,
+    unique_id: u32,
+    type_id: u32,
     kind: Option<BuffKind>,
     buff: CombatBuff,
 }
 
 impl BuffEntry {
-    fn new(key: String, buff: CombatBuff) -> Self {
+    fn new(key: Rc<str>, buff: CombatBuff, strings: &crate::interner::Interner) -> Self {
         Self {
+            key_id: strings.intern(&key),
+            unique_id: strings.intern(&buff.unique_hrid),
+            type_id: strings.intern(&buff.type_hrid),
             key,
             kind: BuffKind::from_hrid(&buff.type_hrid),
             buff,
@@ -282,10 +289,11 @@ impl BuffBoosts {
 
 #[derive(Clone)]
 pub struct AttributeUnit {
-    input: UnitInput,
+    input: Rc<UnitInput>,
+    strings: Rc<crate::interner::Interner>,
     equipment: Vec<EquipmentInput>,
-    equipment_base: Option<EquipmentStatsCache>,
-    monster_base: Option<MonsterStatsCache>,
+    equipment_base: Option<Rc<EquipmentStatsCache>>,
+    monster_base: Option<Rc<MonsterStatsCache>>,
     base_levels: [f64; 7],
     pub details: CombatDetails,
     pub experience: f64,
@@ -308,8 +316,10 @@ fn lookup<'a>(data: &'a DefinitionSet, table: &str, key: &str) -> Result<&'a Val
 pub fn buff_definition(value: &Value, level: f64) -> Result<CombatBuff, String> {
     Ok(CombatBuff {
         instance: None,
-        unique_hrid: string(value, "uniqueHrid").ok_or("Missing buff identity")?,
-        type_hrid: string(value, "typeHrid").ok_or("Missing buff type")?,
+        unique_hrid: string(value, "uniqueHrid")
+            .ok_or("Missing buff identity")?
+            .into(),
+        type_hrid: string(value, "typeHrid").ok_or("Missing buff type")?.into(),
         ratio_boost: number(value, "ratioBoost")
             + (level - 1.0) * number(value, "ratioBoostLevelBonus"),
         flat_boost: number(value, "flatBoost")
@@ -360,7 +370,7 @@ impl AttributeUnit {
             if prefix {
                 entry.key.starts_with(key)
             } else {
-                entry.key == key
+                entry.key_id == self.strings.intern(key)
             }
         })
     }
@@ -382,12 +392,14 @@ impl AttributeUnit {
                 changed |= entry.buff.ratio_boost != buff.ratio_boost
                     || entry.buff.flat_boost != buff.flat_boost;
                 entry.kind = BuffKind::from_hrid(&buff.type_hrid);
+                entry.unique_id = self.strings.intern(&buff.unique_hrid);
+                entry.type_id = self.strings.intern(&buff.type_hrid);
                 entry.buff = buff;
             } else {
                 changed = true;
                 insert_buff(
                     &mut self.buffs,
-                    BuffEntry::new(buff.unique_hrid.clone(), buff),
+                    BuffEntry::new(buff.unique_hrid.clone(), buff, &self.strings),
                 );
             }
         }
@@ -397,14 +409,18 @@ impl AttributeUnit {
         Ok(())
     }
     pub fn new(input: UnitInput, data: &DefinitionSet) -> Result<Self, String> {
-        let mut equipment: Vec<_> = DEFAULT_SLOTS
-            .iter()
-            .map(|slot| EquipmentInput {
-                slot: format!("/equipment_types/{slot}"),
-                hrid: None,
-                enhancement_level: 0.0,
-            })
-            .collect();
+        let mut equipment: Vec<_> = if matches!(input, UnitInput::Player(_)) {
+            DEFAULT_SLOTS
+                .iter()
+                .map(|slot| EquipmentInput {
+                    slot: format!("/equipment_types/{slot}"),
+                    hrid: None,
+                    enhancement_level: 0.0,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let base_levels = match &input {
             UnitInput::Player(player) => {
                 if player.input_version != 1 {
@@ -454,7 +470,8 @@ impl AttributeUnit {
             }
         };
         let mut unit = Self {
-            input,
+            input: Rc::new(input),
+            strings: Rc::new(crate::interner::Interner::new(data.strings.clone())),
             equipment,
             equipment_base: None,
             monster_base: None,
@@ -535,7 +552,7 @@ impl AttributeUnit {
             }
         }
         let mut stats = CombatStats::default();
-        match &self.input {
+        match self.input.as_ref() {
             UnitInput::Player(_) => {
                 let find = |slot: &str| {
                     self.equipment.iter().find(|entry| {
@@ -545,19 +562,22 @@ impl AttributeUnit {
                 if let Some(weapon) = find("main_hand").or_else(|| find("two_hand")) {
                     let raw = &lookup(data, "itemDetailMap", weapon.hrid.as_ref().unwrap())?
                         ["equipmentDetail"]["combatStats"];
-                    stats.combat_style_hrid = raw["combatStyleHrids"][0]
+                    std::rc::Rc::make_mut(&mut stats.metadata).combat_style_hrid = raw
+                        ["combatStyleHrids"][0]
                         .as_str()
                         .ok_or("Weapon has no combat style")?
                         .into();
-                    stats.damage_type =
+                    std::rc::Rc::make_mut(&mut stats.metadata).damage_type =
                         string(raw, "damageType").ok_or("Weapon has no damage type")?;
-                    stats.primary_training = string(raw, "primaryTraining");
+                    std::rc::Rc::make_mut(&mut stats.metadata).primary_training =
+                        string(raw, "primaryTraining");
                     stats.attack_interval = Self::equipment_stat(data, weapon, "attackInterval")?;
                 } else {
-                    stats.primary_training = Some("/skills/melee".into());
+                    std::rc::Rc::make_mut(&mut stats.metadata).primary_training =
+                        Some("/skills/melee".into());
                 }
                 if let Some(charm) = find("charm") {
-                    stats.focus_training = string(
+                    std::rc::Rc::make_mut(&mut stats.metadata).focus_training = string(
                         &lookup(data, "itemDetailMap", charm.hrid.as_ref().unwrap())?
                             ["equipmentDetail"]["combatStats"],
                         "focusTraining",
@@ -607,13 +627,16 @@ impl AttributeUnit {
                         stats.set(key, number);
                     }
                 }
-                stats.combat_style_hrid = combat["combatStyleHrids"][0]
+                std::rc::Rc::make_mut(&mut stats.metadata).combat_style_hrid = combat
+                    ["combatStyleHrids"][0]
                     .as_str()
                     .ok_or("Monster has no combat style")?
                     .into();
-                stats.combat_style_hrids =
+                std::rc::Rc::make_mut(&mut stats.metadata).combat_style_hrids =
                     serde_json::from_value(combat["combatStyleHrids"].clone()).ok();
-                stats.damage_type = string(combat, "damageType").unwrap_or(stats.damage_type);
+                std::rc::Rc::make_mut(&mut stats.metadata).damage_type =
+                    string(combat, "damageType")
+                        .unwrap_or_else(|| stats.metadata.damage_type.clone());
                 stats.armor *= scale;
                 stats.water_resistance *= scale;
                 stats.nature_resistance *= scale;
@@ -623,21 +646,26 @@ impl AttributeUnit {
                 }
             }
         }
+        stats.sync_kinds();
+        stats.is_bulwark = self.equipment.iter().any(|e| {
+            e.slot == "/equipment_types/two_hand"
+                && e.hrid.as_ref().is_some_and(|h| h.contains("bulwark"))
+        });
         // Cache the original equipment sums before levels or buffs are applied.
         // Equipment is private and Equip invalidates it; definition sets are immutable.
         // Preserve the original accumulation order on every cache miss.
-        if matches!(self.input, UnitInput::Player(_)) {
-            self.equipment_base = Some(EquipmentStatsCache {
+        if matches!(self.input.as_ref(), UnitInput::Player(_)) {
+            self.equipment_base = Some(Rc::new(EquipmentStatsCache {
                 definition_hash: data.source_hash().into(),
                 stats: stats.clone(),
-            });
+            }));
         } else {
-            self.monster_base = Some(MonsterStatsCache {
+            self.monster_base = Some(Rc::new(MonsterStatsCache {
                 definition_hash: data.source_hash().into(),
                 stats: stats.clone(),
                 levels: self.base_levels,
                 experience: self.experience,
-            });
+            }));
         }
         Ok(stats)
     }
@@ -648,7 +676,7 @@ impl AttributeUnit {
         let mut stats = self.initial_stats(data)?;
         // This index lives only for this recalculation, so refresh/removal and
         // shared buff timestamps keep their original update timing.
-        let shrines = match &self.input {
+        let shrines = match self.input.as_ref() {
             UnitInput::Player(player) => Some(player.shrines),
             UnitInput::Monster(_) => None,
         };
@@ -743,13 +771,7 @@ impl AttributeUnit {
             * (1.0 + stats.defensive_damage)
             * (1.0 + damage)
             * (1.0 + fury_damage);
-        if self.equipment.iter().any(|entry| {
-            entry.slot == "/equipment_types/two_hand"
-                && entry
-                    .hrid
-                    .as_ref()
-                    .is_some_and(|hrid| hrid.contains("bulwark"))
-        }) {
+        if stats.is_bulwark {
             ratings[2].1 += details.defensive_max_damage;
         }
         details.stab_accuracy_rating = ratings[0].0;
@@ -769,11 +791,11 @@ impl AttributeUnit {
         details.magic_evasion_rating = ratings[4].2;
         stats.damage_taken = buffs.total(DamageTaken).1;
         for (value, kind) in [
-            (&mut stats.physical_amplify, PhysicalAmplify),
-            (&mut stats.water_amplify, WaterAmplify),
-            (&mut stats.nature_amplify, NatureAmplify),
-            (&mut stats.fire_amplify, FireAmplify),
-            (&mut stats.healing_amplify, HealingAmplify),
+            (&mut stats.numeric.physical_amplify, PhysicalAmplify),
+            (&mut stats.numeric.water_amplify, WaterAmplify),
+            (&mut stats.numeric.nature_amplify, NatureAmplify),
+            (&mut stats.numeric.fire_amplify, FireAmplify),
+            (&mut stats.numeric.healing_amplify, HealingAmplify),
         ] {
             *value += buffs.total(kind).1;
         }
@@ -806,31 +828,31 @@ impl AttributeUnit {
         details.total_nature_resistance = resistances[2];
         details.total_fire_resistance = resistances[3];
         for (value, kind) in [
-            (&mut stats.hp_regen_per10, HpRegen),
-            (&mut stats.mp_regen_per10, MpRegen),
+            (&mut stats.numeric.hp_regen_per10, HpRegen),
+            (&mut stats.numeric.mp_regen_per10, MpRegen),
         ] {
             let (ratio, flat) = buffs.total(kind);
             *value += *value * ratio;
             *value += flat;
         }
         for (value, kind) in [
-            (&mut stats.life_steal, LifeSteal),
-            (&mut stats.physical_thorns, PhysicalThorns),
-            (&mut stats.elemental_thorns, ElementalThorns),
-            (&mut stats.combat_experience, Wisdom),
-            (&mut stats.critical_rate, CriticalRate),
-            (&mut stats.critical_damage, CriticalDamage),
-            (&mut stats.cast_speed, CastSpeed),
-            (&mut stats.retaliation, Retaliation),
-            (&mut stats.tenacity, Tenacity),
+            (&mut stats.numeric.life_steal, LifeSteal),
+            (&mut stats.numeric.physical_thorns, PhysicalThorns),
+            (&mut stats.numeric.elemental_thorns, ElementalThorns),
+            (&mut stats.numeric.combat_experience, Wisdom),
+            (&mut stats.numeric.critical_rate, CriticalRate),
+            (&mut stats.numeric.critical_damage, CriticalDamage),
+            (&mut stats.numeric.cast_speed, CastSpeed),
+            (&mut stats.numeric.retaliation, Retaliation),
+            (&mut stats.numeric.tenacity, Tenacity),
         ] {
             *value += buffs.total(kind).1;
         }
         stats.cast_speed += levels[2] / 2000.0;
         for (value, kind) in [
-            (&mut stats.combat_drop_rate, CombatDropRate),
-            (&mut stats.combat_rare_find, RareFind),
-            (&mut stats.combat_drop_quantity, CombatDropQuantity),
+            (&mut stats.numeric.combat_drop_rate, CombatDropRate),
+            (&mut stats.numeric.combat_rare_find, RareFind),
+            (&mut stats.numeric.combat_drop_quantity, CombatDropQuantity),
         ] {
             let (ratio, flat) = buffs.total(kind);
             *value += (1.0 + *value) * ratio;
@@ -861,7 +883,7 @@ impl AttributeUnit {
             buff.start_time = None;
             insert_buff(
                 &mut self.permanent,
-                BuffEntry::new(buff.type_hrid.clone(), buff),
+                BuffEntry::new(buff.type_hrid.clone(), buff, &self.strings),
             );
         }
     }
@@ -870,7 +892,7 @@ impl AttributeUnit {
         case: &AttributeCase,
         data: &DefinitionSet,
     ) -> Result<(), String> {
-        let UnitInput::Player(player) = &self.input else {
+        let UnitInput::Player(player) = self.input.as_ref() else {
             return Ok(());
         };
         let player = player.clone();
@@ -924,7 +946,7 @@ impl AttributeUnit {
             self.add_permanent(CombatBuff {
                 instance: None,
                 unique_hrid: unique.into(),
-                type_hrid: format!("/buff_types/{kind}"),
+                type_hrid: format!("/buff_types/{kind}").into(),
                 ratio_boost: ratio,
                 flat_boost: flat,
                 duration: 0.0,
@@ -1027,14 +1049,15 @@ impl AttributeUnit {
             }
             AttributeStep::Remove { keys } => {
                 let before = self.buffs.len();
-                self.buffs.retain(|entry| !keys.contains(&entry.key));
+                self.buffs
+                    .retain(|entry| !keys.iter().any(|k| k == entry.key.as_ref()));
                 if before != self.buffs.len() {
                     self.update(data)?;
                 }
             }
             AttributeStep::Expire { time } => self.expire(*time, data)?,
             AttributeStep::Reset { time } => {
-                if *time == 0.0 || matches!(self.input, UnitInput::Monster(_)) {
+                if *time == 0.0 || matches!(self.input.as_ref(), UnitInput::Monster(_)) {
                     self.buffs = self.permanent.clone();
                     self.update(data)?;
                 } else {
@@ -1044,7 +1067,7 @@ impl AttributeUnit {
                 self.details.current_manapoints = self.details.max_manapoints;
             }
             AttributeStep::Equip { equipment } => {
-                if !matches!(self.input, UnitInput::Player(_)) {
+                if !matches!(self.input.as_ref(), UnitInput::Player(_)) {
                     return Err("Cannot equip a monster".into());
                 }
                 Self::validate_equipment(equipment, data)?;
@@ -1063,7 +1086,7 @@ impl AttributeUnit {
                 self.update(data)?;
             }
             AttributeStep::Shrines { levels } => {
-                if let UnitInput::Player(player) = &mut self.input {
+                if let UnitInput::Player(player) = Rc::make_mut(&mut self.input) {
                     if levels
                         .iter()
                         .any(|level| *level < 0.0 || *level > 20.0 || level.fract() != 0.0)
@@ -1092,7 +1115,11 @@ impl AttributeUnit {
             base_levels: self.base_levels,
             experience: self.experience,
             combat_details,
-            buff_keys: self.buffs.iter().map(|entry| entry.key.clone()).collect(),
+            buff_keys: self
+                .buffs
+                .iter()
+                .map(|entry| entry.key.to_string())
+                .collect(),
         }
     }
 }
@@ -1150,6 +1177,7 @@ mod tests {
                 serde_json::from_value(json!({"uniqueHrid": key, "typeHrid": "/buff_types/damage",
                 "ratioBoost": ratio, "flatBoost": flat}))
                 .unwrap(),
+                &crate::interner::Interner::default(),
             )
         };
         // Numeric JS property keys sort ahead of string keys and numerically.
@@ -1180,7 +1208,7 @@ mod tests {
             insert_buff(&mut buffs, entry(key, 0.0, 0.0));
         }
         assert_eq!(
-            buffs.iter().map(|b| b.key.as_str()).collect::<Vec<_>>(),
+            buffs.iter().map(|b| b.key.as_ref()).collect::<Vec<_>>(),
             ["0", "2", "10", "4294967294", "tail", "01", "4294967295"]
         );
     }
