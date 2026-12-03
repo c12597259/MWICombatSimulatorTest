@@ -225,7 +225,7 @@ impl EncounterRun {
     }
     pub(crate) fn emit(&mut self, op: ResultOp) {
         if let Some(full) = &mut self.full {
-            full.result.apply(op, &self.units, self.time, &self.data);
+            full.result.apply(op, &self.units, self.time);
         }
         if self.full.is_none() || self.tracing {
             self.operations

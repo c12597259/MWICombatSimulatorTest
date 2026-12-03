@@ -1,6 +1,5 @@
 use crate::kinds::{CombatStyle, DamageType};
 use std::{
-    cell::OnceCell,
     ops::{Deref, DerefMut},
     rc::Rc,
 };
@@ -105,7 +104,7 @@ pub struct CombatMetadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub combat_style_hrids: Option<Vec<String>>,
     #[serde(skip)]
-    pub rates: OnceCell<[f64; 7]>,
+    pub rates: TrainingRates,
 }
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -151,6 +150,103 @@ impl CombatStats {
         self.numeric.damage_kind = DamageType::parse(&self.metadata.damage_type);
     }
 }
+#[derive(Clone)]
+pub struct TrainingRates {
+    definition: Result<(), String>,
+    rates: Option<[f64; 7]>,
+}
+impl Default for TrainingRates {
+    fn default() -> Self {
+        Self {
+            definition: Ok(()),
+            rates: None,
+        }
+    }
+}
+impl TrainingRates {
+    pub fn get(&self) -> &[f64; 7] {
+        self.definition.as_ref().unwrap();
+        self.rates.as_ref().unwrap()
+    }
+}
+impl CombatStats {
+    pub(crate) fn shared_copy(&self) -> Self {
+        Self {
+            numeric: self.numeric,
+            metadata: Rc::clone(&self.metadata),
+        }
+    }
+    pub(crate) fn prepare_training(&mut self, data: &crate::data::DefinitionSet) {
+        let skills = [
+            "stamina",
+            "intelligence",
+            "attack",
+            "melee",
+            "defense",
+            "ranged",
+            "magic",
+        ];
+        let mut rates = [0.0; 7];
+        for (index, skill) in skills.iter().enumerate() {
+            if self
+                .metadata
+                .primary_training
+                .as_deref()
+                .unwrap_or("")
+                .rsplit('/')
+                .next()
+                == Some(*skill)
+            {
+                rates[index] = 0.3;
+            }
+        }
+        let table = match data.definition("combatStyleDetailMap") {
+            Ok(t) => t,
+            Err(error) => {
+                Rc::make_mut(&mut self.metadata).rates = TrainingRates {
+                    definition: Err(error),
+                    rates: None,
+                };
+                return;
+            }
+        };
+        let style = &table[&self.metadata.combat_style_hrid]["skillExpMap"];
+        let Some(map) = style.as_object() else {
+            Rc::make_mut(&mut self.metadata).rates = TrainingRates {
+                definition: Ok(()),
+                rates: None,
+            };
+            return;
+        };
+        let focus = self.metadata.focus_training.as_deref().unwrap_or("");
+        if !focus.is_empty()
+            && map
+                .get(focus)
+                // skillExpMap uses booleans; JS tests the entry's truthiness.
+                .is_some_and(|v| v.as_bool().unwrap_or(false) || v.as_f64().unwrap_or(0.0) != 0.0)
+        {
+            for (index, skill) in skills.iter().enumerate() {
+                if focus.rsplit('/').next() == Some(*skill) {
+                    rates[index] += 0.7;
+                }
+            }
+        } else {
+            for key in map.keys() {
+                for (index, skill) in skills.iter().enumerate() {
+                    if key.rsplit('/').next() == Some(*skill) {
+                        rates[index] += 0.7 / map.len() as f64;
+                    }
+                }
+            }
+        }
+
+        Rc::make_mut(&mut self.metadata).rates = TrainingRates {
+            definition: Ok(()),
+            rates: Some(rates),
+        };
+    }
+}
+
 impl Default for CombatStats {
     fn default() -> Self {
         Self {
@@ -243,7 +339,7 @@ impl Default for CombatStats {
                 primary_training: Some(String::new()),
                 focus_training: Some(String::new()),
                 combat_style_hrids: None,
-                rates: OnceCell::new(),
+                rates: TrainingRates::default(),
             }),
         }
     }
@@ -655,3 +751,25 @@ pub const MONSTER_ZERO_STATS: [&str; 63] = [
     "abilityDamage",
     "retaliation",
 ];
+
+#[cfg(test)]
+mod training_tests {
+    use super::*;
+    #[test]
+    fn training_cache_prepares_rates_without_moving_definition_errors_earlier() {
+        let data=crate::data::DefinitionSet::parse(&serde_json::json!({"schemaVersion":1,"sourceSha256":"d","definitions":{"actionDetailMap":{},"abilityDetailMap":{},"itemDetailMap":{},"combatMonsterDetailMap":{},"combatStyleDetailMap":{"/combat_styles/smash":{"skillExpMap":{"/skills/attack":true,"/skills/magic":true}}}}}).to_string(),"d").unwrap();
+        let mut s = CombatStats::default();
+        Rc::make_mut(&mut s.metadata).primary_training = Some("/skills/melee".into());
+        s.prepare_training(&data);
+        assert_eq!(
+            *s.metadata.rates.get(),
+            [0.0, 0.0, 0.35, 0.3, 0.0, 0.0, 0.35]
+        );
+        Rc::make_mut(&mut s.metadata).focus_training = Some("/skills/magic".into());
+        s.prepare_training(&data);
+        assert_eq!(*s.metadata.rates.get(), [0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.7]);
+        let missing=crate::data::DefinitionSet::parse(r#"{"schemaVersion":1,"sourceSha256":"m","definitions":{"actionDetailMap":{},"abilityDetailMap":{},"itemDetailMap":{},"combatMonsterDetailMap":{}}}"#,"m").unwrap();
+        s.prepare_training(&missing);
+        assert!(std::panic::catch_unwind(|| s.metadata.rates.get()).is_err());
+    }
+}

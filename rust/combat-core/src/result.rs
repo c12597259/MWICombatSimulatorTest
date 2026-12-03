@@ -1,6 +1,5 @@
 use crate::{
     attributes::UnitInput,
-    data::DefinitionSet,
     identity::{UnitArena, UnitId},
     interner::Interner,
     runtime_unit::RuntimeUnit,
@@ -509,13 +508,7 @@ impl SimResult {
         }
         self.last_dungeon_finish_time = JsonNum::float(time);
     }
-    pub(crate) fn apply(
-        &mut self,
-        op: ResultOp,
-        units: &UnitArena<RuntimeUnit>,
-        time: f64,
-        data: &DefinitionSet,
-    ) {
+    pub(crate) fn apply(&mut self, op: ResultOp, units: &UnitArena<RuntimeUnit>, time: f64) {
         if matches!(op, ResultOp::Encounter) {
             self.encounters.add(1.0);
             self.last_encounter_finish_time = JsonNum::float(time);
@@ -579,60 +572,8 @@ impl SimResult {
                     return;
                 };
                 let stats = &unit.attributes.details.combat_stats;
-                let skills = [
-                    "stamina",
-                    "intelligence",
-                    "attack",
-                    "melee",
-                    "defense",
-                    "ranged",
-                    "magic",
-                ];
                 let experience = self.experience_gained.entry(name).or_default();
-                let rates = stats.metadata.rates.get_or_init(|| {
-                    let mut rates = [0.0; 7];
-                    for (index, skill) in skills.iter().enumerate() {
-                        if stats
-                            .metadata
-                            .primary_training
-                            .as_deref()
-                            .unwrap_or("")
-                            .rsplit('/')
-                            .next()
-                            == Some(*skill)
-                        {
-                            rates[index] = 0.3;
-                        }
-                    }
-                    let style = &data.definition("combatStyleDetailMap").unwrap()
-                        [&stats.metadata.combat_style_hrid]["skillExpMap"];
-                    let map = style.as_object().unwrap();
-                    let focus = stats.metadata.focus_training.as_deref().unwrap_or("");
-                    if !focus.is_empty()
-                        && map
-                            .get(focus)
-                            // skillExpMap uses booleans; JS tests the entry's truthiness.
-                            .is_some_and(|v| {
-                                v.as_bool().unwrap_or(false) || v.as_f64().unwrap_or(0.0) != 0.0
-                            })
-                    {
-                        for (index, skill) in skills.iter().enumerate() {
-                            if focus.rsplit('/').next() == Some(*skill) {
-                                rates[index] += 0.7;
-                            }
-                        }
-                    } else {
-                        for key in map.keys() {
-                            for (index, skill) in skills.iter().enumerate() {
-                                if key.rsplit('/').next() == Some(*skill) {
-                                    rates[index] += 0.7 / map.len() as f64;
-                                }
-                            }
-                        }
-                    }
-
-                    rates
-                });
+                let rates = stats.metadata.rates.get();
                 let bonuses = [
                     stats.stamina_experience,
                     stats.intelligence_experience,

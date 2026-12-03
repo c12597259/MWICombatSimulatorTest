@@ -576,7 +576,7 @@ impl AttributeUnit {
     fn initial_stats(&mut self, data: &DefinitionSet) -> Result<CombatStats, String> {
         if let Some(cache) = &self.equipment_base {
             if cache.definition_hash == data.source_hash() {
-                return Ok(cache.stats.clone());
+                return Ok(cache.stats.shared_copy());
             }
         }
         if let Some(cache) = &self.monster_base {
@@ -586,7 +586,7 @@ impl AttributeUnit {
                 // uncached monster path restores them on every update too.
                 self.base_levels = cache.levels;
                 self.experience = cache.experience;
-                return Ok(cache.stats.clone());
+                return Ok(cache.stats.shared_copy());
             }
         }
         let mut stats = CombatStats::default();
@@ -689,18 +689,21 @@ impl AttributeUnit {
             e.slot == "/equipment_types/two_hand"
                 && e.hrid.as_ref().is_some_and(|h| h.contains("bulwark"))
         });
+        if matches!(self.input.as_ref(), UnitInput::Player(_)) {
+            stats.prepare_training(data);
+        }
         // Cache the original equipment sums before levels or buffs are applied.
         // Equipment is private and Equip invalidates it; definition sets are immutable.
         // Preserve the original accumulation order on every cache miss.
         if matches!(self.input.as_ref(), UnitInput::Player(_)) {
             self.equipment_base = Some(Rc::new(EquipmentStatsCache {
                 definition_hash: data.source_hash().into(),
-                stats: stats.clone(),
+                stats: stats.shared_copy(),
             }));
         } else {
             self.monster_base = Some(Rc::new(MonsterStatsCache {
                 definition_hash: data.source_hash().into(),
-                stats: stats.clone(),
+                stats: stats.shared_copy(),
                 levels: self.base_levels,
                 experience: self.experience,
             }));
@@ -907,7 +910,10 @@ impl AttributeUnit {
             stats.threat = base_threat;
         }
         stats.threat += flat;
-        details.combat_stats = stats;
+        details.combat_stats.numeric = stats.numeric;
+        if !Rc::ptr_eq(&details.combat_stats.metadata, &stats.metadata) {
+            details.combat_stats.metadata = stats.metadata;
+        }
         if self.synced_definition != data.source_hash() {
             self.synced_definition.clear();
             self.synced_definition.push_str(data.source_hash());

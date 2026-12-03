@@ -705,6 +705,7 @@ impl EncounterRun {
             if !setup.buffs.is_empty() {
                 self.buff(id, &setup.buffs, Some(self.time))?;
             }
+            let setup_data = self.data.clone();
             let unit = self.unit_mut(id);
             if let Some(patch) = setup.combat_details.as_object() {
                 unit.attributes.invalidate_stats();
@@ -721,6 +722,10 @@ impl EncounterRun {
                 }
                 unit.attributes.details =
                     serde_json::from_value(value).map_err(|_| "Invalid setup attributes")?;
+                unit.attributes
+                    .details
+                    .combat_stats
+                    .prepare_training(&setup_data);
             }
             if let Some(flags) = setup.flags.as_object() {
                 for (key, value) in flags {
@@ -2455,7 +2460,7 @@ pub(crate) mod tests {
             (other, false, 12.0, json!([false, 3.0, 9.0])),
             (player, false, 14.0, json!([false, 3.0, 9.0])),
         ] {
-            result.apply(ResultOp::Oom(id, out), &run.units, time, &run.data);
+            result.apply(ResultOp::Oom(id, out), &run.units, time);
             let snapshot = result.snapshot();
             let entry = &snapshot["playerRanOutOfManaTime"][name.as_ref()];
             let actual = json!([
@@ -2529,12 +2534,7 @@ pub(crate) mod tests {
     fn experience_zero_rates_keep_integer_zero() {
         let run = test_run();
         let mut r = crate::result::SimResult::with_interner(None, None, 1, run.strings.clone());
-        r.apply(
-            ResultOp::Experience(run.players[0], 2.0),
-            &run.units,
-            0.0,
-            &run.data,
-        );
+        r.apply(ResultOp::Experience(run.players[0], 2.0), &run.units, 0.0);
         let v = r.snapshot();
         let xp = &v["experienceGained"]["player1"];
         for key in ["stamina", "intelligence", "defense", "ranged", "magic"] {
