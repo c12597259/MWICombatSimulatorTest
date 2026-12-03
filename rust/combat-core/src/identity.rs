@@ -1,16 +1,22 @@
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
-#[serde(transparent)]
-pub struct UnitId {
-    serial: usize,
-    #[serde(skip)]
-    slot: usize,
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct UnitId(std::num::NonZeroU64);
+impl serde::Serialize for UnitId {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u64(self.0.get() >> 32)
+    }
 }
 impl UnitId {
+    fn new(serial: usize, slot: usize) -> Self {
+        let serial = u32::try_from(serial).expect("Unit serial overflow");
+        let slot = u32::try_from(slot).expect("Unit slot overflow");
+        assert!(slot < u32::MAX);
+        Self(std::num::NonZeroU64::new((u64::from(serial) << 32) | u64::from(slot + 1)).unwrap())
+    }
     pub(crate) fn slot(self) -> usize {
-        self.slot
+        (self.0.get() as u32 - 1) as usize
     }
     pub(crate) fn index(self) -> usize {
-        self.serial
+        (self.0.get() >> 32) as usize
     }
 }
 
@@ -22,6 +28,7 @@ pub struct UnitArena<T> {
     free: Vec<usize>,
     by_serial: std::collections::HashMap<usize, usize>,
     next_serial: usize,
+    serial_index: bool,
 }
 
 impl<T> Default for UnitArena<T> {
@@ -31,10 +38,25 @@ impl<T> Default for UnitArena<T> {
             free: Vec::new(),
             by_serial: std::collections::HashMap::new(),
             next_serial: 0,
+            serial_index: true,
         }
     }
 }
 impl<T> UnitArena<T> {
+    pub(crate) fn set_serial_index(&mut self, enabled: bool) {
+        if enabled == self.serial_index {
+            return;
+        }
+        self.by_serial.clear();
+        self.serial_index = enabled;
+        if enabled {
+            for (slot, u) in self.units.iter().enumerate() {
+                if let Some((id, _)) = u {
+                    self.by_serial.insert(id.index(), slot);
+                }
+            }
+        }
+    }
     pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
         self.units.iter_mut().flatten().map(|(_, unit)| unit)
     }
@@ -50,66 +72,69 @@ impl<T> UnitArena<T> {
         self.units.iter().flatten().map(|(id, unit)| (*id, unit))
     }
     pub fn id_at(&self, index: usize) -> Option<UnitId> {
-        self.by_serial.get(&index).map(|slot| UnitId {
-            serial: index,
-            slot: *slot,
-        })
+        self.by_serial
+            .get(&index)
+            .map(|slot| UnitId::new(index, *slot))
     }
     pub fn pair_mut(&mut self, first: UnitId, second: UnitId) -> Option<(&mut T, &mut T)> {
-        if first.slot == second.slot || self.get(first).is_none() || self.get(second).is_none() {
+        if first.slot() == second.slot() || self.get(first).is_none() || self.get(second).is_none()
+        {
             return None;
         }
-        if first.slot < second.slot {
-            let (left, right) = self.units.split_at_mut(second.slot);
-            Some((&mut left[first.slot].as_mut()?.1, &mut right[0].as_mut()?.1))
+        if first.slot() < second.slot() {
+            let (left, right) = self.units.split_at_mut(second.slot());
+            Some((
+                &mut left[first.slot()].as_mut()?.1,
+                &mut right[0].as_mut()?.1,
+            ))
         } else {
-            let (left, right) = self.units.split_at_mut(first.slot);
+            let (left, right) = self.units.split_at_mut(first.slot());
             Some((
                 &mut right[0].as_mut()?.1,
-                &mut left[second.slot].as_mut()?.1,
+                &mut left[second.slot()].as_mut()?.1,
             ))
         }
     }
     pub fn spawn(&mut self, unit: T) -> UnitId {
         let slot = self.free.pop().unwrap_or(self.units.len());
-        let id = UnitId {
-            serial: self.next_serial,
-            slot,
-        };
+        let id = UnitId::new(self.next_serial, slot);
         self.next_serial += 1;
         if slot == self.units.len() {
             self.units.push(Some((id, unit)));
         } else {
             self.units[slot] = Some((id, unit));
         }
-        self.by_serial.insert(id.serial, slot);
+        if self.serial_index {
+            self.by_serial.insert(id.index(), slot);
+        }
         id
     }
     pub fn get(&self, id: UnitId) -> Option<&T> {
         self.units
-            .get(id.slot)?
+            .get(id.slot())?
             .as_ref()
             .filter(|(stored, _)| *stored == id)
             .map(|(_, unit)| unit)
     }
     pub fn get_mut(&mut self, id: UnitId) -> Option<&mut T> {
         self.units
-            .get_mut(id.slot)?
+            .get_mut(id.slot())?
             .as_mut()
             .filter(|(stored, _)| *stored == id)
             .map(|(_, unit)| unit)
     }
     pub(crate) fn retain_reachable(&mut self, roots: impl Iterator<Item = UnitId>) {
-        let mut marked = vec![false; self.units.len()];
+        let mut marked = smallvec::SmallVec::<[bool; 64]>::new();
+        marked.resize(self.units.len(), false);
         for id in roots {
             if self.get(id).is_some() {
-                marked[id.slot] = true;
+                marked[id.slot()] = true;
             }
         }
         for (slot, unit) in self.units.iter_mut().enumerate() {
             if !marked[slot] {
                 if let Some((id, _)) = unit.take() {
-                    self.by_serial.remove(&id.serial);
+                    self.by_serial.remove(&id.index());
                     self.free.push(slot);
                 }
             }
@@ -120,6 +145,20 @@ impl<T> UnitArena<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn serial_index_can_be_restored_after_reclamation() {
+        let mut a = UnitArena::default();
+        let p = a.spawn(1);
+        a.set_serial_index(false);
+        let old = a.spawn(2);
+        a.retain_reachable([p].into_iter());
+        let new = a.spawn(3);
+        assert!(a.get(old).is_none());
+        assert!(a.id_at(new.index()).is_none());
+        a.set_serial_index(true);
+        assert_eq!(a.id_at(new.index()), Some(new));
+        assert_eq!(a.id_at(p.index()), Some(p));
+    }
     #[test]
     fn respawn_retains_identity_and_replacement_keeps_old_refs_distinct() {
         let mut arena = UnitArena::default();
@@ -141,7 +180,7 @@ mod tests {
         let old = arena.spawn("monster");
         arena.retain_reachable([player].into_iter());
         let replacement = arena.spawn("monster");
-        assert_eq!(old.slot, replacement.slot);
+        assert_eq!(old.slot(), replacement.slot());
         assert_ne!(old.index(), replacement.index());
         assert!(arena.get(old).is_none());
         assert!(arena.get_mut(old).is_none());

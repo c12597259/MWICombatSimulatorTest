@@ -129,7 +129,7 @@ impl<T: TimedEvent> CompatEventQueue<T> {
     }
 
     pub fn clear_matching(&mut self, predicate: impl Fn(&T) -> bool) -> bool {
-        let matches: Vec<u32> = self
+        let matches: smallvec::SmallVec<[u32; 16]> = self
             .heap
             .iter()
             .filter(|event| predicate(event))

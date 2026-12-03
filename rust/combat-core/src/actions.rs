@@ -619,7 +619,7 @@ impl Ability {
     }
 }
 #[derive(Clone)]
-pub struct Consumable {
+pub struct ConsumableDef {
     pub hrid: String,
     pub hid: u32,
     // Preserve the two independent substring checks, including categories
@@ -632,7 +632,32 @@ pub struct Consumable {
     pub recovery: f64,
     pub buffs: Vec<CombatBuff>,
     pub triggers: Vec<Trigger>,
+}
+#[derive(Clone)]
+pub struct Consumable {
+    definition: Rc<ConsumableDef>,
     pub last_used: f64,
+}
+impl Deref for Consumable {
+    type Target = ConsumableDef;
+    fn deref(&self) -> &Self::Target {
+        &self.definition
+    }
+}
+impl Consumable {
+    pub(crate) fn definition(&self) -> Rc<ConsumableDef> {
+        self.definition.clone()
+    }
+    #[cfg(test)]
+    pub(crate) fn definition_mut(&mut self) -> &mut ConsumableDef {
+        Rc::make_mut(&mut self.definition)
+    }
+    pub(crate) fn from_definition(def: ConsumableDef, last_used: f64) -> Self {
+        Self {
+            definition: Rc::new(def),
+            last_used,
+        }
+    }
 }
 impl Consumable {
     pub fn selected(value: &SelectionInput, data: &DefinitionSet) -> Result<Self, String> {
@@ -649,18 +674,20 @@ impl Consumable {
             })
             .transpose()?
             .unwrap_or_default();
-        Ok(Self {
-            hrid: value.hrid.clone(),
-            hid: data.strings.id(&value.hrid),
-            is_food: category.contains("food"),
-            is_drink: category.contains("drink"),
-            cooldown: number(raw, "cooldownDuration"),
-            hp: number(raw, "hitpointRestore"),
-            mp: number(raw, "manapointRestore"),
-            recovery: number(raw, "recoveryDuration"),
-            buffs,
-            triggers: triggers(value.triggers.as_ref(), &raw["defaultCombatTriggers"])?,
-            last_used: NEVER_USED,
-        })
+        Ok(Self::from_definition(
+            ConsumableDef {
+                hrid: value.hrid.clone(),
+                hid: data.strings.id(&value.hrid),
+                is_food: category.contains("food"),
+                is_drink: category.contains("drink"),
+                cooldown: number(raw, "cooldownDuration"),
+                hp: number(raw, "hitpointRestore"),
+                mp: number(raw, "manapointRestore"),
+                recovery: number(raw, "recoveryDuration"),
+                buffs,
+                triggers: triggers(value.triggers.as_ref(), &raw["defaultCombatTriggers"])?,
+            },
+            NEVER_USED,
+        ))
     }
 }

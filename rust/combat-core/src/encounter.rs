@@ -1,8 +1,7 @@
 use crate::kinds::{EffectKind, EffectTarget};
 use crate::{
     actions::{
-        Ability, AbilityEffect, Consumable, Trigger, TriggerComparator, TriggerCondition,
-        TriggerDependency,
+        Ability, AbilityEffect, Trigger, TriggerComparator, TriggerCondition, TriggerDependency,
     },
     attributes::{AttributeCase, AttributeStep, CombatBuff, MonsterInput, UnitInput},
     combat_math::{self, AttackResult},
@@ -15,6 +14,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use smallvec::{smallvec, SmallVec};
 use std::rc::Rc;
 
 const SECOND: f64 = 1e9;
@@ -94,51 +94,285 @@ impl Serialize for EventCounts {
 pub struct CombatEvent {
     pub id: u32,
     pub time: f64,
-    pub kind: EventKind,
-    pub source: Option<UnitId>,
-    pub target: Option<UnitId>,
-    pub source_ref: Option<UnitId>,
-    pub ability: Option<usize>,
-    pub consumable: Option<(bool, usize)>,
-    pub hrid: Option<Rc<str>>,
-    pub amount: Option<f64>,
-    pub ticks: Option<f64>,
-    pub tick: Option<f64>,
-    pub encounter_time: Option<f64>,
-    pub style: Option<String>,
+    pub payload: EventPayload,
+}
+#[derive(Clone)]
+pub enum EventPayload {
+    Unit {
+        kind: EventKind,
+        source: Option<UnitId>,
+    },
+    Respawn {
+        source: Option<UnitId>,
+        hrid: Option<u32>,
+    },
+    Cast {
+        source: Option<UnitId>,
+        ability: Option<usize>,
+    },
+    Hot(HotPayload),
+    Dot(Box<DotPayload>),
+    Stack {
+        kind: EventKind,
+        source: Option<UnitId>,
+        amount: Option<f64>,
+    },
+    Enrage {
+        source: Option<UnitId>,
+        time: Option<f64>,
+    },
+}
+#[derive(Clone)]
+pub struct HotPayload {
+    source: Option<UnitId>,
+    ticks: f64,
+    tick: f64,
+    item: usize,
+    present: u8,
+}
+#[derive(Clone)]
+pub struct DotPayload {
+    source: Option<UnitId>,
+    source_ref: Option<UnitId>,
+    target: Option<UnitId>,
+    amount: Option<f64>,
+    ticks: Option<f64>,
+    tick: Option<f64>,
+    style: Option<u32>,
 }
 impl TimedEvent for CombatEvent {
-    fn pending_attack_slot(&self) -> Option<usize> {
-        if matches!(self.kind, EventKind::Cast | EventKind::Attack) {
-            self.source.map(UnitId::slot)
-        } else {
-            None
-        }
-    }
     fn id(&self) -> u32 {
         self.id
     }
     fn time(&self) -> f64 {
         self.time
     }
+    fn pending_attack_slot(&self) -> Option<usize> {
+        if matches!(self.kind(), EventKind::Cast | EventKind::Attack) {
+            self.source().map(UnitId::slot)
+        } else {
+            None
+        }
+    }
 }
 impl CombatEvent {
     pub fn new(kind: EventKind, time: f64, source: Option<UnitId>) -> Self {
+        let payload = match kind {
+            EventKind::Respawn => EventPayload::Respawn { source, hrid: None },
+            EventKind::Cast => EventPayload::Cast {
+                source,
+                ability: None,
+            },
+            EventKind::Hot => EventPayload::Hot(HotPayload {
+                source,
+                ticks: 0.0,
+                tick: 0.0,
+                item: 0,
+                present: 0,
+            }),
+            EventKind::Dot => EventPayload::Dot(Box::new(DotPayload {
+                source,
+                source_ref: None,
+                target: None,
+                amount: None,
+                ticks: None,
+                tick: None,
+                style: None,
+            })),
+            EventKind::CurseExpire | EventKind::WeakenExpire | EventKind::FuryExpire => {
+                EventPayload::Stack {
+                    kind,
+                    source,
+                    amount: None,
+                }
+            }
+            EventKind::Enrage => EventPayload::Enrage { source, time: None },
+            _ => EventPayload::Unit { kind, source },
+        };
         Self {
             id: 0,
             time,
-            kind,
-            source,
-            target: None,
-            source_ref: None,
-            ability: None,
-            consumable: None,
-            hrid: None,
-            amount: None,
-            ticks: None,
-            tick: None,
-            encounter_time: None,
-            style: None,
+            payload,
+        }
+    }
+    pub fn kind(&self) -> EventKind {
+        match self.payload {
+            EventPayload::Unit { kind, .. } | EventPayload::Stack { kind, .. } => kind,
+            EventPayload::Respawn { .. } => EventKind::Respawn,
+            EventPayload::Cast { .. } => EventKind::Cast,
+            EventPayload::Hot(_) => EventKind::Hot,
+            EventPayload::Dot(_) => EventKind::Dot,
+            EventPayload::Enrage { .. } => EventKind::Enrage,
+        }
+    }
+    pub fn source(&self) -> Option<UnitId> {
+        match &self.payload {
+            EventPayload::Unit { source, .. }
+            | EventPayload::Respawn { source, .. }
+            | EventPayload::Cast { source, .. }
+            | EventPayload::Stack { source, .. }
+            | EventPayload::Enrage { source, .. } => *source,
+            EventPayload::Hot(p) => p.source,
+            EventPayload::Dot(p) => p.source,
+        }
+    }
+    pub fn set_source(&mut self, v: Option<UnitId>) {
+        match &mut self.payload {
+            EventPayload::Unit { source, .. }
+            | EventPayload::Respawn { source, .. }
+            | EventPayload::Cast { source, .. }
+            | EventPayload::Stack { source, .. }
+            | EventPayload::Enrage { source, .. } => *source = v,
+            EventPayload::Hot(p) => p.source = v,
+            EventPayload::Dot(p) => p.source = v,
+        }
+    }
+    pub fn target(&self) -> Option<UnitId> {
+        if let EventPayload::Dot(p) = &self.payload {
+            p.target
+        } else {
+            None
+        }
+    }
+    pub fn source_ref(&self) -> Option<UnitId> {
+        if let EventPayload::Dot(p) = &self.payload {
+            p.source_ref
+        } else {
+            None
+        }
+    }
+    pub fn set_target(&mut self, v: Option<UnitId>) {
+        if let EventPayload::Dot(p) = &mut self.payload {
+            p.target = v
+        } else {
+            panic!("Invalid event target")
+        }
+    }
+    pub fn set_source_ref(&mut self, v: Option<UnitId>) {
+        if let EventPayload::Dot(p) = &mut self.payload {
+            p.source_ref = v
+        } else {
+            panic!("Invalid event source ref")
+        }
+    }
+    pub fn ability(&self) -> Option<usize> {
+        if let EventPayload::Cast { ability, .. } = self.payload {
+            ability
+        } else {
+            None
+        }
+    }
+    pub fn set_ability(&mut self, v: Option<usize>) {
+        if let EventPayload::Cast { ability, .. } = &mut self.payload {
+            *ability = v
+        } else {
+            panic!("Invalid event ability")
+        }
+    }
+    pub fn hrid(&self) -> Option<u32> {
+        if let EventPayload::Respawn { hrid, .. } = self.payload {
+            hrid
+        } else {
+            None
+        }
+    }
+    pub fn set_hrid(&mut self, v: Option<u32>) {
+        if let EventPayload::Respawn { hrid, .. } = &mut self.payload {
+            *hrid = v
+        } else {
+            panic!("Invalid event hrid")
+        }
+    }
+    pub fn consumable(&self) -> Option<(bool, usize)> {
+        if let EventPayload::Hot(p) = &self.payload {
+            (p.present & 4 != 0).then_some((p.present & 8 != 0, p.item))
+        } else {
+            None
+        }
+    }
+    pub fn set_consumable(&mut self, v: Option<(bool, usize)>) {
+        if let EventPayload::Hot(p) = &mut self.payload {
+            let (d, i) = v.unwrap_or((false, 0));
+            p.item = i;
+            p.present = (p.present & !12) | (u8::from(v.is_some()) << 2) | (u8::from(d) << 3);
+        } else {
+            panic!("Invalid event item")
+        }
+    }
+    pub fn amount(&self) -> Option<f64> {
+        match &self.payload {
+            EventPayload::Stack { amount, .. } => *amount,
+            EventPayload::Dot(p) => p.amount,
+            _ => None,
+        }
+    }
+    pub fn set_amount(&mut self, v: Option<f64>) {
+        match &mut self.payload {
+            EventPayload::Stack { amount, .. } => *amount = v,
+            EventPayload::Dot(p) => p.amount = v,
+            _ => panic!("Invalid event amount"),
+        }
+    }
+    pub fn ticks(&self) -> Option<f64> {
+        match &self.payload {
+            EventPayload::Hot(p) => (p.present & 1 != 0).then_some(p.ticks),
+            EventPayload::Dot(p) => p.ticks,
+            _ => None,
+        }
+    }
+    pub fn tick(&self) -> Option<f64> {
+        match &self.payload {
+            EventPayload::Hot(p) => (p.present & 2 != 0).then_some(p.tick),
+            EventPayload::Dot(p) => p.tick,
+            _ => None,
+        }
+    }
+    pub fn set_ticks(&mut self, v: Option<f64>) {
+        match &mut self.payload {
+            EventPayload::Hot(p) => {
+                p.ticks = v.unwrap_or(0.0);
+                p.present = (p.present & !1) | u8::from(v.is_some());
+            }
+            EventPayload::Dot(p) => p.ticks = v,
+            _ => panic!("Invalid event ticks"),
+        }
+    }
+    pub fn set_tick(&mut self, v: Option<f64>) {
+        match &mut self.payload {
+            EventPayload::Hot(p) => {
+                p.tick = v.unwrap_or(0.0);
+                p.present = (p.present & !2) | (u8::from(v.is_some()) << 1);
+            }
+            EventPayload::Dot(p) => p.tick = v,
+            _ => panic!("Invalid event tick"),
+        }
+    }
+    pub fn encounter_time(&self) -> Option<f64> {
+        if let EventPayload::Enrage { time, .. } = self.payload {
+            time
+        } else {
+            None
+        }
+    }
+    pub fn set_encounter_time(&mut self, v: Option<f64>) {
+        if let EventPayload::Enrage { time, .. } = &mut self.payload {
+            *time = v
+        } else {
+            panic!("Invalid enrage time")
+        }
+    }
+    pub fn style(&self) -> Option<u32> {
+        if let EventPayload::Dot(p) = &self.payload {
+            p.style
+        } else {
+            None
+        }
+    }
+    pub fn set_style(&mut self, v: Option<u32>) {
+        if let EventPayload::Dot(p) = &mut self.payload {
+            p.style = v
+        } else {
+            panic!("Invalid event style")
         }
     }
 }
@@ -299,7 +533,7 @@ impl EncounterRun {
     }
     pub(crate) fn clear_unit(&mut self, id: UnitId) {
         self.queue
-            .clear_matching(|event| event.source == Some(id) || event.target == Some(id));
+            .clear_matching(|event| event.source() == Some(id) || event.target() == Some(id));
     }
     pub(crate) fn step(&mut self, id: UnitId, step: &AttributeStep) -> Result<(), String> {
         self.units
@@ -326,9 +560,15 @@ impl EncounterRun {
             .attributes
             .add_buffs(buffs, time, &self.data)
     }
-    pub(crate) fn sides(&self, source: UnitId) -> (Vec<UnitId>, Option<Vec<UnitId>>) {
+    pub(crate) fn sides(
+        &self,
+        source: UnitId,
+    ) -> (SmallVec<[UnitId; 8]>, Option<SmallVec<[UnitId; 8]>>) {
         let (allies, enemies) = self.side_refs(source);
-        (allies.to_vec(), enemies.map(<[UnitId]>::to_vec))
+        (
+            SmallVec::from_slice(allies),
+            enemies.map(SmallVec::from_slice),
+        )
     }
     fn side_refs(&self, source: UnitId) -> (&[UnitId], Option<&[UnitId]>) {
         if self.unit(source).player {
@@ -340,7 +580,7 @@ impl EncounterRun {
             )
         }
     }
-    pub(crate) fn live(&self, values: &[UnitId]) -> Vec<UnitId> {
+    pub(crate) fn live(&self, values: &[UnitId]) -> SmallVec<[UnitId; 8]> {
         values
             .iter()
             .copied()
@@ -351,23 +591,23 @@ impl EncounterRun {
         enemies.and_then(|values| values.iter().copied().find(|id| self.unit(*id).alive()))
     }
     pub(crate) fn event_snapshot(&self, event: &CombatEvent) -> Value {
-        let ability = event.source.and_then(|source| {
-            event.ability.and_then(|index| {
+        let ability = event.source().and_then(|source| {
+            event.ability().and_then(|index| {
                 self.unit(source).abilities[index]
                     .as_ref()
                     .map(|value| value.hrid.clone())
             })
         });
-        let consumable = event.source.and_then(|source| {
-            event.consumable.and_then(|(drink, index)| {
+        let consumable = event.source().and_then(|source| {
+            event.consumable().and_then(|(drink, index)| {
                 let unit = self.unit(source);
                 (if drink { &unit.drinks } else { &unit.food })[index]
                     .as_ref()
                     .map(|value| value.hrid.clone())
             })
         });
-        json!({ "id":event.id,"type":event.kind,"time":event.time,"source":event.source,"target":event.target,"sourceRef":event.source_ref,
-            "ability":ability,"consumable":consumable,"hrid":event.hrid,"amount":event.amount,"totalTicks":event.ticks,"currentTick":event.tick,"encounterTime":event.encounter_time,"combatStyleHrid":event.style })
+        json!({ "id":event.id,"type":event.kind(),"time":event.time,"source":event.source(),"target":event.target(),"sourceRef":event.source_ref(),
+            "ability":ability,"consumable":consumable,"hrid":event.hrid().map(|id|self.strings.text(id)),"amount":event.amount(),"totalTicks":event.ticks(),"currentTick":event.tick(),"encounterTime":event.encounter_time(),"combatStyleHrid":event.style().map(|id|self.strings.text(id)) })
     }
     pub(crate) fn frame(&mut self, event: &CombatEvent) -> Value {
         let mut frame = json!({ "event":self.event_snapshot(event), "time":self.time, "randomCalls":self.rng.calls(),
@@ -420,15 +660,17 @@ impl EncounterRun {
                 break;
             };
             self.time = event.time;
-            self.process(event.clone())?;
+            let kind = event.kind();
+            let trace_event = (self.full.is_none() || self.tracing).then(|| event.clone());
+            self.process(event)?;
             self.check_triggers()?;
             self.processed += 1;
             if self.full.is_some() {
-                self.event_counts.record(event.kind);
+                self.event_counts.record(kind);
                 self.sample();
             }
             if self.full.is_none() || self.tracing {
-                frames.push(self.frame(&event));
+                frames.push(self.frame(trace_event.as_ref().unwrap()));
             }
             if self.full.is_none() && (self.enemies.is_none() || self.all_players_dead) {
                 self.ended = true;
@@ -449,7 +691,7 @@ impl EncounterRun {
                 .copied()
                 .chain(self.enemies.iter().flatten().copied())
                 .chain(self.queue.events().iter().flat_map(|event| {
-                    [event.source, event.target, event.source_ref]
+                    [event.source(), event.target(), event.source_ref()]
                         .into_iter()
                         .flatten()
                 })),
@@ -520,8 +762,8 @@ impl EncounterRun {
                 .transpose()?;
             let mut event = CombatEvent::new(spec.kind, spec.time, unit);
             if spec.kind == EventKind::Respawn {
-                event.hrid = Some(self.unit(unit.ok_or("Respawn needs a unit")?).hrid.clone());
-                event.source = None;
+                event.set_hrid(Some(self.unit(unit.ok_or("Respawn needs a unit")?).hid));
+                event.set_source(None);
             }
             if !matches!(
                 spec.kind,
@@ -558,11 +800,11 @@ impl EncounterRun {
         Ok(())
     }
     pub(crate) fn process(&mut self, event: CombatEvent) -> Result<(), String> {
-        match event.kind {
+        match event.kind() {
             EventKind::Start => {
                 if self.full.is_some() {
                     let lab = self.full.as_ref().unwrap().lab.is_some();
-                    for id in self.players.clone() {
+                    for id in SmallVec::<[UnitId; 8]>::from_slice(&self.players) {
                         self.units.get_mut(id).unwrap().reset(
                             if lab { 0.0 } else { self.time },
                             self.time == 0.0,
@@ -575,7 +817,7 @@ impl EncounterRun {
                     self.full_start_encounter()?;
                     return Ok(());
                 }
-                for id in self.players.clone() {
+                for id in SmallVec::<[UnitId; 8]>::from_slice(&self.players) {
                     self.units.get_mut(id).unwrap().reset(
                         self.time,
                         true,
@@ -595,44 +837,48 @@ impl EncounterRun {
                     )?;
                 }
                 let mut enrage = CombatEvent::new(EventKind::Enrage, self.time + ENRAGE, None);
-                enrage.encounter_time = Some(ENRAGE);
+                enrage.set_encounter_time(Some(ENRAGE));
                 self.push(enrage)?;
                 self.apply_setup()?;
                 self.check_triggers()?;
                 self.start_attacks()?;
             }
-            EventKind::Attack => self.auto_attack(event.source.ok_or("Missing attack source")?)?,
+            EventKind::Attack => {
+                self.auto_attack(event.source().ok_or("Missing attack source")?)?
+            }
             EventKind::Cast => {
                 self.use_ability(
-                    event.source.ok_or("Missing caster")?,
-                    event.ability.ok_or("Missing ability")?,
+                    event.source().ok_or("Missing caster")?,
+                    event.ability().ok_or("Missing ability")?,
                 )?;
             }
-            EventKind::Await => self.next_attack(event.source.ok_or("Missing cooldown source")?)?,
+            EventKind::Await => {
+                self.next_attack(event.source().ok_or("Missing cooldown source")?)?
+            }
             EventKind::Cooldown => {}
             EventKind::BuffExpire
             | EventKind::CurseExpire
             | EventKind::WeakenExpire
             | EventKind::FuryExpire => self.step(
-                event.source.ok_or("Missing buff source")?,
+                event.source().ok_or("Missing buff source")?,
                 &AttributeStep::Expire { time: self.time },
             )?,
             EventKind::StunExpire => {
-                let id = event.source.ok_or("Missing stun source")?;
+                let id = event.source().ok_or("Missing stun source")?;
                 self.unit_mut(id).stunned = false;
                 self.next_attack(id)?;
             }
             EventKind::BlindExpire => {
-                let id = event.source.ok_or("Missing blind source")?;
+                let id = event.source().ok_or("Missing blind source")?;
                 self.unit_mut(id).blinded = false;
                 self.next_attack(id)?;
             }
             EventKind::SilenceExpire => {
-                self.unit_mut(event.source.ok_or("Missing silence source")?)
+                self.unit_mut(event.source().ok_or("Missing silence source")?)
                     .silenced = false
             }
             EventKind::Regen => self.regen()?,
-            EventKind::Enrage => self.enrage(event.encounter_time.unwrap_or(ENRAGE))?,
+            EventKind::Enrage => self.enrage(event.encounter_time().unwrap_or(ENRAGE))?,
             EventKind::Hot => self.hot(event)?,
             EventKind::Dot => self.dot(event)?,
             EventKind::Respawn => {
@@ -640,7 +886,7 @@ impl EncounterRun {
                     .players
                     .iter()
                     .copied()
-                    .find(|id| Some(&self.unit(*id).hrid) == event.hrid.as_ref())
+                    .find(|id| Some(self.unit(*id).hid) == event.hrid())
                     .ok_or("Unknown respawning player")?;
                 let unit = self.unit_mut(id);
                 unit.attributes.details.current_hitpoints = unit.attributes.details.max_hitpoints;
@@ -666,7 +912,7 @@ impl EncounterRun {
             .iter()
             .chain(self.enemies.as_deref().unwrap_or_default())
             .copied()
-            .collect::<Vec<_>>()
+            .collect::<SmallVec<[UnitId; 8]>>()
         {
             if self.unit(id).alive() {
                 self.next_attack(id)?;
@@ -834,7 +1080,7 @@ impl EncounterRun {
                     let cast =
                         cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed);
                     let mut event = CombatEvent::new(EventKind::Cast, self.time + cast, Some(id));
-                    event.ability = Some(index);
+                    event.set_ability(Some(index));
                     self.push(event)?;
                     used = true;
                 }
@@ -893,9 +1139,9 @@ impl EncounterRun {
                     }
                     for drink in [false, true] {
                         let mut next = 0;
-                        while let Some((index, item)) = self.next_triggered_item(id, drink, next)? {
+                        while let Some(index) = self.next_triggered_item(id, drink, next)? {
                             next = index + 1;
-                            if self.consume(id, drink, index, &item)? {
+                            if self.consume(id, drink, index)? {
                                 used = true;
                             }
                         }
@@ -913,7 +1159,7 @@ impl EncounterRun {
         id: UnitId,
         drink: bool,
         from: usize,
-    ) -> Result<Option<(usize, Consumable)>, String> {
+    ) -> Result<Option<usize>, String> {
         let unit = self.unit(id);
         if unit.stunned {
             return Ok(None);
@@ -933,7 +1179,7 @@ impl EncounterRun {
                 item.cooldown
             };
             if self.should_trigger(id, item.last_used, cd, &item.triggers, false)? {
-                return Ok(Some((index, item.clone())));
+                return Ok(Some(index));
             }
         }
         Ok(None)
@@ -944,11 +1190,18 @@ impl EncounterRun {
         id: UnitId,
         drink: bool,
         index: usize,
-        item: &Consumable,
     ) -> Result<bool, String> {
         if !self.unit(id).alive() {
             return Ok(false);
         }
+        let item = (if drink {
+            &self.unit(id).drinks
+        } else {
+            &self.unit(id).food
+        })[index]
+            .as_ref()
+            .unwrap()
+            .definition();
         let time = self.time;
         let unit = self.unit_mut(id);
         (if drink {
@@ -984,9 +1237,9 @@ impl EncounterRun {
             }
         } else {
             let mut event = CombatEvent::new(EventKind::Hot, self.time + HOT, Some(id));
-            event.consumable = Some((drink, index));
-            event.ticks = Some(item.recovery / HOT);
-            event.tick = Some(1.0);
+            event.set_consumable(Some((drink, index)));
+            event.set_ticks(Some(item.recovery / HOT));
+            event.set_tick(Some(1.0));
             self.push(event)?;
         }
         for buff in &item.buffs {
@@ -1002,8 +1255,8 @@ impl EncounterRun {
         Ok(true)
     }
     pub(crate) fn hot(&mut self, mut event: CombatEvent) -> Result<(), String> {
-        let id = event.source.ok_or("Missing HOT source")?;
-        let (drink, index) = event.consumable.ok_or("Missing consumable")?;
+        let id = event.source().ok_or("Missing HOT source")?;
+        let (drink, index) = event.consumable().ok_or("Missing consumable")?;
         let item = (if drink {
             &self.unit(id).drinks
         } else {
@@ -1011,9 +1264,9 @@ impl EncounterRun {
         })[index]
             .as_ref()
             .ok_or("Unknown consumable")?
-            .clone();
-        let tick = event.tick.ok_or("Missing HOT tick")?;
-        let ticks = event.ticks.ok_or("Missing HOT ticks")?;
+            .definition();
+        let tick = event.tick().ok_or("Missing HOT tick")?;
+        let ticks = event.ticks().ok_or("Missing HOT ticks")?;
         if item.hp > 0.0 {
             let value = self
                 .unit_mut(id)
@@ -1031,18 +1284,18 @@ impl EncounterRun {
         }
         if tick < ticks {
             event.time = self.time + HOT;
-            event.tick = Some(tick + 1.0);
+            event.set_tick(Some(tick + 1.0));
             self.push(event)?;
         }
         Ok(())
     }
     pub(crate) fn dot(&mut self, mut event: CombatEvent) -> Result<(), String> {
-        let target = event.target.ok_or("Missing DOT target")?;
-        let source = event.source_ref.ok_or("Missing DOT source ref")?;
-        let tick = event.tick.ok_or("Missing DOT tick")?;
-        let ticks = event.ticks.ok_or("Missing DOT ticks")?;
+        let target = event.target().ok_or("Missing DOT target")?;
+        let source = event.source_ref().ok_or("Missing DOT source ref")?;
+        let tick = event.tick().ok_or("Missing DOT tick")?;
+        let ticks = event.ticks().ok_or("Missing DOT ticks")?;
         let damage =
-            combat_math::tick_value(event.amount.ok_or("Missing DOT damage")?, ticks, tick)
+            combat_math::tick_value(event.amount().ok_or("Missing DOT damage")?, ticks, tick)
                 .min(self.unit(target).attributes.details.current_hitpoints);
         self.unit_mut(target).attributes.details.current_hitpoints -= damage;
         self.emit(ResultOp::Attack {
@@ -1053,7 +1306,7 @@ impl EncounterRun {
         });
         if tick < ticks {
             event.time = self.time + DOT;
-            event.tick = Some(tick + 1.0);
+            event.set_tick(Some(tick + 1.0));
             self.push(event)?;
         }
         if self.unit(target).player {
@@ -1064,7 +1317,7 @@ impl EncounterRun {
         Ok(())
     }
     pub(crate) fn regen(&mut self) -> Result<(), String> {
-        for id in self.players.clone() {
+        for id in SmallVec::<[UnitId; 8]>::from_slice(&self.players) {
             if !self.unit(id).alive() {
                 continue;
             }
@@ -1096,7 +1349,7 @@ impl EncounterRun {
             self.max_enrage = self.max_enrage.max(stack);
         }
         let mut event = CombatEvent::new(EventKind::Enrage, self.time + ENRAGE, None);
-        event.encounter_time = Some(elapsed + ENRAGE);
+        event.set_encounter_time(Some(elapsed + ENRAGE));
         self.push(event)
     }
     pub(crate) fn make_buff(
@@ -1162,7 +1415,7 @@ impl EncounterRun {
                     })
                     .sum();
                 self.queue
-                    .clear_matching(|event| event.kind == EventKind::Attack);
+                    .clear_matching(|event| event.kind() == EventKind::Attack);
                 self.at(EventKind::NextEncounter, self.time + 3.0 * SECOND, None)?;
                 for index in 0..self.players.len() {
                     let id = self.players[index];
@@ -1190,8 +1443,7 @@ impl EncounterRun {
             let id = self.players[index];
             if !self.unit(id).alive()
                 && !self.queue.events().iter().any(|event| {
-                    event.kind == EventKind::Respawn
-                        && event.hrid.as_deref() == Some(self.unit(id).hrid.as_ref())
+                    event.kind() == EventKind::Respawn && event.hrid() == Some(self.unit(id).hid)
                 })
             {
                 if self
@@ -1201,7 +1453,7 @@ impl EncounterRun {
                 {
                     let mut event =
                         CombatEvent::new(EventKind::Respawn, self.time + 150.0 * SECOND, None);
-                    event.hrid = Some(self.unit(id).hrid.clone());
+                    event.set_hrid(Some(self.unit(id).hid));
                     self.push(event)?;
                 }
                 self.emit(ResultOp::Oom(id, false));
@@ -1231,17 +1483,17 @@ impl EncounterRun {
                     EventKind::SilenceExpire,
                     EventKind::Await,
                 ] {
-                    self.queue.clear_matching(|event| event.kind == kind);
+                    self.queue.clear_matching(|event| event.kind() == kind);
                 }
                 self.enemies = None;
                 self.at(EventKind::Start, self.time + 3e9, None)?;
             }
             self.queue
-                .clear_matching(|event| event.kind == EventKind::Attack);
+                .clear_matching(|event| event.kind() == EventKind::Attack);
             // JS removes attacks first, then casts from the resulting heap.
             // Combining the predicates changes equal-time event ordering.
             self.queue
-                .clear_matching(|event| event.kind == EventKind::Cast);
+                .clear_matching(|event| event.kind() == EventKind::Cast);
             self.all_players_dead = true;
         }
         let ended = self.enemies.is_none() || self.all_players_dead;
@@ -1274,7 +1526,7 @@ impl EncounterRun {
         Ok(ended)
     }
     pub(crate) fn parry(&mut self, targets: &[UnitId]) -> Option<UnitId> {
-        let values: Vec<_> = self
+        let values: SmallVec<[UnitId; 8]> = self
             .live(targets)
             .into_iter()
             .filter(|id| self.unit(*id).attributes.details.combat_stats.parry > 0.0)
@@ -1410,11 +1662,13 @@ impl EncounterRun {
                 .queue
                 .events()
                 .iter()
-                .find(|event| event.kind == EventKind::CurseExpire && event.source == Some(target))
-                .and_then(|event| event.amount)
+                .find(|event| {
+                    event.kind() == EventKind::CurseExpire && event.source() == Some(target)
+                })
+                .and_then(|event| event.amount())
                 .unwrap_or(0.0);
             self.queue.clear_matching(|event| {
-                event.kind == EventKind::CurseExpire && event.source == Some(target)
+                event.kind() == EventKind::CurseExpire && event.source() == Some(target)
             });
             let amount = (amount + 1.0).min(5.0);
             let mut event = CombatEvent::new(
@@ -1422,7 +1676,7 @@ impl EncounterRun {
                 self.time + STACK_DURATION,
                 Some(target),
             );
-            event.amount = Some(amount);
+            event.set_amount(Some(amount));
             self.buff(
                 target,
                 &[self.make_buff("curse", "damage_taken", 0.0, curse * amount, STACK_DURATION)],
@@ -1436,11 +1690,13 @@ impl EncounterRun {
                 .queue
                 .events()
                 .iter()
-                .find(|event| event.kind == EventKind::FuryExpire && event.source == Some(source))
-                .and_then(|event| event.amount)
+                .find(|event| {
+                    event.kind() == EventKind::FuryExpire && event.source() == Some(source)
+                })
+                .and_then(|event| event.amount())
                 .unwrap_or(0.0);
             self.queue.clear_matching(|event| {
-                event.kind == EventKind::FuryExpire && event.source == Some(source)
+                event.kind() == EventKind::FuryExpire && event.source() == Some(source)
             });
             let amount = if result.did_hit {
                 (amount + 1.0).min(5.0)
@@ -1453,7 +1709,7 @@ impl EncounterRun {
                     self.time + STACK_DURATION,
                     Some(source),
                 );
-                event.amount = Some(amount);
+                event.set_amount(Some(amount));
                 self.push(event)?;
                 self.buff(
                     source,
@@ -1496,11 +1752,13 @@ impl EncounterRun {
                 .queue
                 .events()
                 .iter()
-                .find(|event| event.kind == EventKind::WeakenExpire && event.source == Some(source))
-                .and_then(|event| event.amount)
+                .find(|event| {
+                    event.kind() == EventKind::WeakenExpire && event.source() == Some(source)
+                })
+                .and_then(|event| event.amount())
                 .unwrap_or(0.0);
             self.queue.clear_matching(|event| {
-                event.kind == EventKind::WeakenExpire && event.source == Some(source)
+                event.kind() == EventKind::WeakenExpire && event.source() == Some(source)
             });
             let amount = (amount + 1.0).min(5.0);
             let mut event = CombatEvent::new(
@@ -1508,7 +1766,7 @@ impl EncounterRun {
                 self.time + STACK_DURATION,
                 Some(source),
             );
-            event.amount = Some(amount);
+            event.set_amount(Some(amount));
             self.buff(
                 source,
                 &[self.make_buff("weaken", "damage", -weaken * amount, 0.0, STACK_DURATION)],
@@ -1701,7 +1959,7 @@ impl EncounterRun {
         effect: &AbilityEffect,
     ) -> Result<(), String> {
         let targets = match effect.target {
-            EffectTarget::SelfUnit => vec![source],
+            EffectTarget::SelfUnit => smallvec![source],
             EffectTarget::AllAllies => self.live(&self.sides(source).0),
             _ => return Err("Unsupported buff target".into()),
         };
@@ -1746,7 +2004,7 @@ impl EncounterRun {
             return Ok(());
         };
         let initial = self.live(&targets);
-        let mut avoid: Vec<Rc<str>> = vec![];
+        let mut avoid: SmallVec<[u32; 8]> = SmallVec::new();
         for (index, initial_target) in initial.iter().enumerate() {
             let parry = if index == 0 {
                 self.parry(&targets)
@@ -1765,14 +2023,14 @@ impl EncounterRun {
                 }
                 break;
             }
-            targets.retain(|id| self.unit(*id).alive() && !avoid.contains(&self.unit(*id).hrid));
+            targets.retain(|id| self.unit(*id).alive() && !avoid.contains(&self.unit(*id).hid));
             let mut target = *initial_target;
             if !self.unit(source).player
                 && !targets.is_empty()
                 && effect.target == EffectTarget::Enemy
             {
                 target = self.threat_target(&targets)?;
-                avoid.push(self.unit(target).hrid.clone());
+                avoid.push(self.unit(target).hid);
             }
             if targets.is_empty() {
                 break;
@@ -1806,12 +2064,12 @@ impl EncounterRun {
             }
             if effect.dot_ratio > 0.0 && result.damage_done > 0.0 {
                 let mut event = CombatEvent::new(EventKind::Dot, self.time + DOT, None);
-                event.source_ref = Some(source);
-                event.target = Some(target);
-                event.amount = Some(result.damage_done * effect.dot_ratio);
-                event.ticks = Some(effect.dot_duration / DOT);
-                event.tick = Some(1.0);
-                event.style = Some(effect.style_hrid.clone());
+                event.set_source_ref(Some(source));
+                event.set_target(Some(target));
+                event.set_amount(Some(result.damage_done * effect.dot_ratio));
+                event.set_ticks(Some(effect.dot_duration / DOT));
+                event.set_tick(Some(1.0));
+                event.set_style(Some(self.strings.intern(&effect.style_hrid)));
                 self.push(event)?;
             }
             if result.did_hit {
@@ -1860,9 +2118,9 @@ impl EncounterRun {
                 unit.stunned = true;
                 unit.stun_expire = Some(time);
                 self.queue.clear_matching(|event| {
-                    event.source == Some(target)
+                    event.source() == Some(target)
                         && matches!(
-                            event.kind,
+                            event.kind(),
                             EventKind::Attack | EventKind::Cast | EventKind::StunExpire
                         )
                 });
@@ -1871,9 +2129,9 @@ impl EncounterRun {
                 unit.blinded = true;
                 unit.blind_expire = Some(time);
                 self.queue
-                    .clear_matching(|event| event.source == Some(target) && event.kind == kind);
+                    .clear_matching(|event| event.source() == Some(target) && event.kind() == kind);
                 if self.queue.clear_matching(|event| {
-                    event.source == Some(target) && event.kind == EventKind::Attack
+                    event.source() == Some(target) && event.kind() == EventKind::Attack
                 }) {
                     self.next_attack(target)?;
                 }
@@ -1882,9 +2140,9 @@ impl EncounterRun {
                 unit.silenced = true;
                 unit.silence_expire = Some(time);
                 self.queue
-                    .clear_matching(|event| event.source == Some(target) && event.kind == kind);
+                    .clear_matching(|event| event.source() == Some(target) && event.kind() == kind);
                 if self.queue.clear_matching(|event| {
-                    event.source == Some(target) && event.kind == EventKind::Cast
+                    event.source() == Some(target) && event.kind() == EventKind::Cast
                 }) {
                     self.next_attack(target)?;
                 }
@@ -1909,10 +2167,10 @@ impl EncounterRun {
                 .into_iter()
                 .find(|id| self.unit(*id).attributes.details.current_hitpoints <= 0.0)
                 .into_iter()
-                .collect::<Vec<_>>()
+                .collect::<SmallVec<[UnitId; 8]>>()
         } else {
             match effect.target {
-                EffectTarget::SelfUnit => vec![source],
+                EffectTarget::SelfUnit => smallvec![source],
                 EffectTarget::AllAllies => self.live(&allies),
                 EffectTarget::LowestHpAlly => {
                     let mut target = None;
@@ -1933,9 +2191,9 @@ impl EncounterRun {
         };
         for target in targets {
             if revive {
-                let hrid = self.unit(target).hrid.clone();
+                let hrid = self.unit(target).hid;
                 self.queue.clear_matching(|event| {
-                    event.kind == EventKind::Respawn && event.hrid.as_ref() == Some(&hrid)
+                    event.kind() == EventKind::Respawn && event.hrid() == Some(hrid)
                 });
                 self.step(target, &AttributeStep::Expire { time: self.time })?;
             }
@@ -1989,6 +2247,45 @@ pub fn encounter_trace(cases: &[EncounterCase], data: Rc<DefinitionSet>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actions::Consumable;
+
+    #[test]
+    fn compact_events_keep_optional_number_states_and_wire_nulls() {
+        let run = test_run();
+        let mut e = CombatEvent::new(EventKind::Hot, 1.0, None);
+        assert_eq!(e.ticks(), None);
+        assert_eq!(e.tick(), None);
+        e.set_ticks(Some(f64::NAN));
+        e.set_tick(Some(-0.0));
+        e.set_consumable(Some((true, usize::MAX)));
+        assert!(e.ticks().unwrap().is_nan());
+        assert_eq!(e.tick().unwrap().to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(e.consumable(), Some((true, usize::MAX)));
+        e.set_ticks(None);
+        e.set_tick(None);
+        e.set_consumable(None);
+        let v = run.event_snapshot(&e);
+        for k in [
+            "source",
+            "target",
+            "sourceRef",
+            "ability",
+            "consumable",
+            "hrid",
+            "amount",
+            "totalTicks",
+            "currentTick",
+            "encounterTime",
+            "combatStyleHrid",
+        ] {
+            assert!(v[k].is_null(), "{k}");
+        }
+        assert_eq!(std::mem::size_of::<Option<UnitId>>(), 8);
+        #[cfg(target_pointer_width = "32")]
+        assert!(std::mem::size_of::<CombatEvent>() <= 56);
+        #[cfg(target_pointer_width = "64")]
+        assert!(std::mem::size_of::<CombatEvent>() <= 64);
+    }
 
     #[test]
     fn mana_history_records_initial_false_and_transitions_for_shared_names() {
@@ -2030,7 +2327,7 @@ mod tests {
         run.at(EventKind::Cast, 5.0, Some(id)).unwrap();
         run.at(EventKind::Await, 1.0, Some(id)).unwrap();
         assert!(run.queue.has_pending_attack(id.slot()));
-        run.queue.clear_matching(|e| e.kind == EventKind::Cast);
+        run.queue.clear_matching(|e| e.kind() == EventKind::Cast);
         run.queue.pop();
         assert!(run.queue.has_pending_attack(id.slot()));
         run.queue.pop();
@@ -2118,8 +2415,8 @@ mod tests {
         run.enemies = Some(vec![active]);
         run.queue.clear();
         let mut dot = CombatEvent::new(EventKind::Dot, 3e9, None);
-        dot.source_ref = Some(dot_source);
-        dot.target = Some(target);
+        dot.set_source_ref(Some(dot_source));
+        dot.set_target(Some(target));
         run.push(dot).unwrap();
         run.at(EventKind::Await, 4e9, Some(promoted)).unwrap();
         let mut buff = run.make_buff("shared", "damage", 0.1, 0.0, 20e9);
@@ -2205,19 +2502,21 @@ mod tests {
         let mut run = test_run();
         let id = run.players[0];
         run.unit_mut(id).attributes.details.current_hitpoints = 10.0;
-        run.unit_mut(id).food = vec![Some(Consumable {
-            hrid: "test".into(),
-            hid: 0,
-            is_food: true,
-            is_drink: false,
-            cooldown: 1.0,
-            hp: 0.0,
-            mp: 0.0,
-            recovery: 0.0,
-            buffs: vec![],
-            triggers: vec![test_trigger("self", "unknown", "is_active")],
-            last_used: -100.0,
-        })];
+        run.unit_mut(id).food = vec![Some(Consumable::from_definition(
+            crate::actions::ConsumableDef {
+                hrid: "test".into(),
+                hid: 0,
+                is_food: true,
+                is_drink: false,
+                cooldown: 1.0,
+                hp: 0.0,
+                mp: 0.0,
+                recovery: 0.0,
+                buffs: vec![],
+                triggers: vec![test_trigger("self", "unknown", "is_active")],
+            },
+            -100.0,
+        ))];
         assert!(run.check_triggers().is_err());
         assert!(run.trigger_snapshot.is_empty());
         let capacity = run.trigger_snapshot.capacity();
@@ -2277,14 +2576,14 @@ mod tests {
             let stats = &mut run.unit_mut(id).attributes.details.combat_stats;
             stats.food_haste = 1.0;
             stats.drink_concentration = 3.0;
-            item.buffs = vec![run.make_buff("test", "damage", 0.25, 4.0, 80.0)];
+            item.definition_mut().buffs = vec![run.make_buff("test", "damage", 0.25, 4.0, 80.0)];
             run.unit_mut(id).food = vec![Some(item.clone())];
-            run.consume(id, false, 0, &item).unwrap();
+            run.consume(id, false, 0).unwrap();
             assert_eq!(
                 run.queue
                     .events()
                     .iter()
-                    .find(|event| event.kind == EventKind::Cooldown)
+                    .find(|event| event.kind() == EventKind::Cooldown)
                     .unwrap()
                     .time,
                 cooldown

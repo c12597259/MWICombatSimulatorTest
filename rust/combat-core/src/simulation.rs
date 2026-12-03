@@ -120,6 +120,7 @@ impl EncounterRun {
         );
         run.units.truncate(run.players.len());
         run.retain_unit_history = false;
+        run.units.set_serial_index(false);
         run.enemies = None;
         run.full = Some(SimulationState {
             zone,
@@ -212,13 +213,13 @@ impl EncounterRun {
         self.enemies = Some(enemies);
         self.full = Some(full);
         self.queue
-            .clear_matching(|event| event.kind == EventKind::Enrage);
+            .clear_matching(|event| event.kind() == EventKind::Enrage);
         let mut event =
             crate::encounter::CombatEvent::new(EventKind::Enrage, self.time + 60e9, None);
-        event.encounter_time = Some(60e9);
+        event.set_encounter_time(Some(60e9));
         self.push(event)?;
         self.queue
-            .clear_matching(|event| event.kind == EventKind::Cast);
+            .clear_matching(|event| event.kind() == EventKind::Cast);
         self.check_triggers()?;
         self.start_attacks()
     }
@@ -338,6 +339,7 @@ impl EncounterRun {
     /// Enable before advancing to include the complete unit history in snapshots.
     pub fn enable_trace(&mut self) {
         self.retain_unit_history = true;
+        self.units.set_serial_index(true);
         self.tracing = true;
     }
 }
