@@ -108,4 +108,3 @@ let browser;try{
  const memoryReport={browser:report.browser,hashes:report.hashes,independent,long};fs.writeFileSync(path.join(out,'memory.json'),JSON.stringify(memoryReport,null,2));
 
 }finally{if(browser)await browser.close();await new Promise(rs=>server.close(rs));}
-

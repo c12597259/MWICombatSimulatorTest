@@ -125,3 +125,5 @@ CPU：13th Gen Intel(R) Core(TM) i9-13900HX；Edge：158.0.4370.45。fastsim 源
 复现：Node 18.16.1 生成 oracle / 运行回归；设置 `MWI_COMBAT_REFERENCE=js-reference-e1c238f-architecture-v2` 后运行三个 prepare-*-reference.cjs，并逐文件执行 tests。浏览器与 benchmark 使用已安装的 Node 24.22.3；`MWI_FASTSIM_ROOT`、`MWI_PLAYWRIGHT_PATH` 沿用环境配置。三方脚本：`scripts/benchmark-core-refactor.mjs`（参数为只读参考仓库路径）。
 
 原始计时、内存、测试日志及各阶段 SHA 清单位于本仓库 `.bench/architecture-refactor/`；冻结的基线/最终 pkg 位于 `.bench/post-event-1795526486280/{e1c238f,final}/pkg`。可审计的汇总数据同时保存在 `docs/performance/rust-core-architecture-refactor.json`。
+
+???????????????????????`026a5f7`?
