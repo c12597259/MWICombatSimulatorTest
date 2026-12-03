@@ -4,6 +4,18 @@ import itemDetailMap from './combatsimulator/data/itemDetailMap.json';
 
 const availableIcons = new Set(iconNames);
 const svgNamespace = 'http://www.w3.org/2000/svg';
+export function createDropIcon(itemHrid) {
+    const iconName = itemHrid.split('/').pop();
+    if (!availableIcons.has(iconName)) return null;
+    const icon = document.createElementNS(svgNamespace, 'svg');
+    icon.setAttribute('viewBox', '0 0 50 50');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    const use = document.createElementNS(svgNamespace, 'use');
+    use.setAttribute('href', `${spriteUrl}#${iconName}`);
+    icon.append(use);
+    return icon;
+}
 const displayPreferenceKey = 'mwiDropDisplayMode';
 
 // Collection category order in the game; items within each category use sortIndex.
@@ -93,15 +105,8 @@ export function createDropInventory(rows, { itemName, formatQuantity, labels = {
         tile.dataset.quantity = String(value);
         tile.title = description;
         tile.setAttribute('aria-label', description);
-        const iconName = key.split('/').pop();
-        if (availableIcons.has(iconName)) {
-            const icon = document.createElementNS(svgNamespace, 'svg');
-            icon.setAttribute('viewBox', '0 0 50 50');
-            icon.setAttribute('aria-hidden', 'true');
-            icon.setAttribute('focusable', 'false');
-            const use = document.createElementNS(svgNamespace, 'use');
-            use.setAttribute('href', `${spriteUrl}#${iconName}`);
-            icon.append(use);
+        const icon = createDropIcon(key);
+        if (icon) {
             tile.append(icon);
         } else {
             const label = document.createElement('span');

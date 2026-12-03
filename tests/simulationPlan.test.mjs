@@ -83,7 +83,7 @@ function createDungeonRecord(difficulty = 1) {
         mapType: "dungeon",
         mapHrid: "/actions/combat/chimerical_den",
         difficulty,
-        encountersPerHour: 6,
+        encountersPerHour: 1.6,
         players: [{
             slot: "1",
             name: "Alice",
@@ -185,21 +185,44 @@ test("uses four mapped zones and 0.9 fragment per complete chest key", () => {
 });
 
 test("bases refinement chests on regular chest quantity", () => {
-    assert.deepEqual(getDungeonChestExpectations(0), {
-        regularChestPerCompletion: 4 / 3,
+    const perClear = 5 / 3 * 1.295;
+    assert.deepEqual(getDungeonChestExpectations(0, 3, 0.295), {
+        regularChestPerCompletion: perClear,
         refinementPerRegularChest: 0,
         refinementChestPerCompletion: 0,
     });
-    assert.deepEqual(getDungeonChestExpectations(1), {
-        regularChestPerCompletion: 4 / 3,
+    assert.deepEqual(getDungeonChestExpectations(1, 3, 0.295), {
+        regularChestPerCompletion: perClear,
         refinementPerRegularChest: 0.33,
-        refinementChestPerCompletion: 0.44,
+        refinementChestPerCompletion: perClear * 0.33,
     });
-    assert.deepEqual(getDungeonChestExpectations(2), {
-        regularChestPerCompletion: 4 / 3,
+    assert.deepEqual(getDungeonChestExpectations(2, 3, 0.295), {
+        regularChestPerCompletion: perClear,
         refinementPerRegularChest: 1,
-        refinementChestPerCompletion: 4 / 3,
+        refinementChestPerCompletion: perClear,
     });
+});
+
+test("dungeon plans use individual quantity bonuses and migrate an old 4/3 rate only once", () => {
+    const record = createDungeonRecord(2);
+    record.completedDungeons = 12;
+    record.simulationHours = 6;
+    record.players = [0, 0.295, 0.445].map((bonus, i) => ({
+        ...record.players[0], slot: String(i + 1), name: 'Member' + i,
+        combatDropQuantity: bonus, dropRateMultiplier: 4,
+    }));
+    const source = sourceFor(record);
+    assert.deepEqual(source.players.map(p => p.itemRatePerHour), [3.33333333, 4.31666667, 4.81666667]);
+    assert.equal(source.estimatedDungeonQuantity, false);
+    const step = createSimulationPlanStep('/items/chimerical_chest');
+    const legacy = { ...source, players: source.players.map(p => ({ ...p, itemRatePerHour: 8 })) };
+    delete legacy.dungeonRewardVersion;
+    setSimulationPlanStepHistorySource(step, source.mapKey, legacy);
+    const migrated = normalizeSimulationPlans([{ id: 'p', name: 'Legacy', steps: [step] }]);
+    const saved = migrated[0].steps[0].sources[0].historyRecord;
+    assert.deepEqual(saved.players.map(p => p.itemRatePerHour), [10, 10, 10]);
+    assert.equal(saved.estimatedDungeonQuantity, true);
+    assert.deepEqual(normalizeSimulationPlans(migrated), migrated);
 });
 
 test("selects the slowest character for a fragment target", () => {

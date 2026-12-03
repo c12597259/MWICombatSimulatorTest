@@ -1,7 +1,8 @@
 # Drop item icons
 
 `drop-items.svg` contains the symbols referenced by the normal and rare drop
-tables in `combatsimulator/data/combatMonsterDetailMap.json`.
+tables in `combatsimulator/data/combatMonsterDetailMap.json` and the normal and
+refinement reward chests for the four dungeons.
 
 Source: Milky Way Idle's official item sprite,
 https://www.milkywayidle.com/static/media/items_sprite.f58c9476.svg

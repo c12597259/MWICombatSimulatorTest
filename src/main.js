@@ -76,6 +76,9 @@ import {
     compareSimulationPlanMapKeys,
     createSimulationPlanHistorySource,
     createSimulationPlanStep,
+    dungeonHistoryChestRate,
+    getDungeonChestExpectations,
+    getDungeonTarget,
     getSimulationPlanMapDefinition,
     getSimulationPlanTargetDefinition,
     normalizeSimulationPlans,
@@ -95,7 +98,7 @@ import patchNote from "../patchNote.json";
 import { normalizeAbilityLevels, normalizeLearnedAbilityLevels } from './abilityLevels.js';
 import { attachAbilityPicker } from './abilityPicker.js';
 import { inferAbilityWeaponProfile, isAbilityRecommended } from './abilityRecommendations.js';
-import { createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
+import { createDropIcon, createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
 import { drinkQualityTarget, refinementTargets } from './itemQuickSwitch.js';
 
 const equipmentRefinementTargets = refinementTargets(itemDetailMap);
@@ -2189,6 +2192,18 @@ function manipulateSimResultsDataForDisplay(simResults) {
 }
 
 function calcExpectedDropMap(simResult, playerToDisplay) {
+    if (simResult.isDungeon) {
+        const dungeon = getDungeonTarget('dungeon:' + simResult.zoneName);
+        const drops = new Map();
+        if (!dungeon || !simResult.dungeonsCompleted) return drops;
+        const rewards = getDungeonChestExpectations(simResult.difficultyTier, simResult.numberOfPlayers,
+            simResult.combatDropQuantity?.[playerToDisplay] ?? 0);
+        drops.set(dungeon.itemHrid, simResult.dungeonsCompleted * rewards.regularChestPerCompletion);
+        if (rewards.refinementPerRegularChest) {
+            drops.set(dungeon.refinementItemHrid, simResult.dungeonsCompleted * rewards.refinementChestPerCompletion);
+        }
+        return drops;
+    }
     let dropRateMultiplier = simResult.dropRateMultiplier[playerToDisplay];
     let rareFindMultiplier = simResult.rareFindMultiplier[playerToDisplay];
     let combatDropQuantity = simResult.combatDropQuantity[playerToDisplay];
@@ -2391,15 +2406,13 @@ async function saveCompletedSimulationHistory(simResult) {
     }
 
     const expectedDropsByPlayer = {};
-    if (!simResult.isDungeon) {
-        for (const playerContext of context.players) {
-            if (!simResult.dropRateMultiplier?.[playerContext.playerKey]) {
-                continue;
-            }
-            expectedDropsByPlayer[playerContext.playerKey] = Object.fromEntries(
-                calcExpectedDropMap(simResult, playerContext.playerKey),
-            );
+    for (const playerContext of context.players) {
+        if (!simResult.isDungeon && !simResult.dropRateMultiplier?.[playerContext.playerKey]) {
+            continue;
         }
+        expectedDropsByPlayer[playerContext.playerKey] = Object.fromEntries(
+            calcExpectedDropMap(simResult, playerContext.playerKey),
+        );
     }
 
     try {
@@ -2479,6 +2492,11 @@ function updateHistorySelectionTier(select) {
 }
 
 function renderSimulationHistoryRecordRows(records) {
+    const dailyHeader = document.getElementById('historyDailyDrops');
+    const chests = records[0]?.mapType === 'dungeon';
+    const key = chests ? 'chestsPerDay' : 'keyFragmentsPerDay';
+    dailyHeader.dataset.i18n = 'common:simulationHistory.' + key;
+    dailyHeader.textContent = getSimulationHistoryText(key, chests ? 'Chests/day' : 'Key fragments/day');
     const rows = document.getElementById("simulationHistoryRecordRows");
     rows.replaceChildren();
 
@@ -2533,7 +2551,8 @@ function renderSimulationHistoryRecordRows(records) {
             : null;
         row.append(
             createSimulationHistoryCell(experience === null ? "—" : formatSimulationHistoryNumber(experience, 0), "text-end"),
-            createSimulationHistoryCell(fragments === null ? "—" : formatSimulationHistoryNumber(fragments), "text-end"),
+            chests ? createHistoryDungeonChestCell(record)
+                : createSimulationHistoryCell(fragments === null ? "—" : formatSimulationHistoryNumber(fragments), "text-end"),
         );
 
         const actionCell = document.createElement("td");
@@ -2564,6 +2583,40 @@ function renderSimulationHistoryRecordRows(records) {
         row.appendChild(actionCell);
         rows.appendChild(row);
     }
+}
+
+function createHistoryDungeonChestCell(record) {
+    const cell = createSimulationHistoryCell("—", "text-end");
+    const dungeon = getDungeonTarget(record.mapKey);
+    if (!dungeon || !record.players?.length) return cell;
+    const players = record.players;
+    const daily = players.reduce((sum, player) => sum + dungeonHistoryChestRate(record, player, dungeon), 0)
+        * SIMULATION_HISTORY_DROP_COMPARISON_HOURS / players.length;
+    const ratio = getDungeonChestExpectations(record.difficulty, players.length).refinementPerRegularChest;
+    cell.replaceChildren();
+    const estimate = players.some(p => !Number.isFinite(p.combatDropQuantity) && !Number.isFinite(p.expectedDropsPerHour?.[dungeon.itemHrid]));
+    if (estimate) {
+        cell.append('≈');
+        cell.title = getSimulationHistoryText('estimatedChestQuantity', 'Older record: estimated with 0% bonus drop quantity.');
+    }
+    for (const [hrid, count] of [[dungeon.itemHrid, daily], [dungeon.refinementItemHrid, daily * ratio]]) {
+        const name = getSimulationHistoryItemName(hrid);
+        const label = document.createElement('span');
+        label.className = 'd-inline-flex align-items-center gap-1 ms-1';
+        label.title = name;
+        const icon = createDropIcon(hrid);
+        if (icon) {
+            icon.setAttribute('width', '20');
+            icon.setAttribute('height', '20');
+            label.append(icon);
+        }
+        const accessibleName = document.createElement('span');
+        accessibleName.className = icon ? 'visually-hidden' : '';
+        accessibleName.textContent = name + ' ';
+        label.append(accessibleName, formatSimulationHistoryNumber(count));
+        cell.append(label);
+    }
+    return cell;
 }
 
 function updateSimulationHistorySelection() {
@@ -4114,6 +4167,8 @@ function updateSimulationPlanHistorySourceControl(container, source, sourceResul
                 time: formatSimulationPlanDuration(sourceResult.durationHours),
             },
         );
+        if (source.historyRecord?.estimatedDungeonQuantity) details.append(' · ',
+            getSimulationHistoryText('estimatedChestQuantity', 'Older record: estimated with 0% bonus drop quantity.'));
         for (const player of sourceResult.players) {
             if (player.inventoryUsed === undefined) continue;
             const fmt = value => formatSimulationHistoryNumber(value, 2);
@@ -5298,9 +5353,7 @@ function showKills(simResult, playerToDisplay) {
             newChildren.push(monsterRow);
         });
 
-    const expectedDropMap = !simResult.isDungeon
-        ? calcExpectedDropMap(simResult, playerToDisplay)
-        : new Map();
+    const expectedDropMap = calcExpectedDropMap(simResult, playerToDisplay);
 
     const dropRows = [...expectedDropMap].map(([key, value]) => ({ key, value }));
     if (dropRows.length) newDropChildren.push(createDropInventory(dropRows, {

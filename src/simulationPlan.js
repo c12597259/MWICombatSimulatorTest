@@ -325,9 +325,13 @@ export function compareSimulationPlanMapKeys(leftMapKey, rightMapKey) {
     return leftOrder - rightOrder;
 }
 
-export function getDungeonChestExpectations(difficulty) {
+export function getDungeonTarget(mapKey) {
+    return DUNGEON_TARGETS.find(target => target.mapKey === mapKey);
+}
+
+export function getDungeonChestExpectations(difficulty, partySize, dropQuantity = 0) {
     const normalizedDifficulty = Math.max(0, Math.trunc(toFiniteNumber(difficulty)));
-    const regularChestPerCompletion = 4 / 3;
+    const regularChestPerCompletion = 5 / Math.max(1, partySize) * (1 + dropQuantity);
     const refinementPerRegularChest = normalizedDifficulty >= 2
         ? 1
         : normalizedDifficulty >= 1
@@ -340,6 +344,15 @@ export function getDungeonChestExpectations(difficulty) {
     };
 }
 
+export function dungeonHistoryChestRate(record, player, dungeon) {
+    const savedRate = player.expectedDropsPerHour?.[dungeon.itemHrid];
+    if (Number.isFinite(savedRate)) return savedRate;
+    const clearsPerHour = record.simulationHours > 0 && Number.isFinite(record.completedDungeons)
+        ? record.completedDungeons / record.simulationHours : record.encountersPerHour;
+    return toFiniteNumber(clearsPerHour) * getDungeonChestExpectations(record.difficulty,
+        record.players.length, player.combatDropQuantity ?? 0).regularChestPerCompletion;
+}
+
 export function createSimulationPlanHistorySource(record, { startingLevelsBySlot = {}, startingSkillExperienceBySlot = {}, productionSnapshotsBySlot = {} } = {}) {
     const mapDefinition = getSimulationPlanMapDefinition(record?.mapKey);
     if (!mapDefinition) {
@@ -347,9 +360,7 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
     }
 
     const isDungeon = record.mapType === "dungeon";
-    const dungeonDrops = getDungeonChestExpectations(record.difficulty);
-    const completionsPerHour = Math.max(0, toFiniteNumber(record.encountersPerHour));
-    const dungeonTarget = DUNGEON_TARGETS.find((target) => target.mapKey === record.mapKey);
+    const dungeonTarget = getDungeonTarget(record.mapKey);
     const itemHrid = isDungeon ? dungeonTarget?.itemHrid : mapDefinition.fragmentItemHrid;
 
     if (!itemHrid) {
@@ -365,8 +376,10 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
         difficulty: Math.max(0, Math.trunc(toFiniteNumber(record.difficulty))),
         itemHrid,
         refinementPerRegularChest: isDungeon
-            ? dungeonDrops.refinementPerRegularChest
+            ? getDungeonChestExpectations(record.difficulty, record.players.length).refinementPerRegularChest
             : 0,
+        ...(isDungeon && { dungeonRewardVersion: 1, estimatedDungeonQuantity: record.players.some(p => !Number.isFinite(p.combatDropQuantity)
+            && !Number.isFinite(p.expectedDropsPerHour?.[itemHrid])) }),
         players: (record.players ?? []).map((player) => ({
             identity: normalizePlayerIdentity(player.name, player.slot),
             slot: String(player.slot ?? ""),
@@ -378,7 +391,7 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
             itemRatePerHour: roundNumber(Math.max(
                 0,
                 isDungeon
-                    ? completionsPerHour * dungeonDrops.regularChestPerCompletion
+                    ? dungeonHistoryChestRate(record, player, dungeonTarget)
                     : toFiniteNumber(player.expectedDropsPerHour?.[itemHrid]),
             )),
             experiencePerHour: normalizeRateMap(player.experiencePerHour),
@@ -687,9 +700,16 @@ function normalizeHistorySource(value, expectedMapKey) {
     if (!value || typeof value !== "object" || value.mapKey !== expectedMapKey) {
         return null;
     }
+    const players = Array.isArray(value.players) ? JSON.parse(JSON.stringify(value.players)) : [];
+    if (getDungeonTarget(expectedMapKey) && !value.dungeonRewardVersion && players.length) {
+        // Old frozen plans stored clears/hour multiplied by a constant 4/3.
+        const perClear = getDungeonChestExpectations(value.difficulty, players.length).regularChestPerCompletion;
+        for (const player of players) player.itemRatePerHour = roundNumber(player.itemRatePerHour / (4 / 3) * perClear);
+        return { ...value, players, dungeonRewardVersion: 1, estimatedDungeonQuantity: true };
+    }
     return {
         ...value,
-        players: Array.isArray(value.players) ? JSON.parse(JSON.stringify(value.players)) : [],
+        players,
     };
 }
 

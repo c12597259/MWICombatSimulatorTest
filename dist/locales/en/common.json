@@ -116,6 +116,8 @@
         "encountersPerHour": "eph",
         "xpPerHour": "XP/h",
         "keyFragmentsPerDay": "Key fragments/day",
+        "chestsPerDay": "Chests/day",
+        "estimatedChestQuantity": "Older record: estimated with 0% bonus drop quantity.",
         "actions": "Actions",
         "entry": "Metric / Item",
         "value": "Value",

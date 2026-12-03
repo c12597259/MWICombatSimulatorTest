@@ -116,6 +116,8 @@
         "encountersPerHour": "eph",
         "xpPerHour": "经验值/h",
         "keyFragmentsPerDay": "钥匙碎片/天",
+        "chestsPerDay": "宝箱/天",
+        "estimatedChestQuantity": "旧记录未保存掉落数量加成，按 0% 估算。",
         "actions": "操作",
         "entry": "项目",
         "value": "数值",

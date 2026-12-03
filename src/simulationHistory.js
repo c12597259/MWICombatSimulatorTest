@@ -332,6 +332,7 @@ export function buildSimulationHistoryRecord({
                 expectedDropsByPlayer[playerKey],
                 simulatedHours,
             ),
+            ...(simResult.isDungeon && { combatDropQuantity: toFiniteNumber(simResult.combatDropQuantity?.[playerKey]) }),
             hitpointsSpentPerHour: roundNumber(
                 simulatedHours > 0
                     ? sumValues(simResult?.hitpointsSpent?.[playerKey]) / simulatedHours
