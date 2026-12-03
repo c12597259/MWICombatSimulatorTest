@@ -9,7 +9,7 @@ const manifest = read('.wasm-build/manifest.json');
 const readyFile = path.join(root, '.wasm-build/browser-ready.json');
 const ready = read('.wasm-build/browser-ready.json');
 const reference = read('.wasm-build/attributes/manifest.json');
-const frozen = loadReference('js-reference-2783b09-p0');
+const frozen = loadReference(process.env.MWI_COMBAT_REFERENCE || 'js-reference-2783b09-p0');
 const wasmHash = sha256(fs.readFileSync(path.join(root, '.wasm-build/pkg/combat_wasm_bg.wasm')));
 assert.equal(wasmHash, manifest.artifacts['combat_wasm_bg.wasm']);
 assert.equal(wasmHash, ready.wasmSha256);

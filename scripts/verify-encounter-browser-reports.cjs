@@ -6,7 +6,7 @@ const { sha256, loadReference } = require('../bench/lib/reference.cjs');
 const { audit } = require('./encounter-coverage.cjs');
 const read = file => JSON.parse(fs.readFileSync(path.join(root, file)));
 const manifest = read('.wasm-build/manifest.json'), ready = read('.wasm-build/browser-ready.json');
-const reference = read('.wasm-build/encounters/manifest.json'), frozen = loadReference('js-reference-2783b09-p0');
+const reference = read('.wasm-build/encounters/manifest.json'), frozen = loadReference(process.env.MWI_COMBAT_REFERENCE || 'js-reference-2783b09-p0');
 const wasmHash = sha256(fs.readFileSync(path.join(root, '.wasm-build/pkg/combat_wasm_bg.wasm')));
 assert.equal(wasmHash, manifest.artifacts['combat_wasm_bg.wasm']); assert.equal(wasmHash, ready.wasmSha256);
 assert.equal(reference.engineSourceSha256, frozen.engineSourceSha256);

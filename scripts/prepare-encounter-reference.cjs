@@ -5,7 +5,7 @@ const { compile, compileFrozen } = require('./prepare-attribute-reference.cjs');
 const { sha256, loadReference } = require('../bench/lib/reference.cjs');
 
 async function prepare() {
-    const version = loadReference('js-reference-2783b09-p0').node;
+    const version = loadReference(process.env.MWI_COMBAT_REFERENCE || 'js-reference-2783b09-p0').node;
     if (process.version !== version || process.versions.v8 !== '10.2.154.26-node.26')
         throw new Error(`Generate the P2.2 oracle with frozen Node ${version} / V8 10.2.154.26-node.26; browser-native pow is audited separately`);
     const frozen = await compileFrozen('./bench/encountersReference.js', 'encounters-reference.cjs', 'pawn-promotion.patch');
@@ -30,7 +30,7 @@ async function prepare() {
     }
     const cases = mathCases(), expected = mathTrace(cases), bytes = JSON.stringify({ name: 'math', cases, expected });
     fs.writeFileSync(path.join(output, 'math.json'), bytes);
-    const manifest = { schemaVersion: 1, phase: 'P2.2', engineSourceSha256: frozen.engineSourceSha256, dataFingerprint: frozen.gameDataSha256,
+    const manifest = { referenceName: frozen.name, schemaVersion: 1, phase: 'P2.2', engineSourceSha256: frozen.engineSourceSha256, dataFingerprint: frozen.gameDataSha256,
         ruleSha256: frozen.ruleSha256, referenceRuntime: { node: process.version, v8: process.versions.v8 }, math: { cases: cases.length, sha256: sha256(bytes) }, groups: summary };
     fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2));
     const coverage = require('./encounter-coverage.cjs').audit(output, manifest);

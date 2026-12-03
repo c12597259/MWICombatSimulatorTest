@@ -5,7 +5,7 @@ const {sha256,loadReference}=require('../bench/lib/reference.cjs');
 const {compareSimulation,firstEventDifference}=require('../bench/lib/simulationComparison.cjs');
 test('P2.3 complete continuous simulations',async t=>{
     const read=file=>JSON.parse(fs.readFileSync(path.join(root,file)));
-    const manifest=read('.wasm-build/manifest.json'),reference=read('.wasm-build/simulations/manifest.json'),frozen=loadReference('js-reference-2783b09-p0');
+    const manifest=read('.wasm-build/manifest.json'),reference=read('.wasm-build/simulations/manifest.json'),frozen=loadReference(process.env.MWI_COMBAT_REFERENCE || reference.referenceName || 'js-reference-2783b09-p0');
     assert.equal(reference.engineSourceSha256,frozen.engineSourceSha256);assert.equal(reference.dataFingerprint,manifest.dataFingerprint);
     const wasmBytes=fs.readFileSync(path.join(root,'.wasm-build/pkg/combat_wasm_bg.wasm'));assert.equal(sha256(wasmBytes),manifest.artifacts['combat_wasm_bg.wasm']);
     const wasm=await import(`data:text/javascript;base64,${fs.readFileSync(path.join(root,'.wasm-build/pkg/combat_wasm.js')).toString('base64')}`);

@@ -3,7 +3,7 @@ const {root}=require('./rust-tools.cjs');
 const {sha256,loadReference}=require('../bench/lib/reference.cjs');
 const read=file=>JSON.parse(fs.readFileSync(path.join(root,file)));
 const manifest=read('.wasm-build/manifest.json'),ready=read('.wasm-build/browser-ready.json');
-const reference=read('.wasm-build/simulations/manifest.json'),frozen=loadReference('js-reference-2783b09-p0');
+const reference=read('.wasm-build/simulations/manifest.json'),frozen=loadReference(process.env.MWI_COMBAT_REFERENCE || 'js-reference-2783b09-p0');
 assert.equal(reference.engineSourceSha256,frozen.engineSourceSha256);assert.equal(reference.dataFingerprint,manifest.dataFingerprint);
 assert.equal(reference.dataFingerprint,frozen.gameDataSha256);assert.equal(reference.referenceRuntime.node,frozen.node);
 assert.equal(reference.referenceRuntime.v8,'10.2.154.26-node.26');

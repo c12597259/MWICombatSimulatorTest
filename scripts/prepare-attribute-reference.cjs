@@ -16,13 +16,13 @@ function compile(config) {
 }
 
 async function compileFrozen(entry, filename, rulePatch) {
-    const reference = loadReference('js-reference-2783b09-p0');
+    const reference = loadReference(process.env.MWI_COMBAT_REFERENCE || 'js-reference-2783b09-p0');
     let archive = path.join(root, '.bench', reference.sourceArchive);
     for (const { file, sha256: expected } of [...reference.files.engine, ...reference.files.data]) {
         if (sha256(fs.readFileSync(path.join(archive, file))) !== expected) throw new Error(`Frozen source changed: ${file}`);
     }
     let ruleSha256;
-    if (rulePatch) {
+    if (rulePatch && reference.name === 'js-reference-2783b09-p0') {
         // Apply the reviewed game-rule delta to a separate copy of P0 for this suite.
         const copy = path.join(root, '.bench', filename + '.sources');
         fs.cpSync(archive, copy, { recursive: true });
@@ -68,7 +68,7 @@ async function prepare() {
         fs.writeFileSync(path.join(output, name + '.json'), bytes);
         summary[name] = { cases: cases.length, frames: expected.reduce((sum, frames) => sum + frames.length, 0), sha256: sha256(bytes) };
     }
-    const manifest = { schemaVersion: 1, phase: 'P2.1', engineSourceSha256: reference.engineSourceSha256,
+    const manifest = { referenceName: reference.name, schemaVersion: 1, phase: 'P2.1', engineSourceSha256: reference.engineSourceSha256,
         dataFingerprint: reference.gameDataSha256, groups: summary };
     fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2));
     console.log(JSON.stringify(manifest, null, 2));

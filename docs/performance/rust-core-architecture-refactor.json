@@ -1,0 +1,4009 @@
+{
+  "baseline": "e1c238f2a51a3996392ec064144c2e31c847e325",
+  "coreCommit": "01286c7",
+  "phases": [
+    [
+      "Phase 1",
+      "ed694cd",
+      "Interner、全量强类型结果、JsonNum、紧凑团灭日志、共用直出 writer",
+      "30"
+    ],
+    [
+      "Phase 2",
+      "36b1f6d",
+      "1 字节枚举、Copy 数值属性、共享怪物模板、buff 实例外移、区域预编译",
+      "32"
+    ],
+    [
+      "Phase 3",
+      "db26218",
+      "WASM 事件 ≤56B、按值 move、共享消耗品、小容器、可关闭 serial 索引",
+      "34"
+    ],
+    [
+      "Phase 4",
+      "eca37cb",
+      "31+17 buff 位图、受控缓存/短路、紧凑伤害桶、RNG、expire 守卫、fat LTO",
+      "46"
+    ],
+    [
+      "Phase 2 最终复核补充",
+      "01286c7",
+      "经验 rates 在属性缓存构建期准备；数值属性原地覆盖；延迟错误保留",
+      "47"
+    ]
+  ],
+  "tests": [
+    {
+      "file": "tests\\abilityPickerData.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.339
+    },
+    {
+      "file": "tests\\combatAttributes.test.cjs",
+      "exitCode": 0,
+      "seconds": 11.521
+    },
+    {
+      "file": "tests\\combatEncounters.test.cjs",
+      "exitCode": 0,
+      "seconds": 136.199
+    },
+    {
+      "file": "tests\\combatFocusTraining.test.cjs",
+      "exitCode": 0,
+      "seconds": 1.334
+    },
+    {
+      "file": "tests\\combatParityTools.test.mjs",
+      "exitCode": 0,
+      "seconds": 5.98
+    },
+    {
+      "file": "tests\\combatPerformance.test.mjs",
+      "exitCode": 0,
+      "seconds": 2.11
+    },
+    {
+      "file": "tests\\combatSimulations.test.cjs",
+      "exitCode": 0,
+      "seconds": 56.831
+    },
+    {
+      "file": "tests\\experienceLevelCalculator.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.368
+    },
+    {
+      "file": "tests\\fragmentTimeCost.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.37
+    },
+    {
+      "file": "tests\\frontendWasmLifecycle.test.cjs",
+      "exitCode": 0,
+      "seconds": 0.64
+    },
+    {
+      "file": "tests\\guildCombatBuffs.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.355
+    },
+    {
+      "file": "tests\\ictimeExport.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.395
+    },
+    {
+      "file": "tests\\labyrinthWasm.test.cjs",
+      "exitCode": 0,
+      "seconds": 2.126
+    },
+    {
+      "file": "tests\\planInventory.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.395
+    },
+    {
+      "file": "tests\\playerFormation.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.359
+    },
+    {
+      "file": "tests\\privateLoadoutBaseline.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.381
+    },
+    {
+      "file": "tests\\productionPreparation.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.377
+    },
+    {
+      "file": "tests\\simulationHistory.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.383
+    },
+    {
+      "file": "tests\\simulationPlan.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.411
+    },
+    {
+      "file": "tests\\simulationPlanConsumableTransfer.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.375
+    },
+    {
+      "file": "tests\\simulationWorkerPool.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.384
+    },
+    {
+      "file": "tests\\teamPresetComparison.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.367
+    },
+    {
+      "file": "tests\\toolkitConsumableImportUserscript.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.368
+    },
+    {
+      "file": "tests\\wasmPrototype.test.cjs",
+      "exitCode": 0,
+      "seconds": 1.618
+    },
+    {
+      "file": "tests\\zoneSelection.test.mjs",
+      "exitCode": 0,
+      "seconds": 0.384
+    }
+  ],
+  "rustTests": 47,
+  "parity": [
+    {
+      "name": "dungeon-seed7",
+      "fullOutputSha256": "b46d9ad2f4be40eed66867db5ef157636d5f721873364bf6df77de20dbe7adc4",
+      "jsReference": true,
+      "events": 31962,
+      "randomCalls": 140680,
+      "wipes": 16,
+      "logs": 3200,
+      "sha256Wipes": "72ef0c0607eaa9648e9f13c31368a5401e429c71fddfd7fa4aeecc7ea251703c"
+    },
+    {
+      "name": "dungeon-hpmp",
+      "fullOutputSha256": "c0864a274e39f102f14055f665950db611ed0b02c8dad7531e7e3f001e4efe39",
+      "jsReference": true,
+      "events": 15606,
+      "randomCalls": 68822,
+      "wipes": 7,
+      "logs": 1400,
+      "sha256Wipes": "3ca5aad950bb8ee697590aefb1b6aad532ba94f70e941473cc88e47b92843408"
+    },
+    {
+      "name": "dungeon-wipes",
+      "fullOutputSha256": "15f10ac8110fc5f81def3555b4184e3b9adbc88b64df041682db95fe5b79da19",
+      "jsReference": true,
+      "events": 1500,
+      "randomCalls": 11681,
+      "wipes": 677,
+      "logs": 821,
+      "sha256Wipes": "86a5c8d76ad002281dfc7f403ad14bc99081e2a1a1ab1e906cdf77614af7221c"
+    },
+    {
+      "name": "planet-party",
+      "fullOutputSha256": "2cb5e3952e4285138dc7be4a51b1da3e27c7a97abb742e9690e8ca9bffac379e",
+      "jsReference": true,
+      "events": 6474,
+      "randomCalls": 33990,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "planet-solo",
+      "fullOutputSha256": "80c18776c8b4739b511aa38a61278e0973875242997303c345fdacc03ed0a68e",
+      "jsReference": true,
+      "events": 5204,
+      "randomCalls": 27132,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "labyrinth",
+      "fullOutputSha256": "c3eba33b277aeca0d2018445954a321c9db07760743a9a85a5fe30caa34b61e7",
+      "jsReference": true,
+      "events": 938,
+      "randomCalls": 4012,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "guild-extra-buffs",
+      "fullOutputSha256": "16abfa0ffcdade9caa6604d15076c12173e736f085587f5253e6e7f5dacd1fb7",
+      "jsReference": true,
+      "events": 3227,
+      "randomCalls": 13339,
+      "wipes": 2,
+      "logs": 400,
+      "sha256Wipes": "6577df7eeb1f0d12dd5abaa6be96466cac4fae40fefb58c80ce17e3af7f40d18"
+    },
+    {
+      "name": "labyrinth-crates",
+      "fullOutputSha256": "58b41a10d255bdb9f491811b5b24d7f71d6cbccbb116470c67cc57fbd748b899",
+      "jsReference": true,
+      "events": 977,
+      "randomCalls": 4225,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "dungeon-completion",
+      "fullOutputSha256": "a6e8cd3a22dfeb13979ef7d310c468b7b0c5a59d8e8720e5b8652455e38e312b",
+      "jsReference": true,
+      "events": 25901,
+      "randomCalls": 121935,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/chimerical_den:1",
+      "fullOutputSha256": "775a5253f59d4e35b28a0dc069548b8bb94c4c47bcef6394e64fa331cf4c3867",
+      "jsReference": true,
+      "events": 2450,
+      "randomCalls": 11962,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/chimerical_den:4294967295",
+      "fullOutputSha256": "614351e5c3ddbffbfb70662f7467d4cceacc0b2286b80d7f61cdedb4e92da271",
+      "jsReference": true,
+      "events": 2467,
+      "randomCalls": 11780,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/enchanted_fortress:1",
+      "fullOutputSha256": "2fa03fcdb754086de5ca27c9eb0db83512cebb13c6485687ec9ffd2073e26017",
+      "jsReference": true,
+      "events": 2770,
+      "randomCalls": 12936,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/enchanted_fortress:4294967295",
+      "fullOutputSha256": "c7c8fe2b93c7d2039a36a2d9b7c07885b1ad705c89c4baff53a46ed04cf59069",
+      "jsReference": true,
+      "events": 2718,
+      "randomCalls": 12298,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/pirate_cove:1",
+      "fullOutputSha256": "1a1804f3f969f134d3eefe9a6bb7efe4231f2256a887a644a67bd919a343d31b",
+      "jsReference": true,
+      "events": 2835,
+      "randomCalls": 12787,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/pirate_cove:4294967295",
+      "fullOutputSha256": "864878bd9a36936edca6956c4de28eb9b642580eb58447f319430389804d0986",
+      "jsReference": true,
+      "events": 2867,
+      "randomCalls": 13332,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/sinister_circus:1",
+      "fullOutputSha256": "5ea6235a4005db9c91b2b05dac1256ad8656e4cd9eb65fddca9dd8feb8d114c8",
+      "jsReference": true,
+      "events": 2632,
+      "randomCalls": 13264,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "/actions/combat/sinister_circus:4294967295",
+      "fullOutputSha256": "c38289b28520acf811fd2c278d4451d18e0faa3b584d0481b74aeb4bead664ee",
+      "jsReference": true,
+      "events": 2634,
+      "randomCalls": 13043,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "early-cutoff",
+      "fullOutputSha256": "ea78bba2b0709c7d5140bbcdc65619a73fb0917b6cd118e5278e063dbbde4b23",
+      "jsReference": true,
+      "events": 3,
+      "randomCalls": 25,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "normal-map-party-respawn",
+      "fullOutputSha256": "3fd233f38eb9981d371b5a16e196ffe05739763bd3be18c537e179db6036d5d5",
+      "jsReference": true,
+      "events": 94,
+      "randomCalls": 50,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-sea",
+      "fullOutputSha256": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+      "jsReference": true,
+      "events": 151880,
+      "randomCalls": 798397,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-bear",
+      "fullOutputSha256": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+      "jsReference": true,
+      "events": 309225,
+      "randomCalls": 1145526,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-pirate",
+      "fullOutputSha256": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+      "jsReference": true,
+      "events": 383263,
+      "randomCalls": 1681711,
+      "wipes": 195,
+      "logs": 38979,
+      "sha256Wipes": "61cf7ed4c5cd0ebe4aa985bb02c64a94632f8bfa9e37e8aeb5face2353cbdf9b"
+    },
+    {
+      "name": "24h-chimerical",
+      "fullOutputSha256": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+      "jsReference": true,
+      "events": 310581,
+      "randomCalls": 1448623,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "promoting-pawn-labyrinth",
+      "fullOutputSha256": "1364200c919abb9338275c3eb9f1a86b05ea5419350a67215795a64253938f5f",
+      "jsReference": true,
+      "events": 4173,
+      "randomCalls": 18508,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-sea-2h-seed0",
+      "fullOutputSha256": "94bf0f8a18f6931d3d2e4e4724a894c074caee1782d9273ea4f50cecf2dff59c",
+      "jsReference": false,
+      "events": 12761,
+      "randomCalls": 67167,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-sea-2h-seed42",
+      "fullOutputSha256": "1208cff5aa040278557cd4db3875122bc64336dbf7f04c5fd5779b86a48e42dd",
+      "jsReference": false,
+      "events": 12839,
+      "randomCalls": 67182,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-bear-2h-seed0",
+      "fullOutputSha256": "5f0bfc26c72c83ebccb8460cc57baa87b6098c91368df9e0ec3d406786b277de",
+      "jsReference": false,
+      "events": 25644,
+      "randomCalls": 95337,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-bear-2h-seed42",
+      "fullOutputSha256": "ca7432bf73ca62d47d2e8ebe48e29808b585be520fa43f444913897d31321003",
+      "jsReference": false,
+      "events": 25727,
+      "randomCalls": 95677,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-pirate-2h-seed0",
+      "fullOutputSha256": "e78d730d37dc1fbf6610b1439bc48ad8a9b8a95cc50d390789af5eb3d0453c61",
+      "jsReference": false,
+      "events": 30919,
+      "randomCalls": 135309,
+      "wipes": 13,
+      "logs": 2600,
+      "sha256Wipes": "84b58fff7634b351dedf184a303354982697156df6b6006b49bcd5a86e1f7ea3"
+    },
+    {
+      "name": "24h-pirate-2h-seed42",
+      "fullOutputSha256": "536940a1d1c9ff9537a7a18149114d161f26d73be23b9b2d61d1613b869a0e31",
+      "jsReference": false,
+      "events": 32591,
+      "randomCalls": 144619,
+      "wipes": 16,
+      "logs": 3179,
+      "sha256Wipes": "2b0ab9f8f810f7bc6b91a9a45635dae7ec4835129004e376244a96aebdc97a04"
+    },
+    {
+      "name": "24h-chimerical-2h-seed0",
+      "fullOutputSha256": "109746c7456d19fc6bab25916cd01413f035b65dd99f9da09e0a5448f89b2dd4",
+      "jsReference": false,
+      "events": 25971,
+      "randomCalls": 122507,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "name": "24h-chimerical-2h-seed42",
+      "fullOutputSha256": "a6e8cd3a22dfeb13979ef7d310c468b7b0c5a59d8e8720e5b8652455e38e312b",
+      "jsReference": false,
+      "events": 25901,
+      "randomCalls": 121935,
+      "wipes": 0,
+      "logs": 0,
+      "sha256Wipes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  ],
+  "frozenJsAudit": {
+    "baseline": "e1c238f2a51a3996392ec064144c2e31c847e325",
+    "reference": "js-reference-e1c238f-architecture-v2",
+    "engineSourceSha256": "1af72e89fd69ac1bc3c64d70c20545e4c579df65eb9b10f20380b156e8ae32a7",
+    "bundleSha256": "045483b1ec1188cc32ba9724fc88f66408751565540c70d65bcfefb790a3ca0f",
+    "files": [
+      {
+        "file": "src/combatsimulator/ability.js",
+        "sha256": "95c200adf0a25f515f5f6063441835576cf510460a303b28c2ea8096d296cd59"
+      },
+      {
+        "file": "src/combatsimulator/achievement.js",
+        "sha256": "05d354fc5377dfd51f732631cb0f52d2926bf2c8569f98dd9572cfbc1e3f80b3"
+      },
+      {
+        "file": "src/combatsimulator/buff.js",
+        "sha256": "7e60d31b5e6dc621ce693677e1f784318b3248729e56e131de4248ab303d3eb5"
+      },
+      {
+        "file": "src/combatsimulator/combatBuffIndex.js",
+        "sha256": "cc5b0a167f90131031f5f823758b49f6806ecd37a11d5508891706686fee32ac"
+      },
+      {
+        "file": "src/combatsimulator/combatSimulator.js",
+        "sha256": "c11fb161b13ffe729a49118da4d7cefaa3a52458173e12bc5cdc23ee872ef5a2"
+      },
+      {
+        "file": "src/combatsimulator/combatUnit.js",
+        "sha256": "e3fb9dd820b423c5eaf16c5f2aaaf975af9d7d64797c589f6446b8a152cd87eb"
+      },
+      {
+        "file": "src/combatsimulator/combatUtilities.js",
+        "sha256": "8d27fb8aa7da0896a856d21515495e336c33ccbb09bc236fcfa1cc18f1a8d274"
+      },
+      {
+        "file": "src/combatsimulator/consumable.js",
+        "sha256": "f2f43bace746d28872ca654a33722048c676b91f2eb26d3d17ae87851e419d4a"
+      },
+      {
+        "file": "src/combatsimulator/drops.js",
+        "sha256": "58b17d570cbbe28192adec1f29f29d656eac11fb7e41f031d56b7bbaebf9ad45"
+      },
+      {
+        "file": "src/combatsimulator/equipment.js",
+        "sha256": "ec892c6a63a2f11b8636b574017c6e4f98cd508dd263a2b9a841502f3c8a8045"
+      },
+      {
+        "file": "src/combatsimulator/events/abilityCastEndEvent.js",
+        "sha256": "540ebe2b9375133c6784ed3d85341eca245ef5701cc816fa8586bea041e795ab"
+      },
+      {
+        "file": "src/combatsimulator/events/autoAttackEvent.js",
+        "sha256": "294adf53fd39c3ed3d30f83f1e9733a5998c78ecc6ee32c30e6c4dadeae22c81"
+      },
+      {
+        "file": "src/combatsimulator/events/awaitCooldownEvent.js",
+        "sha256": "51c89414d39ef46a41a4d21bf8f664455ace8c29fb137b6f8aec3322934b9706"
+      },
+      {
+        "file": "src/combatsimulator/events/blindExpirationEvent.js",
+        "sha256": "516c6a5f7614d79a693300e03fd39d9a1a69fd9dbb160c91e9dabbc8978bb338"
+      },
+      {
+        "file": "src/combatsimulator/events/checkBuffExpirationEvent.js",
+        "sha256": "2f40a8619ee0bc4759edc0d93bae9372e84c97e88b048c8671a70dd4dc110640"
+      },
+      {
+        "file": "src/combatsimulator/events/combatEvent.js",
+        "sha256": "b6d1dc120609485c761008166b7da2d04a91053a0a09961cdd64022f3c383c0c"
+      },
+      {
+        "file": "src/combatsimulator/events/combatStartEvent.js",
+        "sha256": "acfbeb3fcd74a8c30a04b910208fbf0709226a2e8c1c7685a5a572451b53def3"
+      },
+      {
+        "file": "src/combatsimulator/events/consumableTickEvent.js",
+        "sha256": "cdeafa7e987d792160f85fd9deb14dbbbde6b3014c99b990e3dc277eb0868aa8"
+      },
+      {
+        "file": "src/combatsimulator/events/cooldownReadyEvent.js",
+        "sha256": "d514586ec39e49277b3436871cb15a84871c83f14b5a227f1fc5b89bdfa1f0ca"
+      },
+      {
+        "file": "src/combatsimulator/events/curseExpirationEvent.js",
+        "sha256": "1b1537db31b10888ba94ae9a8f1598534f146adaca78b4b3a4ea509c2815f732"
+      },
+      {
+        "file": "src/combatsimulator/events/damageOverTimeEvent.js",
+        "sha256": "be3c4fb4e4942f7971206d0ba07d6433daf8f38c886556169f7e2a9d43c079e9"
+      },
+      {
+        "file": "src/combatsimulator/events/enemyRespawnEvent.js",
+        "sha256": "d464d1b5087010eee3a240c162766d48951ea3b144f3cd6f74762a78ecb8ef93"
+      },
+      {
+        "file": "src/combatsimulator/events/enrageTickEvent.js",
+        "sha256": "c61c0084f5cd5594147d2251b8f34e66d7415e8cdbb5410ca114a8d496bd45df"
+      },
+      {
+        "file": "src/combatsimulator/events/eventQueue.js",
+        "sha256": "20802e5b3ef34f71a518e102619ebce8328b73973af4c7987ed7e980595492c9"
+      },
+      {
+        "file": "src/combatsimulator/events/furyExpirationEvent.js",
+        "sha256": "1a80e2f81a9588b6006aec3ab5436cd6ded6de1a6643bf5e5d26340cc1de146c"
+      },
+      {
+        "file": "src/combatsimulator/events/playerRespawnEvent.js",
+        "sha256": "b6d2ba7772408a5b8a020a761d491ca51ef8cc2114e78b9279c3c5cf16818614"
+      },
+      {
+        "file": "src/combatsimulator/events/regenTickEvent.js",
+        "sha256": "f2ee44b2276425ce8656aca422ef4aafd2677093ee6aa784082e4deea08421b9"
+      },
+      {
+        "file": "src/combatsimulator/events/silenceExpirationEvent.js",
+        "sha256": "ded25303ec0a6650ea2947a03710bb4e73672f7f09c2dc31c74ebe047cd36195"
+      },
+      {
+        "file": "src/combatsimulator/events/stunExpirationEvent.js",
+        "sha256": "53bee6c90d60e5fd1078ced277a4e0a8936ac6b96ca2effaa88a41d77a9b66b5"
+      },
+      {
+        "file": "src/combatsimulator/events/weakenExpirationEvent.js",
+        "sha256": "a2cecfe87e476a5af8baf5e758d2d0c9e63433cf8240be9c2649f0fbba4dc273"
+      },
+      {
+        "file": "src/combatsimulator/houseRoom.js",
+        "sha256": "5d1ade92d0bf819c41f11b098f0d215ca1883007cb0bf63c6db35b1baf13607b"
+      },
+      {
+        "file": "src/combatsimulator/labyrinth.js",
+        "sha256": "7eb0b66a8783236615d47e1691dcc1146c20eaee7a82b7ff77cfd29f8baa3261"
+      },
+      {
+        "file": "src/combatsimulator/monster.js",
+        "sha256": "f8b8ad96285befc0e4b2c8e39fb521710862b12422db210d4ed634257797a9e1"
+      },
+      {
+        "file": "src/combatsimulator/player.js",
+        "sha256": "db40dd377407dac644d1ede5c51e6f3962da36beab11ef5f34794fe251a41734"
+      },
+      {
+        "file": "src/combatsimulator/simResult.js",
+        "sha256": "054c83807e5eaff9219fb5a0037938e7a8d97e04ac02966b152d883689b11343"
+      },
+      {
+        "file": "src/combatsimulator/trigger.js",
+        "sha256": "2540a54f92fad7a03e022b805f6f30200058142ef45565367816395f35ff09d5"
+      },
+      {
+        "file": "src/combatsimulator/zone.js",
+        "sha256": "f6a0f9dbbcbe8bd2de8b3d3500d28ffcad8f4cff22f8ce24a824f026f1458838"
+      },
+      {
+        "file": "src/guildCombatShrines.js",
+        "sha256": "1391c851eb296bd39e5b4a9018028a01f522be832e4254c3d729080529c2dcd4"
+      },
+      {
+        "file": "src/labyrinthUpgrades.js",
+        "sha256": "b90238b258305870c6b40ad8ffc4aa7767bf965e73716fda7639238aaa1fa774"
+      },
+      {
+        "file": "src/parsePlayerJson.js",
+        "sha256": "405ca73a783cfe30af4bd4b02e42c5c303b43d425e10cb579e70ef88dbfd1d04"
+      },
+      {
+        "file": "src/worker.js",
+        "sha256": "4d201e1211fe96446d8c06ffbb586fdb554bc92cfd505631cd8e118a4bf31acb"
+      },
+      {
+        "file": "src/combatsimulator/data/abilityDetailMap.json",
+        "sha256": "1c12e4fb90ded9eb9901355638bb825e88d2d7229a694afa70221b9004b06c77"
+      },
+      {
+        "file": "src/combatsimulator/data/abilitySlotsLevelRequirementList.json",
+        "sha256": "6f43cbd819db5d09bb7249b9000b1e623c6a42cf3586b9abbeb4c14eae4512cf"
+      },
+      {
+        "file": "src/combatsimulator/data/achievementDetailMap.json",
+        "sha256": "cd2849d3fed39f8be50fb59b9d8e1d3a1348ed7edb9250f47da066f83d46c580"
+      },
+      {
+        "file": "src/combatsimulator/data/achievementTierDetailMap.json",
+        "sha256": "87e728bb6345a0690f8a9c22404a3ee4eceeeadd30101f305da8b033643f4bba"
+      },
+      {
+        "file": "src/combatsimulator/data/actionDetailMap.json",
+        "sha256": "d35783142adc878f4c633e563c61de734137c8ae5ec41574adf658f4783c0692"
+      },
+      {
+        "file": "src/combatsimulator/data/combatMonsterDetailMap.json",
+        "sha256": "cc41caba54ffa8cbd2e8a833424459cf67327f8c4c7e332762d5036010d4bb5b"
+      },
+      {
+        "file": "src/combatsimulator/data/combatStyleDetailMap.json",
+        "sha256": "7db956ab7132b38bf0393dceb9b3b7af5990ff640690bee5df0e5ea6592da32d"
+      },
+      {
+        "file": "src/combatsimulator/data/combatTriggerComparatorDetailMap.json",
+        "sha256": "1e796107281862f51d796a0bdd03e6c6a2af34f1f31d7a19c595641072d59c00"
+      },
+      {
+        "file": "src/combatsimulator/data/combatTriggerConditionDetailMap.json",
+        "sha256": "69f5951af1e0fa25723cd92ff4d13b6d9949766d4402d2496878502fdf7b79f3"
+      },
+      {
+        "file": "src/combatsimulator/data/combatTriggerDependencyDetailMap.json",
+        "sha256": "5c8e60fbfabd4327ebb3ef1554ec0d65248c8240c31dfa1f182063b60bc23f41"
+      },
+      {
+        "file": "src/combatsimulator/data/damageTypeDetailMap.json",
+        "sha256": "80fee0f63e3e98222dedbe8c7bb068a6b724b869dd9131708aeac3f9f23ce51d"
+      },
+      {
+        "file": "src/combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json",
+        "sha256": "c53d6564d9508fd961b9269c92219c59509540502749efab585023210f03fb79"
+      },
+      {
+        "file": "src/combatsimulator/data/houseRoomDetailMap.json",
+        "sha256": "250727d66554f5a123d1ceb0506ffcb12e6dbfc4aa0e39892b1583d89bb1b64d"
+      },
+      {
+        "file": "src/combatsimulator/data/itemDetailMap.json",
+        "sha256": "936f46e8ddd30472e64140cc304b40a6132b5e6e0a3f2a0e99c1374684d8fdfc"
+      },
+      {
+        "file": "src/combatsimulator/data/labyrinthCrateDetailMap.json",
+        "sha256": "b91a4e244bd2a8e1f7adb2bf568300350da636cc622203f522db56822f6b26bb"
+      },
+      {
+        "file": "src/combatsimulator/data/openableLootDropMap.json",
+        "sha256": "18b63b983e9a2e4c8aa34fc6b42fdad18ac39a79399d6273707e80de3ac0b853"
+      }
+    ]
+  },
+  "benchmarkSummary": [
+    {
+      "map": "sea",
+      "e1c238f": 1094.1500000059605,
+      "final": 515.3500000238419,
+      "fast": 415.44999998807907,
+      "reductionPercent": 52.899511034041545,
+      "finalOverFast": 1.2404621495694532
+    },
+    {
+      "map": "bear",
+      "e1c238f": 1808.7000000178814,
+      "final": 1196.25,
+      "fast": 888.8999999761581,
+      "reductionPercent": 33.861336872440226,
+      "finalOverFast": 1.3457644279807464
+    },
+    {
+      "map": "pirate",
+      "e1c238f": 2388.350000023842,
+      "final": 1392.9500000178814,
+      "fast": 873.2999999821186,
+      "reductionPercent": 41.67730860200657,
+      "finalOverFast": 1.5950417955415126
+    },
+    {
+      "map": "chimerical",
+      "e1c238f": 786.3000000119209,
+      "final": 532.0999999940395,
+      "fast": 496.44999998807907,
+      "reductionPercent": 32.328627752006554,
+      "finalOverFast": 1.0718098499482658
+    }
+  ],
+  "benchmark": {
+    "browser": "158.0.4370.45",
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900HX",
+    "date": "2026-12-03T13:05:48.200Z",
+    "seed": 7,
+    "hours": 24,
+    "caseInfo": {
+      "sea": {
+        "players": 3,
+        "zone": {
+          "hrid": "/actions/combat/aqua_planet",
+          "difficultyTier": 1
+        },
+        "expectedHash": "1dcd23cbe2ff55dfa5adf54e3d44087225924e8d2246d097c9ba081323fa37dd",
+        "inputHash": "c57fe28bd438ee9614406597aa8327cd0daeedfa63d66bf7208acea46149ccff",
+        "fastInputHash": "a44df764b392559df51e157d9af9294a816fbb944118ff167f0f9a029ad525b1"
+      },
+      "bear": {
+        "players": 3,
+        "zone": {
+          "hrid": "/actions/combat/bear_with_it",
+          "difficultyTier": 4
+        },
+        "expectedHash": "22c899ccb3326391ab92a624181755b199b9d8621a170ff0a2892de9521255ca",
+        "inputHash": "650781bb86a097ab3c5723f6c82f1040f8bc36995b2453cd305578f91256b8e5",
+        "fastInputHash": "2ee994a8e068365693abf2be71884badb58c67166e1996848c9f8a200a324676"
+      },
+      "pirate": {
+        "players": 5,
+        "zone": {
+          "hrid": "/actions/combat/pirate_cove",
+          "difficultyTier": 2
+        },
+        "expectedHash": "7e6876b485dc8f25cad3ed4b258234e87f099d50bf91e2e38a9979483d63130e",
+        "inputHash": "ee651a9fb429fb0286fa03c77005d1c7a52959271cba4713009605beb6e558ea",
+        "fastInputHash": "982734e09ece00c6d00543113e9d2315010add6e3fe7ec91186325d054d91020"
+      },
+      "chimerical": {
+        "players": 5,
+        "zone": {
+          "hrid": "/actions/combat/chimerical_den",
+          "difficultyTier": 0
+        },
+        "expectedHash": "9986bcfd4583dba0a938f1b60765a16633b7430d067275e4757bf40d4e2d4641",
+        "inputHash": "55ef9bbfa720d6708417b4476f4f7eeabfd584caeaabbd76155f2abff4411c85",
+        "fastInputHash": "d0913af46b7cde627104b7328e232cfa22d58f147f5bee7a6042162edb9d3010"
+      }
+    },
+    "hashes": {
+      "e1c238f": "31e8691a6d817529f457a968876018fe48831426a18378ea5cf0484bf514f964",
+      "final": "d2ff372d53ec3e758e3eb75ab36aa9d546fe9f8e37e97390010510139ca6be5d",
+      "fast": "742d11b63c19e59ff5d1360a3e9ad8abc193b68b197f22b8e506df96111770df"
+    },
+    "rows": [
+      {
+        "k": "sea",
+        "round": -2,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 675.8000000119209,
+        "coreMs": 674.6999999880791,
+        "parseMs": 1.100000023841858,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "normalizedHash": "1dcd23cbe2ff55dfa5adf54e3d44087225924e8d2246d097c9ba081323fa37dd",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": -2,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 360.89999997615814,
+        "coreMs": 359.80000001192093,
+        "parseMs": 1.0999999642372131,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": -2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 366.10000002384186,
+        "coreMs": 364.9000000357628,
+        "parseMs": 1.199999988079071,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": -1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 254.9000000357628,
+        "coreMs": 254.30000001192093,
+        "parseMs": 0.6000000238418579,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": -1,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 282.69999998807907,
+        "coreMs": 281.69999998807907,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": -1,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 615.8000000119209,
+        "coreMs": 614.8000000119209,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 0,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 614.6000000238419,
+        "coreMs": 613.8000000119209,
+        "parseMs": 0.800000011920929,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 0,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 291.5,
+        "coreMs": 290.5,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 0,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 258.10000002384186,
+        "coreMs": 257.39999997615814,
+        "parseMs": 0.7000000476837158,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 250.29999995231628,
+        "coreMs": 249.79999995231628,
+        "parseMs": 0.5,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 1,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 292.89999997615814,
+        "coreMs": 291.89999997615814,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 1,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 598.6999999880791,
+        "coreMs": 597.7999999523163,
+        "parseMs": 0.9000000357627869,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 2,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 285.89999997615814,
+        "coreMs": 285,
+        "parseMs": 0.8999999761581421,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 248.5,
+        "coreMs": 247.80000001192093,
+        "parseMs": 0.699999988079071,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 2,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 601.3999999761581,
+        "coreMs": 600.3999999761581,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 3,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 600.9000000357628,
+        "coreMs": 599.9000000357628,
+        "parseMs": 1,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 3,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 265.30000001192093,
+        "coreMs": 264.80000001192093,
+        "parseMs": 0.5,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 3,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 353.5,
+        "coreMs": 351.80000001192093,
+        "parseMs": 1.699999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 4,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 410.5999999642372,
+        "coreMs": 409.5,
+        "parseMs": 1.0999999642372131,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 4,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1225,
+        "coreMs": 1223.199999988079,
+        "parseMs": 1.800000011920929,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 4,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 543.7000000476837,
+        "coreMs": 541.7000000476837,
+        "parseMs": 2,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 5,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 578.8999999761581,
+        "coreMs": 577,
+        "parseMs": 1.899999976158142,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 5,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1137.699999988079,
+        "coreMs": 1136,
+        "parseMs": 1.699999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 5,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 426.10000002384186,
+        "coreMs": 425,
+        "parseMs": 1.100000023841858,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 6,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1099.5,
+        "coreMs": 1097.699999988079,
+        "parseMs": 1.800000011920929,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 6,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 531.3000000119209,
+        "coreMs": 529.3000000119209,
+        "parseMs": 2,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 6,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 424.30000001192093,
+        "coreMs": 423.2000000476837,
+        "parseMs": 1.0999999642372131,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 7,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 436,
+        "coreMs": 434.7999999523163,
+        "parseMs": 1.2000000476837158,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 7,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 517.7000000476837,
+        "coreMs": 515.7000000476837,
+        "parseMs": 2,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 7,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1088.800000011921,
+        "coreMs": 1087.1000000238419,
+        "parseMs": 1.699999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 8,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 532.6000000238419,
+        "coreMs": 530.8999999761581,
+        "parseMs": 1.7000000476837158,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 8,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 420.30000001192093,
+        "coreMs": 419.39999997615814,
+        "parseMs": 0.9000000357627869,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 8,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1127,
+        "coreMs": 1125.3999999761581,
+        "parseMs": 1.600000023841858,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 9,
+        "v": "e1c238f",
+        "memory": 20054016,
+        "ms": 1109,
+        "coreMs": 1107.2999999523163,
+        "parseMs": 1.7000000476837158,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 9,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 431.89999997615814,
+        "coreMs": 430.89999997615814,
+        "parseMs": 1,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "round": 9,
+        "v": "final",
+        "memory": 18415616,
+        "ms": 513,
+        "coreMs": 511.30000001192093,
+        "parseMs": 1.699999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -2,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1122.2000000476837,
+        "coreMs": 1120,
+        "parseMs": 2.200000047683716,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 812.4000000357628,
+        "coreMs": 811.3000000119209,
+        "parseMs": 1.100000023841858,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -2,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1731.800000011921,
+        "coreMs": 1729.699999988079,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "normalizedHash": "22c899ccb3326391ab92a624181755b199b9d8621a170ff0a2892de9521255ca",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -1,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1782.300000011921,
+        "coreMs": 1780.199999988079,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 816.0999999642372,
+        "coreMs": 814.8999999761581,
+        "parseMs": 1.199999988079071,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": -1,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1170.5,
+        "coreMs": 1168.6000000238419,
+        "parseMs": 1.899999976158142,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 0,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1177.5,
+        "coreMs": 1175.199999988079,
+        "parseMs": 2.300000011920929,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 0,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 865.7000000476837,
+        "coreMs": 864.3000000119209,
+        "parseMs": 1.4000000357627869,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 0,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1735.699999988079,
+        "coreMs": 1733.699999988079,
+        "parseMs": 2,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 1,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1755.3999999761581,
+        "coreMs": 1753.2999999523163,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 817.2999999523163,
+        "coreMs": 815.7999999523163,
+        "parseMs": 1.5,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 1,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1109.300000011921,
+        "coreMs": 1106.699999988079,
+        "parseMs": 2.600000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 819.5,
+        "coreMs": 818.1999999880791,
+        "parseMs": 1.300000011920929,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 2,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1750.699999988079,
+        "coreMs": 1748.699999988079,
+        "parseMs": 2,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 2,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1230.199999988079,
+        "coreMs": 1227.5,
+        "parseMs": 2.699999988079071,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 3,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1197,
+        "coreMs": 1194.8999999761581,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 3,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1895.199999988079,
+        "coreMs": 1892.8999999761581,
+        "parseMs": 2.300000011920929,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 3,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 913.5,
+        "coreMs": 912,
+        "parseMs": 1.5,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 4,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1761,
+        "coreMs": 1758.699999988079,
+        "parseMs": 2.300000011920929,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 4,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1184.800000011921,
+        "coreMs": 1182.0999999642372,
+        "parseMs": 2.700000047683716,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 4,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 878.3000000119209,
+        "coreMs": 876.5999999642372,
+        "parseMs": 1.7000000476837158,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 5,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 929.2000000476837,
+        "coreMs": 927.9000000357628,
+        "parseMs": 1.300000011920929,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 5,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1271.4000000357628,
+        "coreMs": 1269.4000000357628,
+        "parseMs": 2,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 5,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1846.5,
+        "coreMs": 1844.4000000357628,
+        "parseMs": 2.099999964237213,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 6,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1140.9000000357628,
+        "coreMs": 1138.800000011921,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 6,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 906.1999999880791,
+        "coreMs": 905,
+        "parseMs": 1.199999988079071,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 6,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1770.9000000357628,
+        "coreMs": 1769,
+        "parseMs": 1.9000000357627869,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 7,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1970.2000000476837,
+        "coreMs": 1968.2000000476837,
+        "parseMs": 2,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 7,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 883.7999999523163,
+        "coreMs": 882.6999999880791,
+        "parseMs": 1.0999999642372131,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 7,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1201.8999999761581,
+        "coreMs": 1199.699999988079,
+        "parseMs": 2.199999988079071,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 8,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 922.0999999642372,
+        "coreMs": 920.6999999880791,
+        "parseMs": 1.399999976158142,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 8,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1867.5,
+        "coreMs": 1865,
+        "parseMs": 2.5,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 8,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1211.4000000357628,
+        "coreMs": 1209.300000011921,
+        "parseMs": 2.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 9,
+        "v": "final",
+        "memory": 19333120,
+        "ms": 1195.5,
+        "coreMs": 1193.5,
+        "parseMs": 2,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 9,
+        "v": "e1c238f",
+        "memory": 21037056,
+        "ms": 1892.0999999642372,
+        "coreMs": 1889.8999999761581,
+        "parseMs": 2.199999988079071,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "round": 9,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 894,
+        "coreMs": 892.2999999523163,
+        "parseMs": 1.7000000476837158,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 881,
+        "coreMs": 877.5,
+        "parseMs": 3.5,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -2,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 3902.5,
+        "coreMs": 3784.199999988079,
+        "parseMs": 118.30000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "normalizedHash": "7e6876b485dc8f25cad3ed4b258234e87f099d50bf91e2e38a9979483d63130e",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -2,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1407.1000000238419,
+        "coreMs": 1272.6000000238419,
+        "parseMs": 134.5,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -1,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1414.8999999761581,
+        "coreMs": 1298,
+        "parseMs": 116.89999997615814,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -1,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2330.7999999523163,
+        "coreMs": 2225.199999988079,
+        "parseMs": 105.59999996423721,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": -1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 851.8000000119209,
+        "coreMs": 849.8999999761581,
+        "parseMs": 1.9000000357627869,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 0,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 879.8000000119209,
+        "coreMs": 877.3000000119209,
+        "parseMs": 2.5,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 0,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2302.099999964237,
+        "coreMs": 2192,
+        "parseMs": 110.09999996423721,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 0,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1416.2999999523163,
+        "coreMs": 1286.8999999761581,
+        "parseMs": 129.39999997615814,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 1,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1281.0999999642372,
+        "coreMs": 1179.2999999523163,
+        "parseMs": 101.80000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 1,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2492.2000000476837,
+        "coreMs": 2381.600000023842,
+        "parseMs": 110.60000002384186,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 833.8999999761581,
+        "coreMs": 831.3000000119209,
+        "parseMs": 2.599999964237213,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 2,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2380.599999964237,
+        "coreMs": 2269,
+        "parseMs": 111.59999996423721,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 2,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1383.300000011921,
+        "coreMs": 1266,
+        "parseMs": 117.30000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 856.2999999523163,
+        "coreMs": 854.3999999761581,
+        "parseMs": 1.899999976158142,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 3,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 920.5,
+        "coreMs": 917.6999999880791,
+        "parseMs": 2.800000011920929,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 3,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1389.5,
+        "coreMs": 1290,
+        "parseMs": 99.5,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 3,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2381.900000035763,
+        "coreMs": 2233.800000011921,
+        "parseMs": 148.10000002384186,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 4,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1481.6000000238419,
+        "coreMs": 1365.800000011921,
+        "parseMs": 115.80000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 4,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 930.1999999880791,
+        "coreMs": 927.8000000119209,
+        "parseMs": 2.399999976158142,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 4,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2346.300000011921,
+        "coreMs": 2227.800000011921,
+        "parseMs": 118.5,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 5,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2461.800000011921,
+        "coreMs": 2349.5,
+        "parseMs": 112.30000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 5,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 838.9000000357628,
+        "coreMs": 837.1000000238419,
+        "parseMs": 1.800000011920929,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 5,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1396.4000000357628,
+        "coreMs": 1289.800000011921,
+        "parseMs": 106.60000002384186,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 6,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 906.9000000357628,
+        "coreMs": 905.1999999880791,
+        "parseMs": 1.7000000476837158,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 6,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2394.800000011921,
+        "coreMs": 2285.699999988079,
+        "parseMs": 109.10000002384186,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 6,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1406.7000000476837,
+        "coreMs": 1272,
+        "parseMs": 134.70000004768372,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 7,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1396.5,
+        "coreMs": 1278.699999988079,
+        "parseMs": 117.80000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 7,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2440.800000011921,
+        "coreMs": 2318.800000011921,
+        "parseMs": 122,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 7,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 840.5,
+        "coreMs": 838,
+        "parseMs": 2.5,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 8,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2486,
+        "coreMs": 2371.100000023842,
+        "parseMs": 114.89999997615814,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 8,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1377.800000011921,
+        "coreMs": 1250.5,
+        "parseMs": 127.30000001192093,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 8,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 866.7999999523163,
+        "coreMs": 864.6999999880791,
+        "parseMs": 2.099999964237213,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 9,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 910.3000000119209,
+        "coreMs": 908.1999999880791,
+        "parseMs": 2.100000023841858,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 9,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1369.300000011921,
+        "coreMs": 1252.6000000238419,
+        "parseMs": 116.69999998807907,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "round": 9,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 2158,
+        "coreMs": 2041.5,
+        "parseMs": 116.5,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -2,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1570.6000000238419,
+        "coreMs": 1565.5,
+        "parseMs": 5.100000023841858,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "normalizedHash": "9986bcfd4583dba0a938f1b60765a16633b7430d067275e4757bf40d4e2d4641",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -2,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1049.1000000238419,
+        "coreMs": 1043.7000000476837,
+        "parseMs": 5.399999976158142,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 834.6000000238419,
+        "coreMs": 830.6999999880791,
+        "parseMs": 3.900000035762787,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 838.0999999642372,
+        "coreMs": 835.1999999880791,
+        "parseMs": 2.899999976158142,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -1,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 979,
+        "coreMs": 973.5999999642372,
+        "parseMs": 5.400000035762787,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": -1,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1609.199999988079,
+        "coreMs": 1604.199999988079,
+        "parseMs": 5,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 0,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1474.699999988079,
+        "coreMs": 1469.699999988079,
+        "parseMs": 5,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 0,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 971.5,
+        "coreMs": 965.8000000119209,
+        "parseMs": 5.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 0,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 793.5,
+        "coreMs": 790,
+        "parseMs": 3.5,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 1,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 816,
+        "coreMs": 812.7999999523163,
+        "parseMs": 3.200000047683716,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 1,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1112.5,
+        "coreMs": 1106.800000011921,
+        "parseMs": 5.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 1,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1562.199999988079,
+        "coreMs": 1556.0999999642372,
+        "parseMs": 6.100000023841858,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 2,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 1034.199999988079,
+        "coreMs": 1029.199999988079,
+        "parseMs": 5,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 2,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 923.6000000238419,
+        "coreMs": 920,
+        "parseMs": 3.600000023841858,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 2,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1635.5,
+        "coreMs": 1629.4000000357628,
+        "parseMs": 6.099999964237213,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 3,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 1656.9000000357628,
+        "coreMs": 1652.300000011921,
+        "parseMs": 4.600000023841858,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 3,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 1040,
+        "coreMs": 1035.5999999642372,
+        "parseMs": 4.400000035762787,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 3,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 837,
+        "coreMs": 834.3000000119209,
+        "parseMs": 2.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 4,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 506,
+        "coreMs": 504.19999998807907,
+        "parseMs": 1.800000011920929,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 4,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 784.9000000357628,
+        "coreMs": 782.1000000238419,
+        "parseMs": 2.800000011920929,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 4,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 505.69999998807907,
+        "coreMs": 503.10000002384186,
+        "parseMs": 2.599999964237213,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 5,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 516.5,
+        "coreMs": 513.8000000119209,
+        "parseMs": 2.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 5,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 776.6000000238419,
+        "coreMs": 773.8000000119209,
+        "parseMs": 2.800000011920929,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 5,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 475.19999998807907,
+        "coreMs": 473.5,
+        "parseMs": 1.699999988079071,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 6,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 756.6999999880791,
+        "coreMs": 754.0999999642372,
+        "parseMs": 2.600000023841858,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 6,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 519.1999999880791,
+        "coreMs": 516.5,
+        "parseMs": 2.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 6,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 471.89999997615814,
+        "coreMs": 469.80000001192093,
+        "parseMs": 2.099999964237213,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 7,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 486.89999997615814,
+        "coreMs": 485.0999999642372,
+        "parseMs": 1.800000011920929,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 7,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 529.0999999642372,
+        "coreMs": 526,
+        "parseMs": 3.099999964237213,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 7,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 780.8999999761581,
+        "coreMs": 778,
+        "parseMs": 2.899999976158142,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 8,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 525.3000000119209,
+        "coreMs": 522.3000000119209,
+        "parseMs": 3,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 8,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 469.60000002384186,
+        "coreMs": 468,
+        "parseMs": 1.600000023841858,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 8,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 787.6999999880791,
+        "coreMs": 785,
+        "parseMs": 2.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 9,
+        "v": "e1c238f",
+        "memory": 195756032,
+        "ms": 777.1999999880791,
+        "coreMs": 774.1999999880791,
+        "parseMs": 3,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 9,
+        "v": "fast",
+        "memory": 97583104,
+        "ms": 462.7999999523163,
+        "coreMs": 460.89999997615814,
+        "parseMs": 1.899999976158142,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "round": 9,
+        "v": "final",
+        "memory": 92995584,
+        "ms": 535.1000000238419,
+        "coreMs": 532.4000000357628,
+        "parseMs": 2.699999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      }
+    ],
+    "protocol": {
+      "compilerSha256": "8b803f655911d42e9dd7cc6741ae9827488ae837fbf3c1293971e5187122f15b",
+      "wrapperSha256": "fe041c56c0ca44684dbd8eab78aa6aee79b8f7f3d0172167ecd0119d7232faa5",
+      "historicalInputHashesMatched": true,
+      "compilerCommit": "54b632f03c055e8f3633a62e716de5898975a606"
+    },
+    "historicalArtifacts": {
+      "ours": {
+        "url": "https://c12597259.github.io/MWICombatSimulatorTest/dist/assets/combat_wasm_bg.d879a69dc11b.wasm",
+        "release": "971ba8c1b3912356dc0029a79410c9e75f908826",
+        "bytes": 950104,
+        "sha256": "5b9b3eeaa4d26a3ed929ec46b6a2c82b187882d4181c5ddf77e7867f2a1093e5",
+        "entryVerified": true
+      },
+      "fast": {
+        "url": "https://wow121.github.io/mwi-fastsim/engine/mwi_engine.wasm",
+        "release": "32b02732424ef662824f85bcee46850276f02123",
+        "bytes": 542364,
+        "sha256": "742d11b63c19e59ff5d1360a3e9ad8abc193b68b197f22b8e506df96111770df"
+      }
+    },
+    "timedRounds": 10,
+    "warmupsPerMapPerEngine": 2,
+    "recordAttacks": true,
+    "visualization": false
+  },
+  "memory": {
+    "browser": "158.0.4370.45",
+    "hashes": {
+      "e1c238f": "31e8691a6d817529f457a968876018fe48831426a18378ea5cf0484bf514f964",
+      "final": "d2ff372d53ec3e758e3eb75ab36aa9d546fe9f8e37e97390010510139ca6be5d",
+      "fast": "742d11b63c19e59ff5d1360a3e9ad8abc193b68b197f22b8e506df96111770df"
+    },
+    "independent": [
+      {
+        "k": "sea",
+        "v": "e1c238f",
+        "hours": 24,
+        "initialMemory": 17891328,
+        "memory": 20054016,
+        "ms": 590.8000000119209,
+        "coreMs": 589.6000000238419,
+        "parseMs": 1.199999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "v": "final",
+        "hours": 24,
+        "initialMemory": 18415616,
+        "memory": 18415616,
+        "ms": 278.39999997615814,
+        "coreMs": 277.19999998807907,
+        "parseMs": 1.199999988079071,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "v": "fast",
+        "hours": 24,
+        "initialMemory": 4587520,
+        "memory": 97583104,
+        "ms": 292.19999998807907,
+        "coreMs": 291.5,
+        "parseMs": 0.699999988079071,
+        "hash": "b64cfa8aaada5079bcf419eac058e85cf3815ccda5d4d2692c8871af1adf1022",
+        "trace": {
+          "events": 151687,
+          "encounters": 7296,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 198393,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "v": "e1c238f",
+        "hours": 24,
+        "initialMemory": 17891328,
+        "memory": 21037056,
+        "ms": 932.4000000357628,
+        "coreMs": 931.1999999880791,
+        "parseMs": 1.2000000476837158,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "v": "final",
+        "hours": 24,
+        "initialMemory": 18415616,
+        "memory": 19333120,
+        "ms": 613,
+        "coreMs": 611.8999999761581,
+        "parseMs": 1.100000023841858,
+        "hash": "cb6e64b3ee316239400cd19cda571194b004424438fb18f27ba8c41ee0b2eec9",
+        "trace": {
+          "events": 309225,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 295050,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "bear",
+        "v": "fast",
+        "hours": 24,
+        "initialMemory": 4587520,
+        "memory": 50855936,
+        "ms": 515,
+        "coreMs": 514.1999999880791,
+        "parseMs": 0.800000011920929,
+        "hash": "495560d711380f7162f33b04a729972b68d1d0e859f1e48ab6297477d134a1b3",
+        "trace": {
+          "events": 309218,
+          "encounters": 3957,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 236785,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "pirate",
+        "v": "e1c238f",
+        "hours": 24,
+        "initialMemory": 17891328,
+        "memory": 195756032,
+        "ms": 1774,
+        "coreMs": 1710,
+        "parseMs": 64,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "v": "final",
+        "hours": 24,
+        "initialMemory": 18415616,
+        "memory": 92995584,
+        "ms": 767.9000000357628,
+        "coreMs": 699.4000000357628,
+        "parseMs": 68.5,
+        "hash": "82912b5676b99bd6de8b4bb1ee285df7725d3f6f5cb207efd1a2cc924663bb91",
+        "trace": {
+          "events": 383263,
+          "encounters": 412,
+          "wipes": 195,
+          "clears": 0,
+          "logs": 38979,
+          "bytes": 17154676,
+          "time": 86400081496490.84
+        }
+      },
+      {
+        "k": "pirate",
+        "v": "fast",
+        "hours": 24,
+        "initialMemory": 4587520,
+        "memory": 17170432,
+        "ms": 480.89999997615814,
+        "coreMs": 479.7999999523163,
+        "parseMs": 1.100000023841858,
+        "hash": "0b33e0f8e30d6b803823fe5c0d085bb86d2f120003ebf0b85d6165fc370bc843",
+        "trace": {
+          "events": 382439,
+          "encounters": 400,
+          "wipes": 204,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 307780,
+          "time": 86400034507000
+        }
+      },
+      {
+        "k": "chimerical",
+        "v": "e1c238f",
+        "hours": 24,
+        "initialMemory": 17891328,
+        "memory": 25100288,
+        "ms": 864.7999999523163,
+        "coreMs": 858.5999999642372,
+        "parseMs": 6.199999988079071,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "v": "final",
+        "hours": 24,
+        "initialMemory": 18415616,
+        "memory": 21561344,
+        "ms": 1198.800000011921,
+        "coreMs": 1192.300000011921,
+        "parseMs": 6.5,
+        "hash": "20662bbfd8842b1442c5a22c0ffe0f0ca2fd8535d9eb1fd0c2612fb9180acd16",
+        "trace": {
+          "events": 310581,
+          "encounters": 1062,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 600116,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "chimerical",
+        "v": "fast",
+        "hours": 24,
+        "initialMemory": 4587520,
+        "memory": 22609920,
+        "ms": 1037.800000011921,
+        "coreMs": 1033.7000000476837,
+        "parseMs": 4.099999964237213,
+        "hash": "a7a6e683605d8c191c6f0bac7f974344e9dac898ee706dba6c9f687efef310ef",
+        "trace": {
+          "events": 310312,
+          "encounters": 1070,
+          "wipes": 0,
+          "clears": 21,
+          "logs": 0,
+          "bytes": 479474,
+          "time": 86400000000000
+        }
+      }
+    ],
+    "long": [
+      {
+        "k": "sea",
+        "v": "e1c238f",
+        "hours": 24,
+        "inputHash": "c57fe28bd438ee9614406597aa8327cd0daeedfa63d66bf7208acea46149ccff",
+        "initialMemory": 17891328,
+        "memory": 19791872,
+        "hourOneMemory": 17891328,
+        "ms": 1397.8999999761581,
+        "coreMs": 1395,
+        "parseMs": 2.899999976158142,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "sea",
+        "v": "final",
+        "hours": 24,
+        "inputHash": "c57fe28bd438ee9614406597aa8327cd0daeedfa63d66bf7208acea46149ccff",
+        "initialMemory": 18415616,
+        "memory": 18415616,
+        "hourOneMemory": 18415616,
+        "ms": 638.9000000357628,
+        "coreMs": 636.5,
+        "parseMs": 2.400000035762787,
+        "hash": "cb2ab3f549fcd6608351bf7c84a638f1f9e5cd6feaee44994260c0273829d661",
+        "trace": {
+          "events": 151880,
+          "encounters": 7304,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 247580,
+          "time": 86400000000000
+        },
+        "overBaselineBytes": -1376256
+      },
+      {
+        "k": "sea",
+        "v": "e1c238f",
+        "hours": 72,
+        "inputHash": "31b448e4f2a8b366ade27ad6b74b263a0b48648f3ad1ced8dd28e349b45ca902",
+        "initialMemory": 17891328,
+        "memory": 21364736,
+        "hourOneMemory": 17891328,
+        "ms": 4060.699999988079,
+        "coreMs": 4058.2999999523163,
+        "parseMs": 2.400000035762787,
+        "hash": "49ddc98f212ec208ffd2dcd7c0d0718ad4e45b404613c28c9dae0e2450cf05e2",
+        "trace": {
+          "events": 455225,
+          "encounters": 21910,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 323283,
+          "time": 259200000000000
+        }
+      },
+      {
+        "k": "sea",
+        "v": "final",
+        "hours": 72,
+        "inputHash": "31b448e4f2a8b366ade27ad6b74b263a0b48648f3ad1ced8dd28e349b45ca902",
+        "initialMemory": 18415616,
+        "memory": 19005440,
+        "hourOneMemory": 18415616,
+        "ms": 1725.3999999761581,
+        "coreMs": 1722.699999988079,
+        "parseMs": 2.699999988079071,
+        "hash": "49ddc98f212ec208ffd2dcd7c0d0718ad4e45b404613c28c9dae0e2450cf05e2",
+        "trace": {
+          "events": 455225,
+          "encounters": 21910,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 323283,
+          "time": 259200000000000
+        },
+        "overBaselineBytes": -2359296
+      },
+      {
+        "k": "crab",
+        "v": "e1c238f",
+        "hours": 24,
+        "inputHash": "d15e67b762ac6cd24f56bafa9e798488e3febfce99a5c2356699ec6257e689ca",
+        "initialMemory": 17891328,
+        "memory": 17891328,
+        "hourOneMemory": 17891328,
+        "ms": 363.80000001192093,
+        "coreMs": 363.5,
+        "parseMs": 0.30000001192092896,
+        "hash": "88eb4f4e978bbb78002fefcb4e6ca68661eac7f231e5dd5aabbb700a42a73ae1",
+        "trace": {
+          "events": 60456,
+          "encounters": 12249,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 15288,
+          "time": 86400000000000
+        }
+      },
+      {
+        "k": "crab",
+        "v": "final",
+        "hours": 24,
+        "inputHash": "d15e67b762ac6cd24f56bafa9e798488e3febfce99a5c2356699ec6257e689ca",
+        "initialMemory": 18415616,
+        "memory": 18415616,
+        "hourOneMemory": 18415616,
+        "ms": 123.10000002384186,
+        "coreMs": 122.60000002384186,
+        "parseMs": 0.5,
+        "hash": "88eb4f4e978bbb78002fefcb4e6ca68661eac7f231e5dd5aabbb700a42a73ae1",
+        "trace": {
+          "events": 60456,
+          "encounters": 12249,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 15288,
+          "time": 86400000000000
+        },
+        "overBaselineBytes": 524288
+      },
+      {
+        "k": "crab",
+        "v": "e1c238f",
+        "hours": 72,
+        "inputHash": "b0f0ad50d7af4017a9863e90295824f2dd484dd5b21eff2f4781f42376ba25dc",
+        "initialMemory": 17891328,
+        "memory": 17891328,
+        "hourOneMemory": 17891328,
+        "ms": 1169.3999999761581,
+        "coreMs": 1169.2999999523163,
+        "parseMs": 0.10000002384185791,
+        "hash": "b1222e790b72a32e6055b1d783e93628341550b76a98ea99874e4b8189587848",
+        "trace": {
+          "events": 181279,
+          "encounters": 36739,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 16897,
+          "time": 259200000000000
+        }
+      },
+      {
+        "k": "crab",
+        "v": "final",
+        "hours": 72,
+        "inputHash": "b0f0ad50d7af4017a9863e90295824f2dd484dd5b21eff2f4781f42376ba25dc",
+        "initialMemory": 18415616,
+        "memory": 18415616,
+        "hourOneMemory": 18415616,
+        "ms": 400.7999999523163,
+        "coreMs": 400.5999999642372,
+        "parseMs": 0.19999998807907104,
+        "hash": "b1222e790b72a32e6055b1d783e93628341550b76a98ea99874e4b8189587848",
+        "trace": {
+          "events": 181279,
+          "encounters": 36739,
+          "wipes": 0,
+          "clears": 0,
+          "logs": 0,
+          "bytes": 16897,
+          "time": 259200000000000
+        },
+        "overBaselineBytes": 524288
+      }
+    ]
+  }
+}

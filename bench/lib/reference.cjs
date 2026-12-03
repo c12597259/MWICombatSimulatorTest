@@ -26,7 +26,7 @@ function fileRecords(files) {
 
 function sourceIdentity() {
     const engine = fileRecords([...listFiles('src/combatsimulator', '.js'),
-        'src/worker.js', 'src/parsePlayerJson.js', 'src/guildCombatShrines.js'].sort());
+        'src/worker.js', 'src/parsePlayerJson.js', 'src/guildCombatShrines.js', 'src/labyrinthUpgrades.js'].sort());
     const data = fileRecords(listFiles('src/combatsimulator/data', '.json'));
     const harness = fileRecords([...listFiles('bench', '.cjs'), ...listFiles('bench', '.js')].sort());
     return {
