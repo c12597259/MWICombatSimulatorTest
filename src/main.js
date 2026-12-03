@@ -18,7 +18,7 @@ import damageTypeDetailMap from "./combatsimulator/data/damageTypeDetailMap.json
 import combatStyleDetailMap from "./combatsimulator/data/combatStyleDetailMap.json";
 import achievementTierMap from "./combatsimulator/data/achievementTierDetailMap.json"
 import achievementDetailMap from "./combatsimulator/data/achievementDetailMap.json"
-import { calculateFragmentTimeCosts, applyPreparationToFragmentTimeCosts } from "./fragmentTimeCost.js";
+import { KEY_FRAGMENT_HRIDS, calculateFragmentTimeCosts, applyPreparationToFragmentTimeCosts } from "./fragmentTimeCost.js";
 import { buildICTimeExport, ictimeCharacterName } from './ictimeExport.js';
 import { createProductionPreparationView } from "./productionPreparationView.js";
 import { normalizePlanInventory, calculateConsumableShortfall, requestPlanInventories, INVENTORY_BRIDGE_ATTRIBUTE } from './planInventory.js';
@@ -2481,7 +2481,7 @@ function renderSimulationHistoryRecordRows(records) {
             getSimulationHistoryText("emptyMap", "There are no records for this map."),
             "text-center text-muted py-4",
         );
-        cell.colSpan = 8;
+        cell.colSpan = 10;
         row.appendChild(cell);
         rows.appendChild(row);
         return;
@@ -2513,6 +2513,21 @@ function renderSimulationHistoryRecordRows(records) {
             formatSimulationHistoryNumber(record.encountersPerHour),
             "text-end",
         ));
+        const players = record.players ?? [];
+        const hasExperience = players.length && players.every(player => Number.isFinite(player.totalExperiencePerHour));
+        const hasDrops = players.length && record.mapType !== "dungeon" && players.every(player => player.expectedDropsPerHour);
+        const experience = hasExperience
+            ? players.reduce((sum, player) => sum + player.totalExperiencePerHour, 0) / players.length
+            : null;
+        const fragments = hasDrops
+            ? players.reduce((sum, player) => KEY_FRAGMENT_HRIDS.reduce(
+                (total, hrid) => total + (player.expectedDropsPerHour[hrid] ?? 0), sum,
+            ), 0) * SIMULATION_HISTORY_DROP_COMPARISON_HOURS / players.length
+            : null;
+        row.append(
+            createSimulationHistoryCell(experience === null ? "—" : formatSimulationHistoryNumber(experience, 0), "text-end"),
+            createSimulationHistoryCell(fragments === null ? "—" : formatSimulationHistoryNumber(fragments), "text-end"),
+        );
 
         const actionCell = document.createElement("td");
         actionCell.className = "text-nowrap";

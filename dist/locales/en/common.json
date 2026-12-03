@@ -114,6 +114,8 @@
         "players": "Players",
         "duration": "Duration",
         "encountersPerHour": "eph",
+        "xpPerHour": "XP/h",
+        "keyFragmentsPerDay": "Key fragments/24h",
         "actions": "Actions",
         "entry": "Metric / Item",
         "value": "Value",
