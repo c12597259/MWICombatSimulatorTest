@@ -134,6 +134,8 @@ pub struct AttributeSnapshot {
 struct BuffEntry {
     key: Rc<str>,
     key_id: u32,
+    exact_mask: u64,
+    prefix_mask: u32,
     unique_id: u32,
     type_id: u32,
     kind: Option<BuffKind>,
@@ -143,6 +145,8 @@ struct BuffEntry {
 impl BuffEntry {
     fn new(key: Rc<str>, buff: CombatBuff, strings: &crate::interner::Interner) -> Self {
         Self {
+            exact_mask: crate::buff_index::key_masks(strings.intern(&key), strings).0,
+            prefix_mask: crate::buff_index::key_masks(strings.intern(&key), strings).1,
             key_id: strings.intern(&key),
             unique_id: strings.intern(&buff.unique_hrid),
             type_id: strings.intern(&buff.type_hrid),
@@ -300,6 +304,11 @@ pub struct AttributeUnit {
     buffs: Vec<BuffEntry>,
     permanent: Vec<BuffEntry>,
     initialized: bool,
+    exact_mask: u64,
+    prefix_mask: u32,
+    pub(crate) stats_synced: bool,
+    synced_definition: String,
+    pub(crate) revision: u64,
 }
 
 fn number(value: &Value, key: &str) -> f64 {
@@ -345,6 +354,21 @@ fn insert_buff(buffs: &mut Vec<BuffEntry>, entry: BuffEntry) {
 }
 
 impl AttributeUnit {
+    fn sync_buff_masks(&mut self) {
+        self.exact_mask = 0;
+        self.prefix_mask = 0;
+        for b in &self.buffs {
+            self.exact_mask |= b.exact_mask;
+            self.prefix_mask |= b.prefix_mask;
+        }
+    }
+    pub(crate) fn has_buff_mask(&self, (exact, prefix): (u64, u32)) -> bool {
+        self.exact_mask & exact != 0 || self.prefix_mask & prefix != 0
+    }
+    pub(crate) fn invalidate_stats(&mut self) {
+        self.stats_synced = false;
+        self.revision = self.revision.wrapping_add(1);
+    }
     // JS ability buffs are shared objects. Refresh only their timestamp here;
     // cached combat details are recalculated by the same later events as JS.
     pub(crate) fn refresh_shared_buff(&mut self, instance: u64, time: Option<f64>) {
@@ -359,6 +383,7 @@ impl AttributeUnit {
         self.experience = 0.0;
         self.details = CombatDetails::default();
         self.initialized = false;
+        self.invalidate_stats();
     }
     pub fn buffs_snapshot(&self) -> Vec<Value> {
         self.buffs.iter().map(|entry| json!({ "key": entry.key, "uniqueHrid": entry.buff.unique_hrid,
@@ -366,6 +391,10 @@ impl AttributeUnit {
             "duration": entry.buff.duration, "startTime": entry.buff.start_time })).collect()
     }
     pub fn has_buff(&self, key: &str, prefix: bool) -> bool {
+        let mask = crate::buff_index::query(key, prefix);
+        if mask != (0, 0) {
+            return self.has_buff_mask(mask);
+        }
         self.buffs.iter().any(|entry| {
             if prefix {
                 entry.key.starts_with(key)
@@ -389,6 +418,9 @@ impl AttributeUnit {
                 .iter_mut()
                 .find(|entry| entry.key == buff.unique_hrid)
             {
+                if entry.type_id != self.strings.intern(&buff.type_hrid) {
+                    self.stats_synced = false;
+                }
                 changed |= entry.buff.ratio_boost != buff.ratio_boost
                     || entry.buff.flat_boost != buff.flat_boost;
                 entry.kind = BuffKind::from_hrid(&buff.type_hrid);
@@ -403,6 +435,7 @@ impl AttributeUnit {
                 );
             }
         }
+        self.sync_buff_masks();
         if changed {
             self.update(data)?;
         }
@@ -481,6 +514,11 @@ impl AttributeUnit {
             buffs: Vec::new(),
             permanent: Vec::new(),
             initialized: true,
+            exact_mask: 0,
+            prefix_mask: 0,
+            stats_synced: false,
+            synced_definition: String::new(),
+            revision: 0,
         };
         unit.update(data)?;
         Ok(unit)
@@ -672,6 +710,8 @@ impl AttributeUnit {
 
     pub fn update(&mut self, data: &DefinitionSet) -> Result<(), String> {
         use BuffKind::*;
+        self.stats_synced = false;
+        self.sync_buff_masks();
         self.initialized = true;
         let mut stats = self.initial_stats(data)?;
         // This index lives only for this recalculation, so refresh/removal and
@@ -868,6 +908,12 @@ impl AttributeUnit {
         }
         stats.threat += flat;
         details.combat_stats = stats;
+        if self.synced_definition != data.source_hash() {
+            self.synced_definition.clear();
+            self.synced_definition.push_str(data.source_hash());
+        }
+        self.stats_synced = true;
+        self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
 
@@ -1016,13 +1062,33 @@ impl AttributeUnit {
         }
         Ok(())
     }
+    pub(crate) fn expire_runtime(&mut self, time: f64, data: &DefinitionSet) -> Result<(), String> {
+        self.expire_impl(time, data, true)
+    }
     fn expire(&mut self, time: f64, data: &DefinitionSet) -> Result<(), String> {
+        self.expire_impl(time, data, false)
+    }
+    fn expire_impl(
+        &mut self,
+        time: f64,
+        data: &DefinitionSet,
+        guarded: bool,
+    ) -> Result<(), String> {
+        let before = self.buffs.len();
         self.buffs.retain(|entry| {
             !entry
                 .buff
                 .start_time
                 .is_some_and(|start| start + entry.buff.duration <= time)
         });
+        self.sync_buff_masks();
+        if guarded
+            && before == self.buffs.len()
+            && self.stats_synced
+            && self.synced_definition == data.source_hash()
+        {
+            return Ok(());
+        }
         self.update(data)
     }
     pub fn apply(
@@ -1169,6 +1235,108 @@ mod tests {
         .unwrap()
     }
 
+    fn monster(d: &DefinitionSet) -> AttributeUnit {
+        AttributeUnit::new(
+            UnitInput::Monster(MonsterInput {
+                hrid: "/monsters/test".into(),
+                difficulty_tier: 0.0,
+                room_level: 0.0,
+            }),
+            d,
+        )
+        .unwrap()
+    }
+    fn buff(key: &str, kind: &str, flat: f64, duration: f64) -> CombatBuff {
+        CombatBuff {
+            instance: None,
+            unique_hrid: key.into(),
+            type_hrid: kind.into(),
+            ratio_boost: 0.0,
+            flat_boost: flat,
+            duration,
+            start_time: None,
+        }
+    }
+    #[test]
+    fn expire_guard_matches_full_update_after_type_replace_constructor_and_version_change() {
+        let d = definitions("first", 10.0);
+        let next = definitions("second", 20.0);
+        let mut a = monster(&d);
+        let key = "/buff_uniques/fierce_aura_test";
+        a.add_buffs(
+            &[buff(key, "/buff_types/damage_taken", 0.5, 100.0)],
+            Some(0.0),
+            &d,
+        )
+        .unwrap();
+        a.add_buffs(&[buff(key, "/buff_types/armor", 0.5, 100.0)], Some(0.0), &d)
+            .unwrap();
+        assert!(!a.stats_synced);
+        for (time, data, constructor) in [
+            (1.0, &d, false),
+            (2.0, &d, true),
+            (3.0, &next, false),
+            (101.0, &next, false),
+        ] {
+            if constructor {
+                a.constructor_monster_state();
+            }
+            let mut reference = a.clone();
+            reference.expire(time, data).unwrap();
+            a.expire_runtime(time, data).unwrap();
+            assert_eq!(
+                serde_json::to_string(&a.snapshot()).unwrap(),
+                serde_json::to_string(&reference.snapshot()).unwrap()
+            );
+            assert!(a.stats_synced);
+        }
+    }
+    #[test]
+    fn buff_bitmaps_follow_keys_replacements_prefix_counts_and_expiry_visibility() {
+        let d = definitions("d", 10.0);
+        let mut a = monster(&d);
+        assert_eq!(
+            (
+                crate::buff_index::EXACT.len(),
+                crate::buff_index::PREFIX.len()
+            ),
+            (31, 17)
+        );
+        let prefix = "/buff_uniques/fierce_aura";
+        a.add_permanent(buff(
+            "/buff_uniques/fierce_aura_permanent",
+            "/buff_types/damage",
+            0.1,
+            0.0,
+        ));
+        a.buffs = a.permanent.clone();
+        a.update(&d).unwrap();
+        assert!(!a.has_buff(prefix, true));
+        let first = format!("{prefix}_a");
+        let second = format!("{prefix}_b");
+        a.add_buffs(
+            &[
+                buff(&first, "/buff_types/damage", 0.1, 10.0),
+                buff(&second, "/buff_types/damage", 0.1, 20.0),
+            ],
+            Some(0.0),
+            &d,
+        )
+        .unwrap();
+        assert!(a.has_buff(prefix, true));
+        a.buffs.retain(|b| b.key.as_ref() != first);
+        a.update(&d).unwrap();
+        assert!(a.has_buff(prefix, true));
+        a.add_buffs(
+            &[buff(&second, "/buff_types/armor", 0.1, 20.0)],
+            Some(0.0),
+            &d,
+        )
+        .unwrap();
+        assert!(a.has_buff(prefix, true));
+        a.expire_runtime(20.0, &d).unwrap();
+        assert!(!a.has_buff(prefix, true));
+    }
     #[test]
     fn buff_index_preserves_property_order_shrines_and_live_values() {
         let entry = |key: &str, ratio: f64, flat: f64| {

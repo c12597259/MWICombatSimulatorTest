@@ -74,6 +74,7 @@ impl InternTable {
         ] {
             t.intern(s);
         }
+        t.intern("");
         visit(&mut t, value);
         Rc::new(t)
     }

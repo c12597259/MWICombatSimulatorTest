@@ -5,6 +5,7 @@ pub const RNG_VERSION: &str = "mulberry32-js-number-v1";
 pub struct CombatRng {
     state: f64,
     calls: u64,
+    bits: u32,
 }
 
 impl CombatRng {
@@ -12,6 +13,7 @@ impl CombatRng {
         Self {
             state: f64::from(seed),
             calls: 0,
+            bits: seed,
         }
     }
 
@@ -20,7 +22,12 @@ impl CombatRng {
         self.calls += 1;
         // The growing state is positive and integral. Explicit modulo implements
         // JS ToUint32; casting the growing f64 directly would saturate in Rust.
-        let bits = (self.state % 4_294_967_296.0) as u32;
+        self.bits = if self.state < 9_007_199_254_740_992.0 {
+            self.bits.wrapping_add(0x6D2B79F5)
+        } else {
+            (self.state % 4_294_967_296.0) as u32
+        };
+        let bits = self.bits;
         let mut t = (bits ^ (bits >> 15)).wrapping_mul(bits | 1);
         t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
         t ^ (t >> 14)
@@ -68,6 +75,41 @@ mod tests {
         u32: u32,
     }
 
+    fn reference(state: &mut f64) -> u32 {
+        *state += f64::from(0x6D2B79F5_u32);
+        let bits = (*state % 4_294_967_296.0) as u32;
+        let mut t = (bits ^ (bits >> 15)).wrapping_mul(bits | 1);
+        t ^= t.wrapping_add((t ^ (t >> 7)).wrapping_mul(t | 61));
+        t ^ (t >> 14)
+    }
+    #[test]
+    fn post_addition_guard_matches_at_2p53_and_2p54() {
+        for seed in [0, u32::MAX] {
+            let mut rng = CombatRng::new(seed);
+            let mut state = f64::from(seed);
+            for call in 1..=4_917_765 {
+                let expected = reference(&mut state);
+                let actual = rng.next_u32();
+                if call >= 4_917_758 {
+                    assert_eq!(actual, expected, "seed {seed} call {call}");
+                }
+            }
+        }
+        for power in [53, 54] {
+            for offset in [-4.0, 0.0, 4.0] {
+                let state = 2.0_f64.powi(power) + offset - f64::from(0x6D2B79F5_u32);
+                let mut rng = CombatRng {
+                    state,
+                    bits: (state % 4_294_967_296.0) as u32,
+                    calls: 0,
+                };
+                let mut state = state;
+                for _ in 0..32 {
+                    assert_eq!(rng.next_u32(), reference(&mut state));
+                }
+            }
+        }
+    }
     #[test]
     fn six_million_call_js_vectors_match() {
         let vectors: Vectors = serde_json::from_str(include_str!(

@@ -142,42 +142,102 @@ impl ResourceTotals {
     }
 }
 #[derive(Clone, Copy, Eq, PartialEq, Hash)]
-enum DamageKey {
-    Miss,
-    Damage(u64),
+struct DamageKey(u64);
+struct HitHistogram {
+    counts: IndexMap<DamageKey, f64, FxBuildHasher>,
+    small: [(u16, u16); 4],
+    cursor: usize,
+}
+impl Default for HitHistogram {
+    fn default() -> Self {
+        Self {
+            counts: Default::default(),
+            small: [(u16::MAX, 0); 4],
+            cursor: 0,
+        }
+    }
+}
+impl HitHistogram {
+    fn record(&mut self, hit: Hit) {
+        let (key, small) = match hit {
+            Hit::Miss => (DamageKey(u64::MAX), None),
+            Hit::Damage(n) => {
+                finite_amount(n);
+                (
+                    DamageKey(n.to_bits()),
+                    (n.is_finite()
+                        && !n.is_sign_negative()
+                        && n.fract() == 0.0
+                        && (0.0..=16383.0).contains(&n))
+                    .then_some(n as u16),
+                )
+            }
+        };
+        if let Some(n) = small {
+            if let Some((_, i)) = self.small.iter().find(|(k, _)| *k == n) {
+                *self.counts.get_index_mut(usize::from(*i)).unwrap().1 += 1.0;
+                return;
+            }
+        }
+        let i = if let Some((i, _, count)) = self.counts.get_full_mut(&key) {
+            *count += 1.0;
+            i
+        } else {
+            self.counts.insert_full(key, 1.0).0
+        };
+        if let Some(n) = small {
+            if let Ok(i) = u16::try_from(i) {
+                self.small[self.cursor] = (n, i);
+                self.cursor = (self.cursor + 1) % 4;
+            }
+        }
+    }
 }
 #[derive(Default)]
 struct AttackCounts {
-    counts: IdMap<IdMap<IdMap<IndexMap<DamageKey, f64, FxBuildHasher>>>>,
+    counts: IdMap<IdMap<IdMap<HitHistogram>>>,
+    recent: Option<((u32, u32, u32), [usize; 3])>,
 }
 impl AttackCounts {
     fn record(&mut self, s: u32, t: u32, a: u32, hit: Hit) {
-        let d = match hit {
-            Hit::Miss => DamageKey::Miss,
-            Hit::Damage(n) => DamageKey::Damage(finite_amount(n).to_bits()),
+        let key = (s, t, a);
+        let indices = if let Some((previous, indices)) = self.recent.filter(|(k, _)| *k == key) {
+            let _ = previous;
+            indices
+        } else {
+            let si = self
+                .counts
+                .get_index_of(&s)
+                .unwrap_or_else(|| self.counts.insert_full(s, Default::default()).0);
+            let targets = self.counts.get_index_mut(si).unwrap().1;
+            let ti = targets
+                .get_index_of(&t)
+                .unwrap_or_else(|| targets.insert_full(t, Default::default()).0);
+            let abilities = targets.get_index_mut(ti).unwrap().1;
+            let ai = abilities
+                .get_index_of(&a)
+                .unwrap_or_else(|| abilities.insert_full(a, Default::default()).0);
+            let indices = [si, ti, ai];
+            self.recent = Some((key, indices));
+            indices
         };
-        *self
-            .counts
-            .entry(s)
-            .or_default()
-            .entry(t)
-            .or_default()
-            .entry(a)
-            .or_default()
-            .entry(d)
-            .or_default() += 1.0;
+        self.counts
+            .get_index_mut(indices[0])
+            .unwrap()
+            .1
+            .get_index_mut(indices[1])
+            .unwrap()
+            .1
+            .get_index_mut(indices[2])
+            .unwrap()
+            .1
+            .record(hit);
     }
 }
 struct Attacks<'a>(&'a AttackCounts, &'a Interner);
-struct Targets<'a>(
-    &'a IdMap<IdMap<IndexMap<DamageKey, f64, FxBuildHasher>>>,
-    &'a Interner,
-);
-struct Abilities<'a>(
-    &'a IdMap<IndexMap<DamageKey, f64, FxBuildHasher>>,
-    &'a Interner,
-);
-struct Histogram<'a>(&'a IndexMap<DamageKey, f64, FxBuildHasher>);
+struct Targets<'a>(&'a IdMap<IdMap<HitHistogram>>, &'a Interner);
+struct Abilities<'a>(&'a IdMap<HitHistogram>, &'a Interner);
+struct Histogram<'a>(&'a HitHistogram);
 impl Serialize for Attacks<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut m = s.serialize_map(Some(self.0.counts.len()))?;
@@ -207,11 +267,12 @@ impl Serialize for Abilities<'_> {
 }
 impl Serialize for Histogram<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut m = s.serialize_map(Some(self.0.len()))?;
-        for (k, v) in self.0 {
-            let key = match k {
-                DamageKey::Miss => "miss".into(),
-                DamageKey::Damage(bits) => f64::from_bits(*bits).to_string(),
+        let mut m = s.serialize_map(Some(self.0.counts.len()))?;
+        for (k, v) in &self.0.counts {
+            let key = if k.0 == u64::MAX {
+                "miss".to_owned()
+            } else {
+                f64::from_bits(k.0).to_string()
             };
             m.serialize_entry(&key, v)?;
         }
@@ -798,6 +859,67 @@ impl Serialize for ResultView<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attack_histograms_match_each_update_with_cache_evictions_and_fallbacks() {
+        let strings = Interner::default();
+        let mut a = AttackCounts::default();
+        let mut expected = json!({});
+        let sequence = [
+            Hit::Damage(0.0),
+            Hit::Damage(-0.0),
+            Hit::Damage(1.5),
+            Hit::Miss,
+            Hit::Damage(16383.0),
+            Hit::Damage(16384.0),
+            Hit::Damage(1e100),
+            Hit::Damage(1.0),
+            Hit::Damage(2.0),
+            Hit::Damage(3.0),
+            Hit::Damage(4.0),
+            Hit::Damage(5.0),
+        ];
+        for turn in 0..400 {
+            let s = strings.intern(if turn % 3 == 0 { "2" } else { "1" });
+            let t = strings.intern(if turn % 5 == 0 { "t1" } else { "t2" });
+            let ab = strings.intern(if turn % 7 == 0 { "a1" } else { "a2" });
+            let hit = sequence[turn % sequence.len()];
+            a.record(s, t, ab, hit);
+            let key = match hit {
+                Hit::Miss => "miss".into(),
+                Hit::Damage(n) => n.to_string(),
+            };
+            let (s, t, ab) = (strings.text(s), strings.text(t), strings.text(ab));
+            let n = expected[&*s][&*t][&*ab][&key].as_f64().unwrap_or(0.0);
+            expected[&*s][&*t][&*ab][&key] = json!(n + 1.0);
+            assert_eq!(
+                serde_json::to_string(&Attacks(&a, &strings)).unwrap(),
+                expected.to_string()
+            );
+        }
+    }
+    #[test]
+    fn resource_totals_preserve_every_overflow_and_signed_zero_intermediate() {
+        let strings = Interner::default();
+        let mut totals = ResourceTotals::default();
+        let mut expected = json!({});
+        for (u, k, n) in [
+            ("2", "x", -0.0),
+            ("1", "x", f64::MAX),
+            ("1", "x", f64::MAX),
+            ("1", "x", 1.5),
+            ("2", "y", 1e16),
+            ("2", "y", 1.0),
+            ("2", "y", -1e16),
+        ] {
+            totals.add(strings.intern(u), strings.intern(k), n);
+            let previous = expected[u][k].as_f64().unwrap_or(0.0);
+            expected[u][k] = json!(previous + n);
+            assert_eq!(
+                serde_json::to_string(&Resources(&totals, &strings)).unwrap(),
+                expected.to_string()
+            );
+        }
+    }
     #[test]
     fn tagged_numbers_preserve_intermediate_types_and_overflow() {
         let mut n = JsonNum::default();

@@ -90,6 +90,8 @@ impl Serialize for EventCounts {
     }
 }
 
+#[cfg(target_pointer_width = "32")]
+const _: () = assert!(std::mem::size_of::<CombatEvent>() <= 56);
 #[derive(Clone)]
 pub struct CombatEvent {
     pub id: u32,
@@ -705,6 +707,7 @@ impl EncounterRun {
             }
             let unit = self.unit_mut(id);
             if let Some(patch) = setup.combat_details.as_object() {
+                unit.attributes.invalidate_stats();
                 let mut value = serde_json::to_value(&unit.attributes.details)
                     .map_err(|_| "Cannot encode setup")?;
                 for (key, item) in patch {
@@ -1006,6 +1009,7 @@ impl EncounterRun {
             _ => return Err("Unknown trigger comparator".into()),
         })
     }
+    #[cfg(test)]
     pub(crate) fn should_trigger(
         &self,
         id: UnitId,
@@ -1014,8 +1018,24 @@ impl EncounterRun {
         triggers: &[Trigger],
         ability: bool,
     ) -> Result<bool, String> {
+        self.should_trigger_ready(
+            id,
+            last + cooldown,
+            triggers,
+            ability,
+            triggers.iter().all(|t| t.guaranteed_infallible),
+        )
+    }
+    fn should_trigger_ready(
+        &self,
+        id: UnitId,
+        ready_at: f64,
+        triggers: &[Trigger],
+        ability: bool,
+        infallible: bool,
+    ) -> Result<bool, String> {
         let unit = self.unit(id);
-        if unit.stunned || (ability && unit.silenced) || last + cooldown > self.time {
+        if unit.stunned || (ability && unit.silenced) || ready_at > self.time {
             return Ok(false);
         }
         if triggers.is_empty() {
@@ -1028,6 +1048,9 @@ impl EncounterRun {
         for trigger in triggers {
             if !self.trigger(trigger, id, target, allies, enemies)? {
                 active = false;
+                if infallible {
+                    return Ok(false);
+                }
             }
         }
         Ok(active)
@@ -1068,7 +1091,13 @@ impl EncounterRun {
                     ability.cooldown
                 };
                 (
-                    self.should_trigger(id, ability.last_used, cd, &ability.triggers, true)?,
+                    self.should_trigger_ready(
+                        id,
+                        ability.last_used + cd,
+                        &ability.triggers,
+                        true,
+                        ability.triggers_infallible,
+                    )?,
                     ability.mana_cost,
                     ability.cast,
                 )
@@ -1132,7 +1161,11 @@ impl EncounterRun {
                 } else {
                     &self.players
                 };
-                snapshot.extend(side.iter().copied().filter(|id| self.unit(*id).alive()));
+                snapshot.extend(
+                    side.iter()
+                        .copied()
+                        .filter(|id| self.unit(*id).has_consumables && self.unit(*id).alive()),
+                );
                 for &id in snapshot.iter() {
                     if !self.unit(id).alive() {
                         return Err("Checking triggers for a dead unit".into());
@@ -1173,12 +1206,14 @@ impl EncounterRun {
             } else {
                 stats.drink_concentration
             };
-            let cd = if haste > 0.0 {
-                item.cooldown / (1.0 + haste)
-            } else {
-                item.cooldown
-            };
-            if self.should_trigger(id, item.last_used, cd, &item.triggers, false)? {
+            let ready_at = item.ready_at(unit.attributes.revision, haste);
+            if self.should_trigger_ready(
+                id,
+                ready_at,
+                &item.triggers,
+                false,
+                item.triggers_infallible,
+            )? {
                 return Ok(Some(index));
             }
         }
@@ -2245,10 +2280,125 @@ pub fn encounter_trace(cases: &[EncounterCase], data: Rc<DefinitionSet>) -> Resu
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::actions::Consumable;
 
+    #[test]
+    fn repeated_start_preserves_permanent_buff_accumulation() {
+        let run = test_run();
+        let mut case = run.case.players[0].clone();
+        let UnitInput::Player(p) = &mut case.input else {
+            unreachable!()
+        };
+        p.guild_buffs
+            .push(run.make_buff("test", "damage", 0.0, 0.25, 0.0));
+        let mut u = crate::attributes::AttributeUnit::new(case.input.clone(), &run.data).unwrap();
+        for expected in [0.25, 0.5] {
+            u.apply(&AttributeStep::Start, &case, &run.data).unwrap();
+            let b = u.buffs_snapshot();
+            assert_eq!(b.len(), 1);
+            assert_eq!(b[0]["flatBoost"], expected);
+            assert_eq!(b[0]["key"], "/buff_types/damage");
+        }
+    }
+    #[test]
+    fn scheduled_duplicate_stack_events_remain_distinct() {
+        let mut run = test_run();
+        let spec = ScheduledEvent {
+            time: 1.0,
+            kind: EventKind::CurseExpire,
+            unit: Some(0),
+        };
+        run.case.scheduled = vec![spec.clone(), spec];
+        run.apply_setup().unwrap();
+        let id = run.players[0];
+        let events: Vec<_> = run
+            .queue
+            .events()
+            .iter()
+            .filter(|e| e.kind() == EventKind::CurseExpire && e.source() == Some(id))
+            .collect();
+        assert_eq!(events.len(), 2);
+        assert_ne!(events[0].id, events[1].id);
+        assert_eq!(events[0].amount(), None);
+        assert_eq!(events[1].amount(), None);
+        run.clear_unit(id);
+        assert!(run.queue.events().iter().all(|e| e.source() != Some(id)));
+    }
+    #[test]
+    fn shared_buff_refresh_reaches_dead_arena_holders_without_recalculation() {
+        let mut run = test_run();
+        let first = run.players[0];
+        let second = run.enemies.as_ref().unwrap()[0];
+        let mut b = run.make_buff("shared", "damage", 0.1, 0.0, 100.0);
+        b.instance = Some(123);
+        run.buff(first, std::slice::from_ref(&b), Some(0.0))
+            .unwrap();
+        run.unit_mut(first).attributes.details.current_hitpoints = 0.0;
+        let before = serde_json::to_value(&run.unit(first).attributes.details).unwrap();
+        let rev = run.unit(first).attributes.revision;
+        run.buff(second, &[b], Some(3.0)).unwrap();
+        assert_eq!(
+            run.unit(first).attributes.buffs_snapshot()[0]["startTime"],
+            3.0
+        );
+        assert_eq!(run.unit(first).attributes.revision, rev);
+        assert_eq!(
+            serde_json::to_value(&run.unit(first).attributes.details).unwrap(),
+            before
+        );
+    }
+    #[test]
+    fn known_but_illegal_trigger_combination_is_not_short_circuited() {
+        let run = test_run();
+        let id = run.players[0];
+        let no = test_trigger("self", "current_hp", "greater_than_equal");
+        let invalid = test_trigger("self", "number_of_active_units", "is_active");
+        assert!(!invalid.guaranteed_infallible);
+        assert!(run
+            .should_trigger(id, -100.0, 0.0, &[no, invalid], true)
+            .unwrap_err()
+            .contains("Unknown trigger condition"));
+    }
+    #[test]
+    fn clear_cc_reset_and_expire_restore_unsynced_damage_taken() {
+        let mut run = test_run();
+        let id = run.players[0];
+        let b = run.make_buff("curse", "damage_taken", 0.0, 0.5, 100.0);
+        run.buff(id, &[b], Some(0.0)).unwrap();
+        run.unit_mut(id).clear_cc();
+        assert!(!run.unit(id).attributes.stats_synced);
+        let data = run.data.clone();
+        run.unit_mut(id)
+            .step(&AttributeStep::Reset { time: 1.0 }, &data)
+            .unwrap();
+        run.unit_mut(id)
+            .step(&AttributeStep::Expire { time: 2.0 }, &data)
+            .unwrap();
+        assert_eq!(
+            run.unit(id).attributes.details.combat_stats.damage_taken,
+            0.5
+        );
+    }
+    #[test]
+    fn ready_cache_retains_nan_and_tracks_input_and_stat_changes() {
+        let data=DefinitionSet::parse(&json!({"schemaVersion":1,"sourceSha256":"t","definitions":{"actionDetailMap":{},"abilityDetailMap":{},"combatMonsterDetailMap":{},"itemDetailMap":{"item":{"categoryHrid":"food","consumableDetail":{"cooldownDuration":20,"defaultCombatTriggers":[]}}}}}).to_string(),"t").unwrap();
+        let mut c = Consumable::selected(
+            &crate::attributes::SelectionInput {
+                hrid: "item".into(),
+                level: 0.0,
+                triggers: None,
+            },
+            &data,
+        )
+        .unwrap();
+        c.last_used = f64::NAN;
+        assert!(c.ready_at(1, 1.0).is_nan());
+        c.last_used = 3.0;
+        assert_eq!(c.ready_at(1, 1.0), 13.0);
+        assert_eq!(c.ready_at(2, 3.0), 8.0);
+    }
     #[test]
     fn compact_events_keep_optional_number_states_and_wire_nulls() {
         let run = test_run();
@@ -2337,10 +2487,11 @@ mod tests {
         assert!(!run.queue.has_pending_attack(id.slot()));
     }
 
-    fn test_run() -> EncounterRun {
+    pub(crate) fn test_run() -> EncounterRun {
         let data = Rc::new(DefinitionSet::parse(&json!({
             "schemaVersion": 1, "sourceSha256": "test", "definitions": {
                 "actionDetailMap": {}, "abilityDetailMap": {}, "itemDetailMap": {},
+                "achievementTierDetailMap":{},
                 "combatStyleDetailMap": {"/combat_styles/smash":{"skillExpMap":{"/skills/attack":true}}},
                 "combatMonsterDetailMap": {"/monsters/crab": {
                     "abilities": [], "enrageTime": 60e9,
@@ -2502,6 +2653,7 @@ mod tests {
         let mut run = test_run();
         let id = run.players[0];
         run.unit_mut(id).attributes.details.current_hitpoints = 10.0;
+        run.unit_mut(id).has_consumables = true;
         run.unit_mut(id).food = vec![Some(Consumable::from_definition(
             crate::actions::ConsumableDef {
                 hrid: "test".into(),
@@ -2514,6 +2666,7 @@ mod tests {
                 recovery: 0.0,
                 buffs: vec![],
                 triggers: vec![test_trigger("self", "unknown", "is_active")],
+                triggers_infallible: false,
             },
             -100.0,
         ))];
@@ -2563,6 +2716,7 @@ mod tests {
             stats.food_haste = 1.0;
             stats.drink_concentration = 3.0;
             item.last_used = 0.0;
+            run.unit_mut(id).has_consumables = true;
             run.unit_mut(id).food = vec![Some(item.clone())];
             run.time = 15.0;
             run.check_triggers().unwrap();
@@ -2577,6 +2731,7 @@ mod tests {
             stats.food_haste = 1.0;
             stats.drink_concentration = 3.0;
             item.definition_mut().buffs = vec![run.make_buff("test", "damage", 0.25, 4.0, 80.0)];
+            run.unit_mut(id).has_consumables = true;
             run.unit_mut(id).food = vec![Some(item.clone())];
             run.consume(id, false, 0).unwrap();
             assert_eq!(

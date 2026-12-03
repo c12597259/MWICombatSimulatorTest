@@ -37,6 +37,10 @@ pub struct Trigger {
     pub(crate) condition: TriggerCondition,
     #[serde(skip)]
     pub(crate) comparator: TriggerComparator,
+    #[serde(skip)]
+    pub(crate) buff_mask: (u64, u32),
+    #[serde(skip)]
+    pub(crate) guaranteed_infallible: bool,
 }
 
 #[derive(Deserialize)]
@@ -100,7 +104,26 @@ impl From<TriggerInput> for Trigger {
         // Keep unknown identifiers for the original evaluation-time error path.
         // Cooldown/CC/absent-target checks must still be able to skip them.
         let condition = TriggerCondition::parse(&input.condition_hrid);
+        let buff_mask = if let TriggerCondition::Buff { key, prefix } = condition {
+            crate::buff_index::query(key, prefix)
+        } else {
+            (0, 0)
+        };
+        let guaranteed_infallible = dependency != TriggerDependency::Unknown
+            && comparator != TriggerComparator::Unknown
+            && condition != TriggerCondition::Unknown
+            && (!matches!(
+                condition,
+                TriggerCondition::ActiveUnits
+                    | TriggerCondition::DeadUnits
+                    | TriggerCondition::LowestHp
+            ) || matches!(
+                dependency,
+                TriggerDependency::Allies | TriggerDependency::Enemies
+            ));
         Self {
+            buff_mask,
+            guaranteed_infallible,
             dependency_hrid: input.dependency_hrid,
             condition_hrid: input.condition_hrid,
             comparator_hrid: input.comparator_hrid,
@@ -425,6 +448,8 @@ impl EffectBuff {
 }
 #[derive(Clone)]
 pub struct AbilityEffect {
+    // Preserve unknown definition identifiers for delayed diagnostics.
+    pub raw_ids: [Option<u32>; 3],
     pub target: EffectTarget,
     pub kind: EffectKind,
     pub style: CombatStyle,
@@ -466,6 +491,7 @@ pub struct AbilityDefinition {
     pub effects: Vec<AbilityEffect>,
     buff_count: u64,
     pub triggers: Vec<Trigger>,
+    pub triggers_infallible: bool,
 }
 
 impl Deref for Ability {
@@ -528,6 +554,8 @@ impl Ability {
                 })
                 .transpose()?;
             effects.push(AbilityEffect {
+                raw_ids: ["targetType", "effectType", "damageType"]
+                    .map(|k| Some(data.strings.id(effect[k].as_str().unwrap_or("")))),
                 target: EffectTarget::parse(&text(effect, "targetType")),
                 kind: EffectKind::parse(&text(effect, "effectType")),
                 style: CombatStyle::parse(&text(effect, "combatStyleHrid")),
@@ -551,6 +579,7 @@ impl Ability {
                 buffs,
             });
         }
+        let triggers = triggers(selected, &raw["defaultCombatTriggers"])?;
         Ok(Self::from_definition(AbilityDefinition {
             hrid: hrid.into(),
             hid: data.strings.id(hrid),
@@ -561,7 +590,8 @@ impl Ability {
             special: raw["isSpecialAbility"].as_bool().unwrap_or(false),
             effects,
             buff_count: 0,
-            triggers: triggers(selected, &raw["defaultCombatTriggers"])?,
+            triggers_infallible: triggers.iter().all(|t| t.guaranteed_infallible),
+            triggers,
         }))
     }
     pub fn selected(value: &SelectionInput, data: &DefinitionSet) -> Result<Self, String> {
@@ -570,6 +600,7 @@ impl Ability {
     // These two effects are defined in the original Ability JS class, not the public map.
     pub fn proc(kind: &str) -> Self {
         let effect = AbilityEffect {
+            raw_ids: [None; 3],
             target: if kind == "blaze" {
                 EffectTarget::AllEnemies
             } else {
@@ -615,6 +646,7 @@ impl Ability {
             effects: vec![effect],
             buff_count: 0,
             triggers: vec![],
+            triggers_infallible: true,
         })
     }
 }
@@ -632,9 +664,11 @@ pub struct ConsumableDef {
     pub recovery: f64,
     pub buffs: Vec<CombatBuff>,
     pub triggers: Vec<Trigger>,
+    pub triggers_infallible: bool,
 }
 #[derive(Clone)]
 pub struct Consumable {
+    ready_cache: std::cell::Cell<Option<(u64, u64, u64, f64)>>,
     definition: Rc<ConsumableDef>,
     pub last_used: f64,
 }
@@ -645,15 +679,34 @@ impl Deref for Consumable {
     }
 }
 impl Consumable {
+    pub(crate) fn ready_at(&self, revision: u64, haste: f64) -> f64 {
+        let last = self.last_used.to_bits();
+        if let Some((r, l, h, ready)) = self.ready_cache.get() {
+            if r == revision && l == last && h == haste.to_bits() {
+                return ready;
+            }
+        }
+        let cd = if haste > 0.0 {
+            self.cooldown / (1.0 + haste)
+        } else {
+            self.cooldown
+        };
+        let ready = self.last_used + cd;
+        self.ready_cache
+            .set(Some((revision, last, haste.to_bits(), ready)));
+        ready
+    }
     pub(crate) fn definition(&self) -> Rc<ConsumableDef> {
         self.definition.clone()
     }
     #[cfg(test)]
     pub(crate) fn definition_mut(&mut self) -> &mut ConsumableDef {
+        self.ready_cache.set(None);
         Rc::make_mut(&mut self.definition)
     }
     pub(crate) fn from_definition(def: ConsumableDef, last_used: f64) -> Self {
         Self {
+            ready_cache: std::cell::Cell::new(None),
             definition: Rc::new(def),
             last_used,
         }
@@ -674,6 +727,7 @@ impl Consumable {
             })
             .transpose()?
             .unwrap_or_default();
+        let triggers = triggers(value.triggers.as_ref(), &raw["defaultCombatTriggers"])?;
         Ok(Self::from_definition(
             ConsumableDef {
                 hrid: value.hrid.clone(),
@@ -685,7 +739,8 @@ impl Consumable {
                 mp: number(raw, "manapointRestore"),
                 recovery: number(raw, "recoveryDuration"),
                 buffs,
-                triggers: triggers(value.triggers.as_ref(), &raw["defaultCombatTriggers"])?,
+                triggers_infallible: triggers.iter().all(|t| t.guaranteed_infallible),
+                triggers,
             },
             NEVER_USED,
         ))

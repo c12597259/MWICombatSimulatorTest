@@ -391,3 +391,61 @@ impl serde::Serialize for SimulationSummary<'_> {
         m.end()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn probe_views_and_repeated_results_share_writer_without_mutating_bosses() {
+        let mut run = crate::encounter::tests::test_run();
+        let zone_data=DefinitionSet::parse(&json!({"schemaVersion":1,"sourceSha256":"z","definitions":{"actionDetailMap":{"zone":{"combatZoneInfo":{"isDungeon":false,"fightInfo":{"bossSpawns":[{"combatMonsterHrid":"boss"}]}}}},"abilityDetailMap":{},"itemDetailMap":{},"combatMonsterDetailMap":{}}}).to_string(),"z").unwrap();
+        let zone = ZoneState::new(
+            ZoneInput {
+                hrid: "zone".into(),
+                difficulty_tier: 0.0,
+            },
+            &zone_data,
+        )
+        .unwrap();
+        let mut result = SimResult::with_interner(Some(&zone.input), None, 1, run.strings.clone());
+        result.wipe_events.push(crate::result::WipeRecord {
+            simulation_time: 1.0,
+            logs: vec![],
+            wave: 1,
+        });
+        run.full = Some(SimulationState {
+            zone: Some(zone),
+            lab: None,
+            attempts: 0,
+            labyrinth_stats: None,
+            encounter_start: 0.0,
+            dungeon_count: 0,
+            result,
+            monster_templates: Default::default(),
+            logs: Default::default(),
+            visualization: true,
+        });
+        assert!(run.simulation_result().is_err());
+        assert!(
+            serde_json::to_string(&run.simulation_time_series().unwrap())
+                .unwrap()
+                .contains("timestamps")
+        );
+        let frame = run.frame(&crate::encounter::CombatEvent::new(
+            EventKind::Start,
+            0.0,
+            None,
+        ));
+        assert!(frame["result"].get("simulatedTime").is_none());
+        assert!(frame["result"]["wipeEvents"][0].get("timestamp").is_none());
+        assert!(frame["result"]["bossSpawns"].as_array().unwrap().is_empty());
+        run.time = run.case.time_limit;
+        let first = serde_json::to_string(&run.simulation_summary().unwrap()).unwrap();
+        let second = serde_json::to_string(&run.simulation_summary().unwrap()).unwrap();
+        assert_eq!(first, second);
+        let v: Value = serde_json::from_str(&first).unwrap();
+        assert_eq!(v["result"]["bossSpawns"], json!(["boss"]));
+        assert_eq!(v["result"]["wipeEvents"][0]["timestamp"], "runtime-clock");
+        assert_eq!(run.into_simulation_summary().unwrap(), first);
+    }
+}

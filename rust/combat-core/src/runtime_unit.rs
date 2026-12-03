@@ -20,6 +20,7 @@ pub struct RuntimeUnit {
     pub hrid: std::rc::Rc<str>,
     pub hid: u32,
     pub player: bool,
+    pub has_consumables: bool,
     pub tier: f64,
     pub enrage_time: f64,
     pub experience_rate: f64,
@@ -123,6 +124,7 @@ impl RuntimeUnit {
             enrage_time,
             experience_rate: 0.0,
             abilities,
+            has_consumables: food.iter().chain(&drinks).any(Option::is_some),
             food,
             drinks,
             mana_costs: vec![],
@@ -139,9 +141,14 @@ impl RuntimeUnit {
         })
     }
     pub fn step(&mut self, step: &AttributeStep, data: &DefinitionSet) -> Result<(), String> {
-        self.attributes.apply(step, &self.case, data)
+        if let AttributeStep::Expire { time } = step {
+            self.attributes.expire_runtime(*time, data)
+        } else {
+            self.attributes.apply(step, &self.case, data)
+        }
     }
     pub fn clear_cc(&mut self) {
+        self.attributes.invalidate_stats();
         self.stunned = false;
         self.stun_expire = None;
         self.blinded = false;
@@ -265,8 +272,8 @@ impl RuntimeUnit {
                     0.0
                 }
             }
-            TriggerCondition::Buff { key, prefix } => {
-                let active = self.attributes.has_buff(key, prefix);
+            TriggerCondition::Buff { .. } => {
+                let active = self.attributes.has_buff_mask(trigger.buff_mask);
                 return Ok(Dependency {
                     number: f64::NAN,
                     active,
@@ -317,6 +324,7 @@ impl MonsterTemplate {
             hrid: self.hrid.clone(),
             hid: 0,
             player: false,
+            has_consumables: false,
             tier: self.tier,
             enrage_time: self.enrage_time,
             experience_rate: 0.0,
