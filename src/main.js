@@ -5110,6 +5110,19 @@ function showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, simu
         resultDiv.replaceChildren(...rows);
         craftMinutes.textContent = formatFragmentTimeCost(result.craftMinutesPerSimHour);
 
+        note.hidden = preparation?.complete === true;
+        if (preparation) {
+            if (note.hidden) {
+                note.replaceChildren();
+            } else {
+                const zh = typeof i18next === "undefined" || i18next.language.startsWith("zh");
+                note.textContent = zh
+                    ? `有 ${preparation.issues.length} 项制作条件待处理。展开下方「制作明细 / 设置」查看具体材料或专业，纯战斗速度不受影响。`
+                    : `${preparation.issues.length} production issues need attention. Open Preparation details / settings below; combat-only rates are unaffected.`;
+            }
+            return;
+        }
+
         const noteDefinitions = result.mode === "exact"
             ? [["noteExact", "No consumables were used, so both values are identical."]]
             : result.mode === "personalized"
@@ -5134,14 +5147,6 @@ function showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, simu
             noteChildren.push(span);
         });
         note.replaceChildren(...noteChildren);
-        if (preparation) {
-            const zh = typeof i18next === "undefined" || i18next.language.startsWith("zh");
-            note.textContent = preparation.complete
-                ? (zh ? "已按专业配装计算采集和制作耗时。可展开下方明细调整配装、饮料与社区增益；修改后立即重算。" : "Gathering and crafting use profession loadouts. Open details below to adjust loadouts, drinks and community buffs; estimates update immediately.")
-                : (zh ? `有 ${preparation.issues.length} 项制作条件待处理。展开下方「制作明细 / 设置」查看具体材料或专业，纯战斗速度不受影响。` : `${preparation.issues.length} production issues need attention. Open Preparation details / settings below; combat-only rates are unaffected.`);
-            if (Object.keys(preparation.preparedMaterials || {}).length) note.append(zh
-                ? ' 宝石类原料按提前备好计算，获取耗时不计入。' : ' Raw gems are assumed prepared; acquisition time is excluded.');
-        }
     }
     renderCosts(baseResult);
     if (productionData.productionSnapshot && simulatedHours > 0) {
