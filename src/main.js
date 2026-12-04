@@ -2,7 +2,7 @@ import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
 import { normalizeTalismans } from "./talismans.js";
 import { TEST_SERVER_STORAGE_KEY, isTestServerMode, monsterDropMultiplier } from "./combatsimulator/combatRules.js";
-import { setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
+import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
 setCombatDataProfile(localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true");
 
 import { getCombatExtraBuffs } from './combatExtraBuffs.js';
@@ -949,13 +949,11 @@ function initDrinksSection() {
     for (let i = 0; i < 3; i++) {
         let element = document.getElementById("selectDrink_" + i);
 
-        let gameDrinks = Object.values(itemDetailMap)
-            .filter((item) => item.categoryHrid == "/item_categories/drink")
-            .filter((item) => item.consumableDetail.usableInActionTypeMap["/action_types/combat"])
-            .sort((a, b) => a.sortIndex - b.sortIndex);
+        const gameDrinks = getCombatDrinksForEditor();
 
         for (const drink of Object.values(gameDrinks)) {
             let opt = new Option(drink.name, drink.hrid);
+            opt.disabled = !itemDetailMap[drink.hrid];
             opt.setAttribute("data-i18n", "itemNames." + drink.hrid);
             element.add(opt);
         }
@@ -983,7 +981,7 @@ function updateDrinksState() {
     for (let i = 0; i < 3; i++) {
         let drinkSelect = document.getElementById("selectDrink_" + i);
         drinks[i] = drinkSelect.value;
-        if (drinks[i] && !triggerMap[drinks[i]]) {
+        if (drinks[i] && itemDetailMap[drinks[i]] && !triggerMap[drinks[i]]) {
             let gameItem = itemDetailMap[drinks[i]];
             triggerMap[drinks[i]] = structuredClone(gameItem.consumableDetail.defaultCombatTriggers);
         }
@@ -996,7 +994,7 @@ function updateDrinksUI() {
         let triggerButton = document.getElementById("buttonDrinkTrigger_" + i);
 
         selectElement.disabled = i >= openingCombatDetails.combatStats.drinkSlots;
-        triggerButton.disabled = i >= openingCombatDetails.combatStats.drinkSlots || !drinks[i];
+        triggerButton.disabled = i >= openingCombatDetails.combatStats.drinkSlots || !itemDetailMap[drinks[i]];
         for (const [direction, suffix, key, fallback] of [[1, 'up', 'upgradeDrink', 'Upgrade drink quality'],
             [-1, 'down', 'downgradeDrink', 'Downgrade drink quality']]) {
             const button = document.getElementById(`buttonDrinkQuality_${i}_${suffix}`);
@@ -1469,9 +1467,9 @@ function refreshCombatProfileOptions() {
         const select = document.getElementById(`selectDrink_${slot}`), previous = select.value;
         const empty = new Option("Empty", ""); empty.dataset.i18n = "characterSelectPage.slots.empty";
         select.replaceChildren(empty);
-        for (const item of Object.values(itemDetailMap).filter(item => item.categoryHrid === "/item_categories/drink"
-            && item.consumableDetail?.usableInActionTypeMap?.["/action_types/combat"]).sort((a, b) => a.sortIndex - b.sortIndex)) {
-            const option = new Option(item.name, item.hrid); option.dataset.i18n = "itemNames." + item.hrid; select.add(option);
+        for (const item of getCombatDrinksForEditor()) {
+            const option = new Option(item.name, item.hrid); option.dataset.i18n = "itemNames." + item.hrid;
+            option.disabled = !itemDetailMap[item.hrid]; select.add(option);
         }
         select.value = [...select.options].some(option => option.value === previous) ? previous : "";
     }
@@ -1509,27 +1507,26 @@ function clearCombatProfileResults() {
 
 function initTestServerToggle() {
     const toggle = document.getElementById("testServerToggle");
-    toggle.checked = isTestServerMode();
+    updateTestServerButton();
     const switchProfile = createCombatProfileSwitch({
         isEnabled: isTestServerMode, setProfile: setCombatDataProfile,
         captureTeam: captureCombatProfileTeam, restoreTeam: restoreCombatProfileTeam,
         refreshOptions: refreshCombatProfileOptions, clearResults: clearCombatProfileResults,
         stopSimulation: () => { if (buttonStartSimulation.disabled) buttonStopSimulation.click(); },
-        storage: sessionStorage, preferences: localStorage,
+        preferences: localStorage,
     });
-    toggle.addEventListener("change", () => {
-        try { switchProfile(toggle.checked); renderSimulationHistory(); }
-        catch (error) { toggle.checked = isTestServerMode(); showErrorModal(String(error)); }
+    toggle.addEventListener("click", () => {
+        try { switchProfile(!isTestServerMode()); renderSimulationHistory(); }
+        catch (error) { showErrorModal(String(error)); }
+        finally { updateTestServerButton(); }
     });
 }
 
-function restoreCombatDataProfileDraft() {
-    // Compatibility with pending drafts from the former reload-based switch.
-    const profile = isTestServerMode() ? "test" : "production";
-    if (sessionStorage.getItem("mwiCombatDataProfilePending") !== profile) return;
-    sessionStorage.removeItem("mwiCombatDataProfilePending");
-    const draft = JSON.parse(sessionStorage.getItem("mwiCombatDataProfileDrafts") || "{}")[profile];
-    if (draft) restoreCombatProfileTeam(draft);
+function updateTestServerButton() {
+    const button = document.getElementById("testServerToggle"), enabled = isTestServerMode();
+    button.setAttribute("aria-pressed", String(enabled));
+    button.classList.toggle("btn-secondary", enabled);
+    button.classList.toggle("btn-outline-secondary", !enabled);
 }
 
 function populateZoneCheckboxes() {
@@ -6784,7 +6781,7 @@ function startSimulation(selectedPlayers) {
                         player.food[i] = null;
                     }
 
-                    if (drinks[i] && i < openingCombatDetails.combatStats.drinkSlots) {
+                    if (drinks[i] && itemDetailMap[drinks[i]] && i < openingCombatDetails.combatStats.drinkSlots) {
                         let consumable = new Consumable(drinks[i], triggerMap[drinks[i]]);
                         player.drinks[i] = consumable;
                     } else {
@@ -9244,6 +9241,5 @@ for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDung
     document.getElementById(id).addEventListener('change', updateCombatStatsUI);
 }
 
-restoreCombatDataProfileDraft();
 updateState();
 updateUI();

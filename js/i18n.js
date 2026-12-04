@@ -12096,6 +12096,9 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         switcherContainer.appendChild(enhancementSimulatorButton);
+        const testServerButton = document.getElementById('testServerToggle');
+        switcherContainer.appendChild(testServerButton);
+        testServerButton.hidden = false;
         switcherContainer.appendChild(darkModeButton);
         switcherContainer.appendChild(enButton);
         switcherContainer.appendChild(zhButton);

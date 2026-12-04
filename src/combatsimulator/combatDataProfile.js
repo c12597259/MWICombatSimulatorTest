@@ -28,3 +28,12 @@ export function setCombatDataProfile(enabled) {
 }
 
 export const testServerDataMetadata = testServerCombatData.metadata;
+
+// Keep test-only drink selections visible in the editor when changing rules.
+// The simulation still uses only items available in the active profile.
+export function getCombatDrinksForEditor() {
+    return Object.values({ ...originals.itemDetailMap, ...testServerCombatData.definitions.itemDetailMap })
+        .filter(item => item.categoryHrid === '/item_categories/drink'
+            && item.consumableDetail?.usableInActionTypeMap?.['/action_types/combat'])
+        .sort((a, b) => a.sortIndex - b.sortIndex);
+}

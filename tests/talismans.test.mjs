@@ -89,6 +89,19 @@ test('full loadout import and DTO reconstruction retain equipped talismans', () 
     assert.deepEqual(copy.talismans, player.talismans);
 });
 
+test('test-only coffee stays in the saved loadout and is ignored by production calculations', () => {
+    const raw = { player: { staminaLevel: 100, intelligenceLevel: 100, attackLevel: 100, meleeLevel: 100,
+        defenseLevel: 100, rangedLevel: 100, magicLevel: 100, equipment: [] },
+        food: { '/action_types/combat': [] }, drinks: { '/action_types/combat': [{ itemHrid: '/items/dragon_scale_coffee' }] },
+        abilities: [], triggerMap: {}, achievements: {}, houseRooms: {} };
+    const before = JSON.stringify(raw);
+    setCombatDataProfile(false);
+    assert.equal(parsePlayerJson(raw, 'player1').drinks.length, 0);
+    setCombatDataProfile(true);
+    assert.equal(parsePlayerJson(raw, 'player1').drinks[0].hrid, '/items/dragon_scale_coffee');
+    assert.equal(JSON.stringify(raw), before);
+});
+
 test('consistency raises auto-attack minimum and Smite scales with target max HP', () => {
     const { source, target } = fighters();
     assert.equal(CombatUtilities.processAttack(source, target).damageDone, 100);
@@ -160,18 +173,19 @@ test('Echo repeats damage at half strength without a second mana charge or coold
 
 const switchSource = await readFile(new URL('../src/combatProfileSwitch.js', import.meta.url), 'utf8');
 const { createCombatProfileSwitch } = await import(`data:text/javascript;base64,${Buffer.from(switchSource).toString('base64')}`);
-test('in-page profile switching preserves independent team drafts and rolls back failed refreshes', () => {
+test('in-page profile switching keeps the current team and edits in both modes and rolls back failures', () => {
     let enabled = false, team = { players: { 1: 'original' } }, refreshes = 0, clears = 0, fail = false;
     const memory = new Map();
     const storage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) };
     const change = createCombatProfileSwitch({ isEnabled: () => enabled, setProfile: value => enabled = value,
         captureTeam: () => structuredClone(team), restoreTeam: draft => team = draft,
         refreshOptions: () => { refreshes++; if (fail) { fail = false; throw Error('refresh'); } },
-        clearResults: () => clears++, stopSimulation() {}, storage, preferences: storage });
+        clearResults: () => clears++, stopSimulation() {}, preferences: storage });
     change(true); team.players[1] = 'test-edited';
-    change(false); assert.equal(team.players[1], 'original');
-    change(true); assert.equal(team.players[1], 'test-edited');
+    change(false); assert.equal(team.players[1], 'test-edited');
+    team.players[1] = 'production-edited';
+    change(true); assert.equal(team.players[1], 'production-edited');
     fail = true; assert.throws(() => change(false), /refresh/);
-    assert.equal(enabled, true); assert.equal(team.players[1], 'test-edited');
+    assert.equal(enabled, true); assert.equal(team.players[1], 'production-edited');
     assert.equal(clears, 3); assert.equal(refreshes, 5);
 });

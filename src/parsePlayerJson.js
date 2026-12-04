@@ -1,3 +1,4 @@
+import itemDetailMap from "./combatsimulator/data/itemDetailMap.json";
 import { normalizeTalismans } from "./talismans.js";
 import Equipment from "./combatsimulator/equipment.js";
 import Player from "./combatsimulator/player.js";
@@ -40,7 +41,7 @@ export default function parsePlayerJson(playerJson, hrid) {
         playerData.food.push(food);
     }
     for (const drinkHrid of playerJson.drinks["/action_types/combat"]) {
-        if (drinkHrid.itemHrid === "") continue;
+        if (!itemDetailMap[drinkHrid.itemHrid]) continue;
         const drink = new Consumable(drinkHrid.itemHrid, triggerMap[drinkHrid.itemHrid]);
         playerData.drinks.push(drink);
     }

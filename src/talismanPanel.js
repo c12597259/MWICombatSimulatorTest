@@ -43,8 +43,8 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
         const title = element('div', 'fw-bold mb-1', text('战斗符石', 'Combat Talismans'));
         container.append(title, element('div', 'small text-secondary mb-2', enabled
             ? text('按测试服数值生效；配置随队伍保存。', 'Test server values; saved with the team.')
-            : text('开启测试服数据后生效，配置会保留。', 'Enable test server data to apply; configuration is retained.')));
-        const fieldset = element('fieldset'); fieldset.disabled = !enabled;
+            : text('可自由配置；仅在测试服模式参与计算。', 'Always editable; applied only in test server mode.')));
+        const fieldset = element('fieldset');
         const beltRow = element('div', 'd-flex gap-1 mb-1');
         const beltSelect = element('select', 'form-select form-select-sm');
         beltSelect.id = 'selectTalismanBelt'; beltSelect.setAttribute('aria-label', text('符石腰带', 'Talisman belt'));

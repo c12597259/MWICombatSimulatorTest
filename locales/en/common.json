@@ -490,6 +490,7 @@
         "nature": "Nature mage"
     },
     "testServer": {
+        "button": "Test server",
         "overallResistance": "Overall Resistance",
         "historyMismatch": "Set the test server switch to match this record before importing its team.",
         "enable": "Test server data (experimental JS engine)",

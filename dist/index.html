@@ -499,14 +499,8 @@
 </head>
 
 <body class="p-3">
+    <button id="testServerToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-i18n="common:testServer.button" title="测试服数据 · JS 实验核心 / Test server data · experimental JS engine" hidden>测试服</button>
     <div class="container-fluid">
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3 p-2 border rounded" id="testServerControls">
-            <div class="form-check form-switch mb-0">
-                <input id="testServerToggle" class="form-check-input" type="checkbox" role="switch" />
-                <label for="testServerToggle" class="form-check-label" data-i18n="common:testServer.enable">Enable test server data</label>
-            </div>
-            <span class="small text-secondary" data-i18n="common:testServer.scope">Test server monster HP, experience, drops and initial ability cooldowns.</span>
-        </div>
         <ul class="nav nav-tabs" id="playerTab" role="tablist">
             <li class="nav-item">
                 <a contenteditable="true" class="nav-link active" id="player1-tab" data-bs-toggle="tab" href="#player1" role="tab" aria-controls="player1" aria-selected="true">Player 1</a>

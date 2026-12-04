@@ -1851,7 +1851,7 @@
     "implementation": {
         "engine": "Production uses the existing Rust/WASM worker. The explicit test-server profile routes through rustWorker.js to the experimental JavaScript worker, with distinct execution metadata; no silent fallback or test definitions in the production WASM dataset.",
         "implemented": [
-            "Separate production/test data profile; persistent page-top switch",
+            "Separate production/test data profile; persistent toolbar toggle beside the enhancement simulator",
             "Dragon Planet and three solo actions; all four dragons marked bosses",
             "Tier HP/XP/drops and first cooldown ranges",
             "Dragonbreath damage, charging condition and stun/silence cancellation",
@@ -1860,7 +1860,7 @@
             "Reflected damage amplification/penetration/critical hits",
             "Bulwark defense experience removed",
             "Separate test simulation history groups and export metadata",
-            "Live profile switching without page reload; per-profile team drafts",
+            "Live profile switching without page reload; retain the same current team, equipment and talismans in both modes",
             "Combat talisman belts, enhancement power, 1-3 slots and 1-4 graded modifiers; team/equipment-set import/export",
             "Talisman base stats plus Smite, Shatter, Overkill, Echo, Fortify and Consistency in the experimental test JS engine"
         ],
