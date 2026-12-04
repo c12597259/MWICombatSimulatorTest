@@ -117,7 +117,7 @@
         "xpPerHour": "XP/h",
         "keyFragmentsPerDay": "Key fragments/day",
         "chestsPerDay": "Chests/day",
-        "estimatedChestQuantity": "Older record: estimated with 0% bonus drop quantity.",
+        "estimatedChestQuantity": "Older records use the level 20 community buff (+29.5% drop quantity) with no personal scroll.",
         "actions": "Actions",
         "entry": "Metric / Item",
         "value": "Value",

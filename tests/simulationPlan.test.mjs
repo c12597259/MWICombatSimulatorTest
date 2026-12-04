@@ -88,6 +88,7 @@ function createDungeonRecord(difficulty = 1) {
             slot: "1",
             name: "Alice",
             loadoutName: "Dungeon",
+            combatDropQuantity: 0,
             expectedDropsPerHour: {},
             experiencePerHour: { stamina: 100 },
             consumablesPerHour: { "/items/food": 0.5 },
@@ -220,9 +221,28 @@ test("dungeon plans use individual quantity bonuses and migrate an old 4/3 rate 
     setSimulationPlanStepHistorySource(step, source.mapKey, legacy);
     const migrated = normalizeSimulationPlans([{ id: 'p', name: 'Legacy', steps: [step] }]);
     const saved = migrated[0].steps[0].sources[0].historyRecord;
-    assert.deepEqual(saved.players.map(p => p.itemRatePerHour), [10, 10, 10]);
+    assert.deepEqual(saved.players.map(p => p.itemRatePerHour), [12.95, 12.95, 12.95]);
     assert.equal(saved.estimatedDungeonQuantity, true);
     assert.deepEqual(normalizeSimulationPlans(migrated), migrated);
+    for (const estimated of [true, false]) {
+        const previous = { ...source, dungeonRewardVersion: 1, estimatedDungeonQuantity: estimated };
+        setSimulationPlanStepHistorySource(step, source.mapKey, previous);
+        const upgraded = normalizeSimulationPlans([{ id: 'p', name: 'Previous', steps: [step] }]);
+        const rates = upgraded[0].steps[0].sources[0].historyRecord.players.map(p => p.itemRatePerHour);
+        const expected = source.players.map(p => estimated ? Number((p.itemRatePerHour * 1.295).toFixed(8)) : p.itemRatePerHour);
+        assert.deepEqual(rates, expected);
+        assert.deepEqual(normalizeSimulationPlans(upgraded), upgraded);
+    }
+});
+
+test("missing dungeon quantities use only the level 20 community bonus and respect saved rates", () => {
+    const record = createDungeonRecord();
+    const player = record.players[0];
+    delete player.combatDropQuantity;
+    assert.equal(sourceFor(record).players[0].itemRatePerHour, 10.36);
+    player.expectedDropsPerHour["/items/chimerical_chest"] = 0;
+    assert.equal(sourceFor(record).players[0].itemRatePerHour, 0);
+    assert.equal(sourceFor(record).estimatedDungeonQuantity, false);
 });
 
 test("selects the slowest character for a fragment target", () => {

@@ -2596,8 +2596,7 @@ function createHistoryDungeonChestCell(record) {
     cell.replaceChildren();
     const estimate = players.some(p => !Number.isFinite(p.combatDropQuantity) && !Number.isFinite(p.expectedDropsPerHour?.[dungeon.itemHrid]));
     if (estimate) {
-        cell.append('≈');
-        cell.title = getSimulationHistoryText('estimatedChestQuantity', 'Older record: estimated with 0% bonus drop quantity.');
+        cell.title = getSimulationHistoryText('estimatedChestQuantity', 'Older records use the level 20 community buff (+29.5% drop quantity) with no personal scroll.');
     }
     for (const [hrid, count] of [[dungeon.itemHrid, daily], [dungeon.refinementItemHrid, daily * ratio]]) {
         const name = getSimulationHistoryItemName(hrid);
@@ -4168,7 +4167,7 @@ function updateSimulationPlanHistorySourceControl(container, source, sourceResul
             },
         );
         if (source.historyRecord?.estimatedDungeonQuantity) details.append(' · ',
-            getSimulationHistoryText('estimatedChestQuantity', 'Older record: estimated with 0% bonus drop quantity.'));
+            getSimulationHistoryText('estimatedChestQuantity', 'Older records use the level 20 community buff (+29.5% drop quantity) with no personal scroll.'));
         for (const player of sourceResult.players) {
             if (player.inventoryUsed === undefined) continue;
             const fmt = value => formatSimulationHistoryNumber(value, 2);

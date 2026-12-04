@@ -117,7 +117,7 @@
         "xpPerHour": "经验值/h",
         "keyFragmentsPerDay": "钥匙碎片/天",
         "chestsPerDay": "宝箱/天",
-        "estimatedChestQuantity": "旧记录未保存掉落数量加成，按 0% 估算。",
+        "estimatedChestQuantity": "旧记录按 Lv20 社区增益（掉落数量 +29.5%）计算，不含个人卷轴。",
         "actions": "操作",
         "entry": "项目",
         "value": "数值",

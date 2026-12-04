@@ -344,13 +344,17 @@ export function getDungeonChestExpectations(difficulty, partySize, dropQuantity 
     };
 }
 
+const LEGACY_DUNGEON_DROP_QUANTITY = 0.295; // Level 20 community buff, no personal scroll.
+const DUNGEON_REWARD_VERSION = 2;
+
 export function dungeonHistoryChestRate(record, player, dungeon) {
     const savedRate = player.expectedDropsPerHour?.[dungeon.itemHrid];
     if (Number.isFinite(savedRate)) return savedRate;
     const clearsPerHour = record.simulationHours > 0 && Number.isFinite(record.completedDungeons)
         ? record.completedDungeons / record.simulationHours : record.encountersPerHour;
     return toFiniteNumber(clearsPerHour) * getDungeonChestExpectations(record.difficulty,
-        record.players.length, player.combatDropQuantity ?? 0).regularChestPerCompletion;
+        record.players.length, Number.isFinite(player.combatDropQuantity)
+            ? player.combatDropQuantity : LEGACY_DUNGEON_DROP_QUANTITY).regularChestPerCompletion;
 }
 
 export function createSimulationPlanHistorySource(record, { startingLevelsBySlot = {}, startingSkillExperienceBySlot = {}, productionSnapshotsBySlot = {} } = {}) {
@@ -378,7 +382,7 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
         refinementPerRegularChest: isDungeon
             ? getDungeonChestExpectations(record.difficulty, record.players.length).refinementPerRegularChest
             : 0,
-        ...(isDungeon && { dungeonRewardVersion: 1, estimatedDungeonQuantity: record.players.some(p => !Number.isFinite(p.combatDropQuantity)
+        ...(isDungeon && { dungeonRewardVersion: DUNGEON_REWARD_VERSION, estimatedDungeonQuantity: record.players.some(p => !Number.isFinite(p.combatDropQuantity)
             && !Number.isFinite(p.expectedDropsPerHour?.[itemHrid])) }),
         players: (record.players ?? []).map((player) => ({
             identity: normalizePlayerIdentity(player.name, player.slot),
@@ -701,11 +705,17 @@ function normalizeHistorySource(value, expectedMapKey) {
         return null;
     }
     const players = Array.isArray(value.players) ? JSON.parse(JSON.stringify(value.players)) : [];
-    if (getDungeonTarget(expectedMapKey) && !value.dungeonRewardVersion && players.length) {
-        // Old frozen plans stored clears/hour multiplied by a constant 4/3.
-        const perClear = getDungeonChestExpectations(value.difficulty, players.length).regularChestPerCompletion;
-        for (const player of players) player.itemRatePerHour = roundNumber(player.itemRatePerHour / (4 / 3) * perClear);
-        return { ...value, players, dungeonRewardVersion: 1, estimatedDungeonQuantity: true };
+    if (getDungeonTarget(expectedMapKey) && (value.dungeonRewardVersion ?? 0) < DUNGEON_REWARD_VERSION && players.length) {
+        const estimatedDungeonQuantity = !value.dungeonRewardVersion || Boolean(value.estimatedDungeonQuantity);
+        if (estimatedDungeonQuantity) {
+            // Unversioned plans used 4/3 per clear. Version 1 already accounted for party size.
+            const multiplier = value.dungeonRewardVersion
+                ? 1 + LEGACY_DUNGEON_DROP_QUANTITY
+                : getDungeonChestExpectations(value.difficulty, players.length, LEGACY_DUNGEON_DROP_QUANTITY)
+                    .regularChestPerCompletion / (4 / 3);
+            for (const player of players) player.itemRatePerHour = roundNumber(player.itemRatePerHour * multiplier);
+        }
+        return { ...value, players, dungeonRewardVersion: DUNGEON_REWARD_VERSION, estimatedDungeonQuantity };
     }
     return {
         ...value,
