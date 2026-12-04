@@ -465,6 +465,12 @@
     "abilityCast": "Base cast time",
     "abilityBaseEffects": "Base effects at this ability level",
     "abilityEffectLabels": {
+        "overall_resistance_damage": "Extra Overall Resistance damage ratio",
+        "damage_dealt": "damage dealt",
+        "expose_per_resistance": "Enemy armor/resistance reduction per 100 caster Overall Resistance",
+        "cap": "Cap",
+        "expose_debuff_duration": "Enemy debuff: 6s",
+        "buff_duration": "Caster effect duration",
         "allEnemies": "All enemies",
         "allAllies": "All allies",
         "lowestHpAlly": "Lowest HP ally",
@@ -490,6 +496,12 @@
         "nature": "Nature mage"
     },
     "testServer": {
+        "abilityDescriptions": {
+            "shield_bash": "Bash the targeted enemy, dealing extra damage based on Overall Resistance (100% at level 1, scaling with ability level). Gain armor and all three elemental resistances equal to 20% of damage dealt for 10 seconds.",
+            "provoke": "Tremendously increase threat. Attacking enemies lose armor and all three elemental resistances for 6 seconds: 4% per 100 caster Overall Resistance at level 1, scaling with ability level, capped at 50%.",
+            "spike_shell": "Temporarily gain physical and elemental thorns. In test server mode, reflected damage can critically hit and benefits from the owner's matching damage amplification and Shatter.",
+            "retribution": "Temporarily gain retaliation. In test server mode, retaliation can critically hit and benefits from the owner's physical amplification and Shatter."
+        },
         "button": "Test server",
         "overallResistance": "Overall Resistance",
         "historyMismatch": "Set the test server switch to match this record before importing its team.",

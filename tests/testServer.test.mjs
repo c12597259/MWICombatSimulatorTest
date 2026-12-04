@@ -113,11 +113,36 @@ test('Shield Bash grants damage-scaled armor and resistances for ten seconds', (
     sim.tryUseAbility(player, ability);
     const damage = before - enemy.combatDetails.currentHitpoints;
     assert.ok(damage > 0);
-    const buff = player.combatBuffs['/buff_uniques/shield_bash_armor'];
-    assert.equal(buff.flatBoost, damage * 0.2);
-    assert.equal(buff.duration, 10e9);
+    for (const stat of ['armor', 'water_resistance', 'nature_resistance', 'fire_resistance']) {
+        const buff = player.combatBuffs['/buff_uniques/shield_bash_' + stat];
+        assert.equal(buff.flatBoost, damage * 0.2);
+        assert.equal(buff.duration, 10e9);
+    }
     player.removeExpiredBuffs(10e9);
     assert.equal(player.combatBuffs['/buff_uniques/shield_bash_armor'], undefined);
+});
+
+test('Shield Bash damage responds to elemental resistance only in test mode', () => {
+    const hit = (testServer, resistance) => {
+        setCombatDataProfile(testServer); Math.random = () => 0.5;
+        const player = new Player(); player.attackLevel = 300; player.reset();
+        const enemy = new Monster('/monsters/fly'); enemy.reset();
+        player.combatDetails.totalArmor = 200;
+        for (const element of ['Water', 'Nature', 'Fire']) player.combatDetails['total' + element + 'Resistance'] = resistance;
+        enemy.combatDetails.currentHitpoints = enemy.combatDetails.maxHitpoints = 100000;
+        enemy.combatDetails.totalArmor = 0;
+        enemy.combatDetails.smashEvasionRating = 0;
+        return CombatUtilities.processAttack(player, enemy, new Ability('/abilities/shield_bash', 1).abilityEffects[0]).damageDone;
+    };
+    assert.equal(hit(true, 200) - hit(true, 0), 100);
+    assert.equal(hit(false, 200) - hit(false, 0), 0);
+    setCombatDataProfile(true);
+    const ability = new Ability('/abilities/shield_bash', 20);
+    assert.equal(ability.abilityEffects[0].armorDamageRatio, 0);
+    assert.equal(ability.abilityEffects[0].overallResistanceDamageRatio, 1.19);
+    const expose = new Ability('/abilities/provoke', 20).abilityEffects[0].buffs.find(buff => buff.typeHrid === '/buff_types/expose');
+    assert.ok(Math.abs(expose.ratioBoost - 0.0476) < 1e-12);
+    assert.equal(expose.ratioBoostCap, 0.5);
 });
 
 test('stun and silence cancel charged damage and clear charging triggers', () => {

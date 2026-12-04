@@ -1,3 +1,4 @@
+import { getAbilityDescription } from "./abilityEffectsText.js";
 import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
 import { normalizeTalismans } from "./talismans.js";
@@ -1062,7 +1063,8 @@ function initAbilitiesSection() {
                         : getLocalizedHistoryValue('common:abilityRecommendationNoWeapon', 'No recognized weapon; showing all skills.'),
                 };
             },
-            getDescription: hrid => getLocalizedHistoryValue("common:abilityDescriptions." + hrid.split("/").pop(), abilityDetailMap[hrid]?.description ?? ""),
+            getDescription: hrid => getAbilityDescription(abilityDetailMap[hrid], isTestServerMode(),
+                (key, fallback) => getLocalizedHistoryValue("common:" + key, fallback)),
             getDetails: hrid => abilityDetailMap[hrid],
             effectLabel: (key, fallback) => getLocalizedHistoryValue("common:abilityEffectLabels." + key, fallback),
             labels: () => ({ choose: getLocalizedHistoryValue('common:chooseAbilityIcon', 'Choose ability'),

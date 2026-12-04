@@ -15,7 +15,7 @@ export function abilityEffectsText(details, level, t) {
             lines.push(`${target} · ${t(type, type)}${effect.damageType ? ` (${word(effect.damageType)})` : ''}: ${power}`);
         }
         if (effect.spendHpRatio) lines.push(`${t('spend_hp', 'HP cost')}: ${percent(effect.spendHpRatio)}`);
-        for (const [field, key] of [['bonusAccuracyRatio', 'bonus_accuracy'], ['armorDamageRatio', 'armor_damage']]) {
+        for (const [field, key] of [['bonusAccuracyRatio', 'bonus_accuracy'], ['armorDamageRatio', 'armor_damage'], ['overallResistanceDamageRatio', 'overall_resistance_damage']]) {
             const value = scaled(effect, field);
             if (value) lines.push(`${t(key, key)}: ${percent(value)}`);
         }
@@ -25,13 +25,26 @@ export function abilityEffectsText(details, level, t) {
         }
         for (const buff of effect.buffs ?? []) {
             const flat = scaled(buff, 'flatBoost'), ratio = scaled(buff, 'ratioBoost');
+            if (buff.typeHrid === '/buff_types/expose') {
+                lines.push(`${target} · ${t('expose_per_resistance', 'Attacking enemies lose armor/resistances per 100 caster Overall Resistance')}: ${percent(ratio)} · ${t('cap', 'Cap')}: ${percent(buff.ratioBoostCap ?? 0.5)} · ${t('expose_debuff_duration', 'Enemy debuff: 6s')} · ${t('buff_duration', 'Caster effect duration')}: ${n(buff.duration / 1e9)}s`);
+                continue;
+            }
             const points = /\/(armor|water_resistance|nature_resistance|fire_resistance|tenacity)$/.test(buff.typeHrid);
             const signed = (value, asPercent) => `${value > 0 ? '+' : ''}${asPercent ? percent(value) : n(value)}`;
-            const values = [ratio ? signed(ratio, true) : '', flat ? signed(flat, !points) : ''].filter(Boolean).join(' / ');
+            const values = buff.isPerDamageDealt
+                ? [ratio ? signed(ratio, true) : '', flat ? signed(flat, true) : ''].filter(Boolean).join(' / ') + ` × ${t('damage_dealt', 'damage dealt')}`
+                : [ratio ? signed(ratio, true) : '', flat ? signed(flat, !points) : ''].filter(Boolean).join(' / ');
             let line = `${target} · ${word(buff.typeHrid)}: ${values} · ${n(buff.duration / 1e9)}s`;
             if (buff.multiplierForSkillHrid && buff.multiplierPerSkillLevel) line += ` × (1 + ${n(buff.multiplierPerSkillLevel)} × ${word(buff.multiplierForSkillHrid)} ${t('level', 'level')})`;
             lines.push(line);
         }
     }
     return lines;
+}
+
+export function getAbilityDescription(details, testServer, t) {
+    if (!details) return '';
+    const key = details.hrid.split('/').pop();
+    const standard = t(`abilityDescriptions.${key}`, details.description ?? '');
+    return testServer ? t(`testServer.abilityDescriptions.${key}`, standard) : standard;
 }

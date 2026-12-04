@@ -522,6 +522,12 @@
     },
     "abilityBaseEffects": "当前技能等级的基础效果",
     "abilityEffectLabels": {
+        "overall_resistance_damage": "附加综合抗性伤害系数",
+        "damage_dealt": "本次造成伤害",
+        "expose_per_resistance": "攻击者护甲/抗性降低（施法者每 100 点综合抗性）",
+        "cap": "上限",
+        "expose_debuff_duration": "敌人减防持续 6 秒",
+        "buff_duration": "施法者状态持续时间",
         "enemy": "目标敌人",
         "allEnemies": "所有敌人",
         "self": "自身",
@@ -592,6 +598,12 @@
         "nature": "自然法"
     },
     "testServer": {
+        "abilityDescriptions": {
+            "shield_bash": "用盾牌猛击目标敌人，按攻击者的综合抗性造成额外伤害。命中后获得相当于本次造成伤害 20% 的护甲及水、自然、火抗性，持续 10 秒。基础额外伤害系数为综合抗性的 100%，随技能等级提升。",
+            "provoke": "极大提高仇恨值。攻击施法者的敌人会被降低护甲和三系元素抗性，持续 6 秒；施法者每 100 点综合抗性使其降低 4%（随技能等级提升），上限 50%。",
+            "spike_shell": "暂时获得物理和元素荆棘。测试服的荆棘伤害可以暴击，并受拥有者对应类型的增幅和破碎效果影响。",
+            "retribution": "暂时获得反击效果。测试服的反击伤害可以暴击，并受拥有者的物理增幅和破碎效果影响。"
+        },
         "button": "测试服",
         "overallResistance": "综合抗性",
         "historyMismatch": "请先将页面顶部的测试服数据开关切换到与该记录一致，再导入队伍。",
