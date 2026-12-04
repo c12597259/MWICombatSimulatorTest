@@ -1,3 +1,4 @@
+import { setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
 import { getCombatExtraBuffs } from './combatExtraBuffs.js';
 import CombatSimulator from "./combatsimulator/combatSimulator";
 import Player from "./combatsimulator/player";
@@ -7,6 +8,7 @@ import Labyrinth from "./combatsimulator/labyrinth";
 onmessage = async function (event) {
     switch (event.data.type) {
         case "start_simulation":
+            setCombatDataProfile(event.data.extra?.testServer === true);
             let playersData = event.data.players;
             let players = [];
             let zone = null;

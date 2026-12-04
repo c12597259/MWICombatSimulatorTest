@@ -58,7 +58,10 @@
             "current": "Current",
             "change": "Change"
         },
+        "talismanSlot": "Talisman {{slot}}",
+        "talismanBelt": "Talisman Belt",
         "sections": {
+            "talismans": "Talismans",
             "team": "Team Members",
             "levels": "Character Levels",
             "equipment": "Equipment & Enhancement",
@@ -485,5 +488,11 @@
         "water": "Water mage",
         "fire": "Fire mage",
         "nature": "Nature mage"
+    },
+    "testServer": {
+        "overallResistance": "Overall Resistance",
+        "historyMismatch": "Set the test server switch to match this record before importing its team.",
+        "enable": "Test server data (experimental JS engine)",
+        "scope": "Dragon zones, Dragonbreath, coffee, tank/tier rules and combat talismans; experimental JS engine. Switch without reloading."
     }
 }

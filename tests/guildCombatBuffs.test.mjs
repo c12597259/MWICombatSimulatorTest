@@ -7,10 +7,13 @@ const buffIndexSource = await readFile(
     "utf8",
 );
 const buffIndexModuleUrl = `data:text/javascript;base64,${Buffer.from(buffIndexSource).toString("base64")}`;
+const rulesSource = await readFile(new URL("../src/combatsimulator/combatRules.js", import.meta.url), "utf8");
+const rulesModuleUrl = `data:text/javascript;base64,${Buffer.from(rulesSource).toString("base64")}`;
 const combatUnitSource = (await readFile(
     new URL("../src/combatsimulator/combatUnit.js", import.meta.url),
     "utf8",
-)).replace('"./combatBuffIndex.js"', JSON.stringify(buffIndexModuleUrl));
+)).replace('"./combatBuffIndex.js"', JSON.stringify(buffIndexModuleUrl))
+    .replace('"./combatRules.js"', JSON.stringify(rulesModuleUrl));
 const combatUnitModuleUrl = `data:text/javascript;base64,${Buffer.from(combatUnitSource).toString("base64")}`;
 const { default: CombatUnit } = await import(combatUnitModuleUrl);
 

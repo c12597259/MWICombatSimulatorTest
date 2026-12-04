@@ -84,6 +84,12 @@ class Trigger {
 
     getDependencyValue(source, currentTime) {
         switch (this.conditionHrid) {
+            case "/combat_trigger_conditions/charging_status":
+                return source.isCharging === true && source.chargingUntil > currentTime;
+            case "/combat_trigger_conditions/boss_status":
+                return source.isBoss === true;
+            case "/combat_trigger_conditions/dragon_scale_coffee":
+                return source.combatBuffs["/buff_uniques/dragon_scale_coffee"];
             case "/combat_trigger_conditions/berserk":
             case "/combat_trigger_conditions/frenzy":
             case "/combat_trigger_conditions/precision":

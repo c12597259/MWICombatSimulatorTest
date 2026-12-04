@@ -120,6 +120,7 @@ class Ability {
         this.cooldownDuration = gameAbility.cooldownDuration;
         this.castDuration = gameAbility.castDuration;
         this.isSpecialAbility = gameAbility.isSpecialAbility;
+        this.isCharged = gameAbility.isCharged === true;
 
         this.abilityEffects = [];
 
@@ -135,6 +136,7 @@ class Ability {
                 damageOverTimeRatio: effect.damageOverTimeRatio,
                 damageOverTimeDuration: effect.damageOverTimeDuration,
                 armorDamageRatio: effect.armorDamageRatio + (this.level - 1) * effect.armorDamageRatioLevelBonus,
+                overallResistanceDamageRatio: (effect.overallResistanceDamageRatio ?? 0) + (this.level - 1) * (effect.overallResistanceDamageRatioLevelBonus ?? 0),
                 hpDrainRatio: effect.hpDrainRatio,
                 pierceChance: effect.pierceChance,
                 blindChance: effect.blindChance,

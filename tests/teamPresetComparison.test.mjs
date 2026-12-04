@@ -277,3 +277,21 @@ test("reports only real loadout edits when a character also changes position", (
         [["level", "defenseLevel"]],
     );
 });
+
+
+test('talisman comparison matches game slots with editor data and reports grade/belt changes', () => {
+    const modifiers = [{ hrid: '/talisman_modifiers/smite', grade: 6 }];
+    const game = createPlayerData({ characterTalismans: [{ id: 1, slotIndex: 1, modifiers }],
+        player: { equipment: [{ itemLocationHrid: '/item_locations/belt', itemHrid: '/items/large_talisman_belt', enhancementLevel: 10 }] } });
+    const current = structuredClone(game);
+    delete current.characterTalismans;
+    current.player.equipment = [];
+    current.talismans = { belt: { hrid: '/items/large_talisman_belt', enhancementLevel: 10 }, slots: [{ slotIndex: 1, modifiers: structuredClone(modifiers) }] };
+    assert.deepEqual(comparePlayerLoadouts(game, current), []);
+    current.talismans.slots[0].modifiers[0].grade = 5;
+    current.talismans.belt.enhancementLevel = 11;
+    const changes = comparePlayerLoadouts(game, current);
+    assert.equal(changes.length, 2);
+    assert.equal(changes.find(change => change.kind === 'talisman').after[0].grade, 5);
+    assert.equal(changes.find(change => change.kind === 'equipment').after.enhancementLevel, 11);
+});

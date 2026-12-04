@@ -1,3 +1,4 @@
+import { firstMonsterAbilityDelay, isTestServerMode, overallResistance } from "./combatRules.js";
 import { appendBuffBoost, EMPTY_BOOSTS, ZERO_BOOST } from "./combatBuffIndex.js";
 
 const LEVEL_FIELDS = ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"]
@@ -157,6 +158,7 @@ class CombatUnit {
             rangedExperience: 0,
             magicExperience: 0,
             retaliation: 0,
+            dragonbreathResistance: 0,
             maxHitpointsRatio: 0,
             maxManapointsRatio: 0,
         },
@@ -243,6 +245,16 @@ class CombatUnit {
         let damageRatioBoost = this.getBuffBoost("/buff_types/damage").ratioBoost;
 
         const evasionBoosts = this.getBuffBoosts("/buff_types/evasion");
+        if (isTestServerMode()) {
+            this.combatDetails.dragonbreathAccuracyRating = (10 + this.combatDetails.attackLevel)
+                * (1 + accuracyRatioBoost) * (1 + accuracyRatioBoostFromFury);
+            this.combatDetails.dragonbreathMaxDamage = (10 + this.combatDetails.attackLevel)
+                * (1 + damageRatioBoost) * (1 + damageRatioBoostFromFury);
+            const base = 10 + this.combatDetails.defenseLevel;
+            this.combatDetails.dragonbreathEvasionRating = base;
+            for (const boost of evasionBoosts) this.combatDetails.dragonbreathEvasionRating += boost.flatBoost + base * boost.ratioBoost;
+        }
+
         for (const field of MELEE_FIELDS) {
             this.combatDetails[field.accuracyRating] =
                 (10 + this.combatDetails.attackLevel) *
@@ -291,7 +303,7 @@ class CombatUnit {
             this.combatDetails.rangedEvasionRating += baseRangedEvasion * boost.ratioBoost;
         }
 
-        this.combatDetails.combatStats.damageTaken = this.getBuffBoost("/buff_types/damage_taken").flatBoost;
+        this.combatDetails.combatStats.damageTaken = (this.talismanStats?.damageTaken ?? 0) + this.getBuffBoost("/buff_types/damage_taken").flatBoost;
         // if (this.combatDetails.combatStats.damageTaken > 0) {
         //     console.log("Damage taken: " + this.combatDetails.combatStats.damageTaken);
         // }
@@ -366,6 +378,9 @@ class CombatUnit {
             this.combatDetails.totalFireResistance += boost.flatBoost;
             this.combatDetails.totalFireResistance += baseFireResistance * boost.ratioBoost;
         }
+
+        this.combatDetails.overallResistance = overallResistance(this.combatDetails);
+        this.combatDetails.combatStats.dragonbreathResistance += this.getBuffBoost("/buff_types/dragonbreath_resistance").flatBoost;
 
         let hpRegenBoosts = this.getBuffBoost("/buff_types/hp_regen");
         this.combatDetails.combatStats.hpRegenPer10 += this.combatDetails.combatStats.hpRegenPer10 * hpRegenBoosts.ratioBoost;
@@ -531,6 +546,8 @@ class CombatUnit {
     }
 
     clearCCs() {
+        this.isCharging = false;
+        this.chargingUntil = 0;
         this.isStunned = false;
         this.stunExpireTime = null;
         this.isSilenced = false;
@@ -570,6 +587,8 @@ class CombatUnit {
     }
 
     reset(currentTime = 0, fixedOpeningCooldown = false) {
+        this.overkillDamage = 0;
+        this.overkillAttackToken = null;
         this.clearCCs();
         
         // 只有玩家在地下城团灭重开时保留buff和CD，敌人始终完全重置
@@ -604,9 +623,14 @@ class CombatUnit {
                     if (haste > 0) {
                         cooldownDuration = cooldownDuration * 100 / (100 + haste);
                     }
-                    // Labyrinth starts at half cooldown; zones and dungeons randomize the remaining half.
-                    const randomDelay = fixedOpeningCooldown ? 0 : Math.floor(Math.random() * cooldownDuration * 0.5);
-                    ability.lastUsed = currentTime - Math.floor(cooldownDuration * 0.5) + randomDelay;
+                    if (isTestServerMode()) {
+                        const delay = firstMonsterAbilityDelay(ability.hrid, Math.random());
+                        ability.lastUsed = currentTime - cooldownDuration + Math.floor(cooldownDuration * delay);
+                    } else {
+                        // Preserve the production branch's fixed labyrinth opening cooldowns.
+                        const randomDelay = fixedOpeningCooldown ? 0 : Math.floor(Math.random() * cooldownDuration * 0.5);
+                        ability.lastUsed = currentTime - Math.floor(cooldownDuration * 0.5) + randomDelay;
+                    }
                 }
             });
     }

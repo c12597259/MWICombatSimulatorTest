@@ -1,4 +1,5 @@
 import Ability from "./ability";
+import { monsterLevelMultiplier, monsterExperienceMultiplier } from "./combatRules.js";
 import CombatUnit from "./combatUnit";
 import combatMonsterDetailMap from "./data/combatMonsterDetailMap.json";
 import Drops from "./drops";
@@ -26,6 +27,7 @@ class Monster extends CombatUnit {
             throw new Error("No monster found for hrid: " + this.hrid);
         }
 
+        this.isBoss = gameMonster.isBoss === true;
         this.enrageTime = gameMonster.enrageTime;
 
         let labyrinthScaleFactor = this.roomLevel / this.LabyrinthMonsterBaseRoomLevel;
@@ -50,13 +52,14 @@ class Monster extends CombatUnit {
     updateCombatDetails() {
         let gameMonster = combatMonsterDetailMap[this.hrid];
 
-        let levelMultiplier = 1.0 + 0.25 * this.difficultyTier;
+        let levelMultiplier = monsterLevelMultiplier(this.difficultyTier, "attack");
+        let staminaMultiplier = monsterLevelMultiplier(this.difficultyTier, "stamina");
         let defLevelMultiplier = 1.0 + 0.15 * this.difficultyTier;
         let levelBonus = 20.0 * this.difficultyTier;
 
         let labyrinthScaleFactor = this.roomLevel / this.LabyrinthMonsterBaseRoomLevel;
 
-        this.staminaLevel = levelMultiplier * (gameMonster.combatDetails.staminaLevel + levelBonus) * labyrinthScaleFactor;
+        this.staminaLevel = staminaMultiplier * (gameMonster.combatDetails.staminaLevel + levelBonus) * labyrinthScaleFactor;
         this.intelligenceLevel = levelMultiplier * (gameMonster.combatDetails.intelligenceLevel + levelBonus) * labyrinthScaleFactor;
         this.attackLevel = levelMultiplier * (gameMonster.combatDetails.attackLevel + levelBonus) * labyrinthScaleFactor;
         this.meleeLevel = levelMultiplier * (gameMonster.combatDetails.meleeLevel + levelBonus) * labyrinthScaleFactor;
@@ -64,7 +67,7 @@ class Monster extends CombatUnit {
         this.rangedLevel = levelMultiplier * (gameMonster.combatDetails.rangedLevel + levelBonus) * labyrinthScaleFactor;
         this.magicLevel = levelMultiplier * (gameMonster.combatDetails.magicLevel + levelBonus) * labyrinthScaleFactor;
         
-        let expMultiplier = 1.0 + 0.5 * this.difficultyTier;
+        let expMultiplier = monsterExperienceMultiplier(this.difficultyTier);
         let expBonus = 5.0 * this.difficultyTier;
 
         this.experience = expMultiplier * (gameMonster.experience + expBonus);
@@ -143,6 +146,7 @@ class Monster extends CombatUnit {
             "drinkConcentration",
             "autoAttackDamage",
             "abilityDamage",
+            "dragonbreathResistance",
             "retaliation"
         ].forEach((stat) => {
             if (gameMonster.combatDetails.combatStats[stat] == null) {

@@ -78,6 +78,10 @@ function normalizeEquipment(playerData) {
             enhancementLevel: normalizeNumber(item.enhancementLevel),
         });
     }
+    const belt = playerData?.talismans?.belt ?? playerData?.player?.talismans?.belt;
+    if (belt?.hrid) equipmentMap.set('/item_locations/belt', {
+        itemHrid: belt.hrid, enhancementLevel: normalizeNumber(belt.enhancementLevel),
+    });
     return equipmentMap;
 }
 
@@ -302,6 +306,29 @@ function findMatchingCurrentPlayerIndex(baselineEntry, currentEntries, usedCurre
     return -1;
 }
 
+// Compare stone contents, not inventory IDs or timestamps. Canonical editor data
+// and the game's equipped characterTalismans describe the same three slots.
+function comparableTalismans(raw) {
+    const config = raw?.talismans ?? raw?.player?.talismans ?? {};
+    const source = config.slots ?? raw?.characterTalismans ?? [];
+    return Array.from({ length: 3 }, (_, index) => {
+        const stone = Array.isArray(source) ? source.find(value => Number(value?.slotIndex) === index + 1) : null;
+        if (stone?.talismanTypeHrid && stone.talismanTypeHrid !== '/talisman_types/combat') return [];
+        return (Array.isArray(stone?.modifiers) ? stone.modifiers : []).map(entry => ({
+            hrid: entry?.hrid ?? entry?.modifierHrid ?? '', grade: normalizeNumber(entry?.grade, 1),
+        })).filter(entry => entry.hrid).sort((a, b) => a.hrid.localeCompare(b.hrid));
+    });
+}
+
+function compareTalismanChanges(baseline, current, changes) {
+    const beforeSlots = comparableTalismans(baseline), afterSlots = comparableTalismans(current);
+    for (let index = 0; index < 3; index++) {
+        const before = beforeSlots[index], after = afterSlots[index];
+        if (deepDifferenceCount(before, after)) changes.push({ kind: 'talisman', section: 'talismans', index, before, after });
+    }
+
+}
+
 export function comparePlayerLoadouts(baseline, current) {
     const changes = [];
     const baselineIdentity = getCharacterIdentity(baseline);
@@ -321,6 +348,7 @@ export function comparePlayerLoadouts(baseline, current) {
     compareLevelChanges(baseline, current, changes);
     compareEquipmentChanges(baseline, current, changes);
     compareAbilityChanges(baseline, current, changes);
+    compareTalismanChanges(baseline, current, changes);
     compareConsumableChanges(baseline, current, "food", changes);
     compareConsumableChanges(baseline, current, "drinks", changes);
     compareTriggerChanges(baseline, current, changes);

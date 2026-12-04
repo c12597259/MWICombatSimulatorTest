@@ -1,0 +1,1906 @@
+{
+    "metadata": {
+        "source": "https://test.milkywayidle.com",
+        "clientBundle": "https://test.milkywayidle.com/static/js/main.de604fc1.chunk.js",
+        "gameVersion": "v1.20260927.0",
+        "versionTimestamp": "2026-12-04T05:50:49.874059347Z",
+        "capturedDate": "2026-12-04",
+        "scope": "Combat maps and monsters (excluding new guild trials), abilities, dragon drops and coffee, bulwark equipment.",
+        "sha256": "eaf3cc049bd1414f47c22c33a31e4fd4f0b090cc7a4b00fec0ff42243677ca7b"
+    },
+    "tierRules": {
+        "staminaLevel": "(1+0.5*T)*(base+20*T)",
+        "otherOffensiveLevels": "(1+0.25*T)*(base+20*T)",
+        "defenseLevel": "(1+0.15*T)*(base+20*T)",
+        "experience": "(1+0.5*T+0.125*T*(T-1))*(baseXP+5*T)",
+        "dropRate": "min(1,(1+0.2*T)*(baseRate+ratePerTier*T))",
+        "initialCooldown": {
+            "normal": [
+                0.3,
+                0.7
+            ],
+            "auraInsanityInvinciblePromoteRevive": [
+                0.1,
+                0.4
+            ]
+        },
+        "overallResistance": "(armor+(water+nature+fire)/3)/2"
+    },
+    "dragons": {
+        "/monsters/elder_dragon": {
+            "hrid": "/monsters/elder_dragon",
+            "name": "Elder Dragon",
+            "isBoss": true,
+            "isLabyrinthMonster": false,
+            "isGuildMonster": false,
+            "enrageTime": 600000000000,
+            "experience": 18750,
+            "combatDetails": {
+                "currentHitpoints": 90000,
+                "maxHitpoints": 90000,
+                "currentManapoints": 10000,
+                "maxManapoints": 10000,
+                "attackInterval": 2711864406,
+                "totalCastSpeed": 0.18,
+                "stabAccuracyRating": 370,
+                "slashAccuracyRating": 370,
+                "smashAccuracyRating": 370,
+                "rangedAccuracyRating": 370,
+                "magicAccuracyRating": 370,
+                "defensiveMaxDamage": 270,
+                "stabMaxDamage": 390,
+                "slashMaxDamage": 390,
+                "smashMaxDamage": 390,
+                "rangedMaxDamage": 370,
+                "magicMaxDamage": 370,
+                "stabEvasionRating": 324,
+                "slashEvasionRating": 324,
+                "smashEvasionRating": 324,
+                "rangedEvasionRating": 324,
+                "magicEvasionRating": 324,
+                "totalArmor": 112,
+                "totalWaterResistance": 112,
+                "totalNatureResistance": 112,
+                "totalFireResistance": 112,
+                "totalThreat": 100,
+                "combatLevel": 488,
+                "staminaLevel": 990,
+                "intelligenceLevel": 990,
+                "attackLevel": 360,
+                "meleeLevel": 380,
+                "defenseLevel": 260,
+                "rangedLevel": 360,
+                "magicLevel": 360,
+                "combatStats": {
+                    "combatStyleHrids": [
+                        "/combat_styles/slash"
+                    ],
+                    "damageType": "/damage_types/physical",
+                    "attackInterval": 3200000000,
+                    "maxHitpointsRatio": 8,
+                    "stabEvasion": 0.2,
+                    "slashEvasion": 0.2,
+                    "smashEvasion": 0.2,
+                    "rangedEvasion": 0.2,
+                    "magicEvasion": 0.2,
+                    "armor": 60,
+                    "waterResistance": 60,
+                    "natureResistance": 60,
+                    "fireResistance": 60,
+                    "tenacity": 30
+                }
+            },
+            "abilities": [
+                {
+                    "abilityHrid": "/abilities/fierce_aura",
+                    "level": 1,
+                    "minDifficultyTier": 2
+                },
+                {
+                    "abilityHrid": "/abilities/berserk",
+                    "level": 40,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/dragonbreath",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/maim",
+                    "level": 40,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/steady_shot",
+                    "level": 40,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/firestorm",
+                    "level": 40,
+                    "minDifficultyTier": 0
+                }
+            ],
+            "dropTable": [
+                {
+                    "itemHrid": "/items/coin",
+                    "dropRate": 0.8,
+                    "minCount": 35000,
+                    "maxCount": 175000
+                },
+                {
+                    "itemHrid": "/items/dragon_hide",
+                    "dropRate": 1,
+                    "minCount": 3,
+                    "maxCount": 5
+                },
+                {
+                    "itemHrid": "/items/dragon_scale",
+                    "dropRate": 1,
+                    "minCount": 2,
+                    "maxCount": 3
+                },
+                {
+                    "itemHrid": "/items/elder_eye",
+                    "dropRate": 0.025,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/berserk",
+                    "dropRate": 0.05,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/maim",
+                    "dropRate": 0.05,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/steady_shot",
+                    "dropRate": 0.05,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/firestorm",
+                    "dropRate": 0.05,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/fierce_aura",
+                    "dropRate": -0.015,
+                    "dropRatePerDifficultyTier": 0.015,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ],
+            "rareDropTable": [
+                {
+                    "itemHrid": "/items/large_treasure_chest",
+                    "dropRate": 0.13464944444444443,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "/monsters/frostfire_dragon": {
+            "hrid": "/monsters/frostfire_dragon",
+            "name": "Frostfire Dragon",
+            "isBoss": true,
+            "isLabyrinthMonster": false,
+            "isGuildMonster": false,
+            "enrageTime": 600000000000,
+            "experience": 2375,
+            "combatDetails": {
+                "currentHitpoints": 20100,
+                "maxHitpoints": 20100,
+                "currentManapoints": 3350,
+                "maxManapoints": 3350,
+                "attackInterval": 2643171806,
+                "totalCastSpeed": 0.135,
+                "stabAccuracyRating": 280,
+                "slashAccuracyRating": 280,
+                "smashAccuracyRating": 280,
+                "rangedAccuracyRating": 280,
+                "magicAccuracyRating": 280,
+                "defensiveMaxDamage": 210,
+                "stabMaxDamage": 10,
+                "slashMaxDamage": 10,
+                "smashMaxDamage": 10,
+                "rangedMaxDamage": 10,
+                "magicMaxDamage": 250,
+                "stabEvasionRating": 273,
+                "slashEvasionRating": 273,
+                "smashEvasionRating": 273,
+                "rangedEvasionRating": 210,
+                "magicEvasionRating": 210,
+                "totalArmor": 90,
+                "totalWaterResistance": 90,
+                "totalNatureResistance": 70,
+                "totalFireResistance": 90,
+                "totalThreat": 100,
+                "combatLevel": 271,
+                "staminaLevel": 325,
+                "intelligenceLevel": 325,
+                "attackLevel": 270,
+                "meleeLevel": 0,
+                "defenseLevel": 200,
+                "rangedLevel": 0,
+                "magicLevel": 240,
+                "combatStats": {
+                    "combatStyleHrids": [
+                        "/combat_styles/magic"
+                    ],
+                    "damageType": "/damage_types/water",
+                    "attackInterval": 3000000000,
+                    "autoAttackDamage": -0.5,
+                    "maxHitpointsRatio": 5,
+                    "stabEvasion": 0.3,
+                    "slashEvasion": 0.3,
+                    "smashEvasion": 0.3,
+                    "armor": 50,
+                    "waterResistance": 50,
+                    "natureResistance": 30,
+                    "fireResistance": 50
+                }
+            },
+            "abilities": [
+                {
+                    "abilityHrid": "/abilities/mystic_aura",
+                    "level": 1,
+                    "minDifficultyTier": 2
+                },
+                {
+                    "abilityHrid": "/abilities/dragonbreath",
+                    "level": 1,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/ice_spear",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/frost_surge",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/smoke_burst",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                }
+            ],
+            "dropTable": [
+                {
+                    "itemHrid": "/items/coin",
+                    "dropRate": 0.8,
+                    "minCount": 5000,
+                    "maxCount": 25000
+                },
+                {
+                    "itemHrid": "/items/dragon_hide",
+                    "dropRate": 1,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_scale",
+                    "dropRate": 0.12,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_claw",
+                    "dropRate": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/ice_spear",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/frost_surge",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/mystic_aura",
+                    "dropRate": -0.0005,
+                    "dropRatePerDifficultyTier": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ],
+            "rareDropTable": [
+                {
+                    "itemHrid": "/items/large_treasure_chest",
+                    "dropRate": 0.018011666666666665,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "/monsters/sky_dragon": {
+            "hrid": "/monsters/sky_dragon",
+            "name": "Sky Dragon",
+            "isBoss": true,
+            "isLabyrinthMonster": false,
+            "isGuildMonster": false,
+            "enrageTime": 600000000000,
+            "experience": 3000,
+            "combatDetails": {
+                "currentHitpoints": 24000,
+                "maxHitpoints": 24000,
+                "currentManapoints": 4000,
+                "maxManapoints": 4000,
+                "attackInterval": 2643171806,
+                "totalCastSpeed": 0.135,
+                "stabAccuracyRating": 280,
+                "slashAccuracyRating": 280,
+                "smashAccuracyRating": 280,
+                "rangedAccuracyRating": 280,
+                "magicAccuracyRating": 280,
+                "defensiveMaxDamage": 240,
+                "stabMaxDamage": 300,
+                "slashMaxDamage": 300,
+                "smashMaxDamage": 300,
+                "rangedMaxDamage": 300,
+                "magicMaxDamage": 10,
+                "stabEvasionRating": 240,
+                "slashEvasionRating": 240,
+                "smashEvasionRating": 240,
+                "rangedEvasionRating": 240,
+                "magicEvasionRating": 288,
+                "totalArmor": 86,
+                "totalWaterResistance": 76,
+                "totalNatureResistance": 76,
+                "totalFireResistance": 76,
+                "totalThreat": 100,
+                "combatLevel": 302,
+                "staminaLevel": 390,
+                "intelligenceLevel": 390,
+                "attackLevel": 270,
+                "meleeLevel": 290,
+                "defenseLevel": 230,
+                "rangedLevel": 290,
+                "magicLevel": 0,
+                "combatStats": {
+                    "combatStyleHrids": [
+                        "/combat_styles/stab"
+                    ],
+                    "damageType": "/damage_types/physical",
+                    "attackInterval": 3000000000,
+                    "maxHitpointsRatio": 5,
+                    "magicEvasion": 0.2,
+                    "armor": 40,
+                    "waterResistance": 30,
+                    "natureResistance": 30,
+                    "fireResistance": 30
+                }
+            },
+            "abilities": [
+                {
+                    "abilityHrid": "/abilities/critical_aura",
+                    "level": 1,
+                    "minDifficultyTier": 2
+                },
+                {
+                    "abilityHrid": "/abilities/precision",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/dragonbreath",
+                    "level": 1,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/puncture",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/penetrating_shot",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                }
+            ],
+            "dropTable": [
+                {
+                    "itemHrid": "/items/coin",
+                    "dropRate": 0.8,
+                    "minCount": 6250,
+                    "maxCount": 31250
+                },
+                {
+                    "itemHrid": "/items/dragon_hide",
+                    "dropRate": 1,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_scale",
+                    "dropRate": 0.12,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_claw",
+                    "dropRate": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/precision",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/puncture",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/critical_aura",
+                    "dropRate": -0.0005,
+                    "dropRatePerDifficultyTier": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ],
+            "rareDropTable": [
+                {
+                    "itemHrid": "/items/large_treasure_chest",
+                    "dropRate": 0.023564444444444447,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        },
+        "/monsters/thorn_dragon": {
+            "hrid": "/monsters/thorn_dragon",
+            "name": "Thorn Dragon",
+            "isBoss": true,
+            "isLabyrinthMonster": false,
+            "isGuildMonster": false,
+            "enrageTime": 600000000000,
+            "experience": 2625,
+            "combatDetails": {
+                "currentHitpoints": 21000,
+                "maxHitpoints": 21000,
+                "currentManapoints": 3500,
+                "maxManapoints": 3500,
+                "attackInterval": 3083700440,
+                "totalCastSpeed": 0.135,
+                "stabAccuracyRating": 280,
+                "slashAccuracyRating": 280,
+                "smashAccuracyRating": 280,
+                "rangedAccuracyRating": 280,
+                "magicAccuracyRating": 280,
+                "defensiveMaxDamage": 250,
+                "stabMaxDamage": 280,
+                "slashMaxDamage": 280,
+                "smashMaxDamage": 280,
+                "rangedMaxDamage": 10,
+                "magicMaxDamage": 260,
+                "stabEvasionRating": 250,
+                "slashEvasionRating": 250,
+                "smashEvasionRating": 250,
+                "rangedEvasionRating": 300,
+                "magicEvasionRating": 250,
+                "totalArmor": 128,
+                "totalWaterResistance": 78,
+                "totalNatureResistance": 98,
+                "totalFireResistance": 48,
+                "totalThreat": 100,
+                "combatLevel": 281,
+                "staminaLevel": 340,
+                "intelligenceLevel": 340,
+                "attackLevel": 270,
+                "meleeLevel": 270,
+                "defenseLevel": 240,
+                "rangedLevel": 0,
+                "magicLevel": 250,
+                "combatStats": {
+                    "combatStyleHrids": [
+                        "/combat_styles/smash"
+                    ],
+                    "damageType": "/damage_types/physical",
+                    "attackInterval": 3500000000,
+                    "natureAmplify": 0.2,
+                    "physicalThorns": 0.05,
+                    "elementalThorns": 0.05,
+                    "maxHitpointsRatio": 5,
+                    "rangedEvasion": 0.2,
+                    "armor": 80,
+                    "waterResistance": 30,
+                    "natureResistance": 50
+                }
+            },
+            "abilities": [
+                {
+                    "abilityHrid": "/abilities/guardian_aura",
+                    "level": 1,
+                    "minDifficultyTier": 2
+                },
+                {
+                    "abilityHrid": "/abilities/spike_shell",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/dragonbreath",
+                    "level": 1,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/toxic_pollen",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                },
+                {
+                    "abilityHrid": "/abilities/fracturing_impact",
+                    "level": 20,
+                    "minDifficultyTier": 0
+                }
+            ],
+            "dropTable": [
+                {
+                    "itemHrid": "/items/coin",
+                    "dropRate": 0.8,
+                    "minCount": 5625,
+                    "maxCount": 28125
+                },
+                {
+                    "itemHrid": "/items/dragon_hide",
+                    "dropRate": 1,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_scale",
+                    "dropRate": 0.12,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dragon_claw",
+                    "dropRate": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/spike_shell",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/toxic_pollen",
+                    "dropRate": 0.0075,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/guardian_aura",
+                    "dropRate": -0.0005,
+                    "dropRatePerDifficultyTier": 0.0005,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ],
+            "rareDropTable": [
+                {
+                    "itemHrid": "/items/large_treasure_chest",
+                    "dropRate": 0.019400277777777777,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ]
+        }
+    },
+    "dragonPlanet": {
+        "hrid": "/actions/combat/dragon_planet",
+        "function": "/action_functions/combat",
+        "type": "/action_types/combat",
+        "category": "/action_categories/combat/dragon_planet",
+        "name": "Dragon Planet",
+        "maxDifficulty": 5,
+        "levelRequirement": {
+            "skillHrid": "",
+            "level": 0
+        },
+        "baseTimeCost": 3000000000,
+        "experienceGain": {
+            "skillHrid": "",
+            "value": 0
+        },
+        "dropTable": null,
+        "essenceDropTable": null,
+        "rareDropTable": null,
+        "upgradeItemHrid": "",
+        "retainAllEnhancement": false,
+        "inputItems": null,
+        "outputItems": null,
+        "combatZoneInfo": {
+            "isDungeon": false,
+            "fightInfo": {
+                "randomSpawnInfo": {
+                    "maxSpawnCount": 3,
+                    "maxTotalStrength": 250,
+                    "spawns": [
+                        {
+                            "combatMonsterHrid": "/monsters/frostfire_dragon",
+                            "difficultyTier": 0,
+                            "rate": 1,
+                            "strength": 70
+                        },
+                        {
+                            "combatMonsterHrid": "/monsters/thorn_dragon",
+                            "difficultyTier": 0,
+                            "rate": 1,
+                            "strength": 80
+                        },
+                        {
+                            "combatMonsterHrid": "/monsters/sky_dragon",
+                            "difficultyTier": 0,
+                            "rate": 1,
+                            "strength": 100
+                        }
+                    ]
+                },
+                "bossSpawns": [
+                    {
+                        "combatMonsterHrid": "/monsters/elder_dragon",
+                        "difficultyTier": 0,
+                        "rate": 0,
+                        "strength": 0
+                    }
+                ],
+                "battlesPerBoss": 10
+            },
+            "dungeonInfo": {
+                "keyItemHrid": "",
+                "rewardDropTable": null,
+                "maxWaves": 0,
+                "randomSpawnInfoMap": null,
+                "fixedSpawnsMap": null
+            }
+        },
+        "maxPartySize": 3,
+        "buffs": null,
+        "sortIndex": 59
+    },
+    "dragonbreath": {
+        "hrid": "/abilities/dragonbreath",
+        "name": "Dragonbreath",
+        "description": "Charges up, then breathes on the targeted enemy. Hit chance and damage use the caster's Attack level against the target's Defense level, and damage is reduced by the target's Overall Resistance. Stunning or silencing the caster interrupts the charge.",
+        "isSpecialAbility": false,
+        "isCharged": true,
+        "manaCost": 100,
+        "cooldownDuration": 20000000000,
+        "castDuration": 5000000000,
+        "abilityEffects": [
+            {
+                "targetType": "enemy",
+                "effectType": "/ability_effect_types/damage",
+                "combatStyleHrid": "/combat_styles/dragonbreath",
+                "damageType": "/damage_types/dragonbreath",
+                "baseDamageFlat": 0,
+                "baseDamageFlatLevelBonus": 0,
+                "baseDamageRatio": 4,
+                "baseDamageRatioLevelBonus": 0.04,
+                "bonusAccuracyRatio": 0,
+                "bonusAccuracyRatioLevelBonus": 0,
+                "damageOverTimeRatio": 0,
+                "damageOverTimeDuration": 0,
+                "armorDamageRatio": 0,
+                "armorDamageRatioLevelBonus": 0,
+                "overallResistanceDamageRatio": 0,
+                "overallResistanceDamageRatioLevelBonus": 0,
+                "hpDrainRatio": 0,
+                "pierceChance": 0,
+                "blindChance": 0,
+                "blindDuration": 0,
+                "silenceChance": 0,
+                "silenceDuration": 0,
+                "stunChance": 0,
+                "stunDuration": 0,
+                "spendHpRatio": 0,
+                "buffs": null
+            }
+        ],
+        "defaultCombatTriggers": [
+            {
+                "dependencyHrid": "/combat_trigger_dependencies/targeted_enemy",
+                "conditionHrid": "/combat_trigger_conditions/current_hp",
+                "comparatorHrid": "/combat_trigger_comparators/greater_than_equal",
+                "value": 1
+            }
+        ],
+        "sortIndex": 58
+    },
+    "coffee": {
+        "hrid": "/items/dragon_scale_coffee",
+        "name": "Dragon Scale Coffee",
+        "description": "",
+        "categoryHrid": "/item_categories/drink",
+        "sellPrice": 200,
+        "isTradable": true,
+        "alchemyDetail": {
+            "bulkMultiplier": 1,
+            "isCoinifiable": true,
+            "decomposeItems": null,
+            "transmuteSuccessRate": 0,
+            "transmuteDropTable": null
+        },
+        "consumableDetail": {
+            "cooldownDuration": 300000000000,
+            "usableInActionTypeMap": {
+                "/action_types/combat": true
+            },
+            "hitpointRestore": 0,
+            "manapointRestore": 0,
+            "recoveryDuration": 0,
+            "buffs": [
+                {
+                    "uniqueHrid": "/buff_uniques/dragon_scale_coffee",
+                    "typeHrid": "/buff_types/dragonbreath_resistance",
+                    "ratioBoost": 0,
+                    "ratioBoostLevelBonus": 0,
+                    "flatBoost": 300,
+                    "flatBoostLevelBonus": 0,
+                    "startTime": "0001-01-01T00:00:00Z",
+                    "duration": 300000000000
+                }
+            ],
+            "defaultCombatTriggers": [
+                {
+                    "dependencyHrid": "/combat_trigger_dependencies/self",
+                    "conditionHrid": "/combat_trigger_conditions/dragon_scale_coffee",
+                    "comparatorHrid": "/combat_trigger_comparators/is_inactive",
+                    "value": 0
+                }
+            ]
+        },
+        "sortIndex": 161
+    },
+    "talismanModifiers": {
+        "/talisman_modifiers/ability_damage": {
+            "hrid": "/talisman_modifiers/ability_damage",
+            "name": "Ability Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "AbilityDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 2
+        },
+        "/talisman_modifiers/ability_haste": {
+            "hrid": "/talisman_modifiers/ability_haste",
+            "name": "Ability Haste",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "AbilityHaste"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                1,
+                1.5,
+                2,
+                2.5,
+                3,
+                4
+            ],
+            "weight": 1,
+            "sortIndex": 5
+        },
+        "/talisman_modifiers/armor": {
+            "hrid": "/talisman_modifiers/armor",
+            "name": "Armor",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Armor"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                8
+            ],
+            "weight": 1,
+            "sortIndex": 23
+        },
+        "/talisman_modifiers/armor_penetration": {
+            "hrid": "/talisman_modifiers/armor_penetration",
+            "name": "Armor Penetration",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "ArmorPenetration"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.02,
+                0.03,
+                0.04,
+                0.05,
+                0.06,
+                0.08
+            ],
+            "weight": 1,
+            "sortIndex": 9
+        },
+        "/talisman_modifiers/attack_experience": {
+            "hrid": "/talisman_modifiers/attack_experience",
+            "name": "Attack Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "AttackExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 38
+        },
+        "/talisman_modifiers/attack_speed": {
+            "hrid": "/talisman_modifiers/attack_speed",
+            "name": "Attack Speed",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "AttackSpeed"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 3
+        },
+        "/talisman_modifiers/auto_attack_damage": {
+            "hrid": "/talisman_modifiers/auto_attack_damage",
+            "name": "Auto Attack Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "AutoAttackDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 1
+        },
+        "/talisman_modifiers/cast_speed": {
+            "hrid": "/talisman_modifiers/cast_speed",
+            "name": "Cast Speed",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CastSpeed"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 4
+        },
+        "/talisman_modifiers/combat_drop_rate": {
+            "hrid": "/talisman_modifiers/combat_drop_rate",
+            "name": "Combat Drop Rate",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CombatDropRate"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 33
+        },
+        "/talisman_modifiers/combat_experience": {
+            "hrid": "/talisman_modifiers/combat_experience",
+            "name": "Combat Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CombatExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 35
+        },
+        "/talisman_modifiers/combat_rare_find": {
+            "hrid": "/talisman_modifiers/combat_rare_find",
+            "name": "Combat Rare Find",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CombatRareFind"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 1,
+            "sortIndex": 34
+        },
+        "/talisman_modifiers/consistency": {
+            "hrid": "/talisman_modifiers/consistency",
+            "name": "Consistency",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Consistency"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 0.1,
+            "sortIndex": 48
+        },
+        "/talisman_modifiers/critical_damage": {
+            "hrid": "/talisman_modifiers/critical_damage",
+            "name": "Critical Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CriticalDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 7
+        },
+        "/talisman_modifiers/critical_rate": {
+            "hrid": "/talisman_modifiers/critical_rate",
+            "name": "Critical Rate",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "CriticalRate"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.006,
+                0.009,
+                0.012,
+                0.015,
+                0.018,
+                0.024
+            ],
+            "weight": 1,
+            "sortIndex": 6
+        },
+        "/talisman_modifiers/damage_taken": {
+            "hrid": "/talisman_modifiers/damage_taken",
+            "name": "Damage Taken",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "DamageTaken"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                -0.005,
+                -0.0075,
+                -0.01,
+                -0.0125,
+                -0.015,
+                -0.02
+            ],
+            "weight": 1,
+            "sortIndex": 24
+        },
+        "/talisman_modifiers/defense_experience": {
+            "hrid": "/talisman_modifiers/defense_experience",
+            "name": "Defense Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "DefenseExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 39
+        },
+        "/talisman_modifiers/defensive_damage": {
+            "hrid": "/talisman_modifiers/defensive_damage",
+            "name": "Defensive Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "DefensiveDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 1,
+            "sortIndex": 16
+        },
+        "/talisman_modifiers/echo": {
+            "hrid": "/talisman_modifiers/echo",
+            "name": "Echo",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Echo"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 0.1,
+            "sortIndex": 45
+        },
+        "/talisman_modifiers/elemental_amplify": {
+            "hrid": "/talisman_modifiers/elemental_amplify",
+            "name": "Elemental Amplify",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "WaterAmplify",
+                "NatureAmplify",
+                "FireAmplify"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.02,
+                0.03,
+                0.04,
+                0.05,
+                0.06,
+                0.08
+            ],
+            "weight": 1,
+            "sortIndex": 18
+        },
+        "/talisman_modifiers/elemental_penetration": {
+            "hrid": "/talisman_modifiers/elemental_penetration",
+            "name": "Elemental Penetration",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "WaterPenetration",
+                "NaturePenetration",
+                "FirePenetration"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.02,
+                0.03,
+                0.04,
+                0.05,
+                0.06,
+                0.08
+            ],
+            "weight": 1,
+            "sortIndex": 19
+        },
+        "/talisman_modifiers/elemental_resistance": {
+            "hrid": "/talisman_modifiers/elemental_resistance",
+            "name": "Elemental Resistance",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "WaterResistance",
+                "NatureResistance",
+                "FireResistance"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                8
+            ],
+            "weight": 1,
+            "sortIndex": 31
+        },
+        "/talisman_modifiers/fortify": {
+            "hrid": "/talisman_modifiers/fortify",
+            "name": "Fortify",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Fortify"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 0.1,
+            "sortIndex": 47
+        },
+        "/talisman_modifiers/healing_amplify": {
+            "hrid": "/talisman_modifiers/healing_amplify",
+            "name": "Healing Amplify",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "HealingAmplify"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 8
+        },
+        "/talisman_modifiers/hp_regen": {
+            "hrid": "/talisman_modifiers/hp_regen",
+            "name": "HP Regen",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "HpRegenPer10"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.0003,
+                0.00045,
+                0.0006,
+                0.00075,
+                0.0009,
+                0.0012
+            ],
+            "weight": 1,
+            "sortIndex": 26
+        },
+        "/talisman_modifiers/intelligence_experience": {
+            "hrid": "/talisman_modifiers/intelligence_experience",
+            "name": "Intelligence Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "IntelligenceExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 37
+        },
+        "/talisman_modifiers/magic_accuracy": {
+            "hrid": "/talisman_modifiers/magic_accuracy",
+            "name": "Magic Accuracy",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MagicAccuracy"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 12
+        },
+        "/talisman_modifiers/magic_damage": {
+            "hrid": "/talisman_modifiers/magic_damage",
+            "name": "Magic Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MagicDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 1,
+            "sortIndex": 15
+        },
+        "/talisman_modifiers/magic_evasion": {
+            "hrid": "/talisman_modifiers/magic_evasion",
+            "name": "Magic Evasion",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MagicEvasion"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 30
+        },
+        "/talisman_modifiers/magic_experience": {
+            "hrid": "/talisman_modifiers/magic_experience",
+            "name": "Magic Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MagicExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 42
+        },
+        "/talisman_modifiers/max_hitpoints": {
+            "hrid": "/talisman_modifiers/max_hitpoints",
+            "name": "Max HP",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MaxHitpoints"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                20,
+                30,
+                40,
+                50,
+                60,
+                80
+            ],
+            "weight": 1,
+            "sortIndex": 21
+        },
+        "/talisman_modifiers/max_manapoints": {
+            "hrid": "/talisman_modifiers/max_manapoints",
+            "name": "Max MP",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MaxManapoints"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                20,
+                30,
+                40,
+                50,
+                60,
+                80
+            ],
+            "weight": 1,
+            "sortIndex": 22
+        },
+        "/talisman_modifiers/melee_accuracy": {
+            "hrid": "/talisman_modifiers/melee_accuracy",
+            "name": "Melee Accuracy",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "StabAccuracy",
+                "SlashAccuracy",
+                "SmashAccuracy"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 10
+        },
+        "/talisman_modifiers/melee_damage": {
+            "hrid": "/talisman_modifiers/melee_damage",
+            "name": "Melee Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "StabDamage",
+                "SlashDamage",
+                "SmashDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 1,
+            "sortIndex": 13
+        },
+        "/talisman_modifiers/melee_evasion": {
+            "hrid": "/talisman_modifiers/melee_evasion",
+            "name": "Melee Evasion",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "StabEvasion",
+                "SlashEvasion",
+                "SmashEvasion"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 28
+        },
+        "/talisman_modifiers/melee_experience": {
+            "hrid": "/talisman_modifiers/melee_experience",
+            "name": "Melee Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MeleeExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 40
+        },
+        "/talisman_modifiers/mp_regen": {
+            "hrid": "/talisman_modifiers/mp_regen",
+            "name": "MP Regen",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "MpRegenPer10"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.0003,
+                0.00045,
+                0.0006,
+                0.00075,
+                0.0009,
+                0.0012
+            ],
+            "weight": 1,
+            "sortIndex": 27
+        },
+        "/talisman_modifiers/overkill": {
+            "hrid": "/talisman_modifiers/overkill",
+            "name": "Overkill",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Overkill"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.1,
+                0.15,
+                0.2,
+                0.25,
+                0.3,
+                0.4
+            ],
+            "weight": 0.1,
+            "sortIndex": 44
+        },
+        "/talisman_modifiers/physical_amplify": {
+            "hrid": "/talisman_modifiers/physical_amplify",
+            "name": "Physical Amplify",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "PhysicalAmplify"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.01,
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.04
+            ],
+            "weight": 1,
+            "sortIndex": 17
+        },
+        "/talisman_modifiers/ranged_accuracy": {
+            "hrid": "/talisman_modifiers/ranged_accuracy",
+            "name": "Ranged Accuracy",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "RangedAccuracy"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 11
+        },
+        "/talisman_modifiers/ranged_damage": {
+            "hrid": "/talisman_modifiers/ranged_damage",
+            "name": "Ranged Damage",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "RangedDamage"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.03,
+                0.045,
+                0.06,
+                0.075,
+                0.09,
+                0.12
+            ],
+            "weight": 1,
+            "sortIndex": 14
+        },
+        "/talisman_modifiers/ranged_evasion": {
+            "hrid": "/talisman_modifiers/ranged_evasion",
+            "name": "Ranged Evasion",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "RangedEvasion"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.08,
+                0.12,
+                0.16,
+                0.2,
+                0.24,
+                0.32
+            ],
+            "weight": 1,
+            "sortIndex": 29
+        },
+        "/talisman_modifiers/ranged_experience": {
+            "hrid": "/talisman_modifiers/ranged_experience",
+            "name": "Ranged Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "RangedExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 41
+        },
+        "/talisman_modifiers/shatter": {
+            "hrid": "/talisman_modifiers/shatter",
+            "name": "Shatter",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Shatter"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.04,
+                0.06,
+                0.08,
+                0.1,
+                0.12,
+                0.16
+            ],
+            "weight": 0.1,
+            "sortIndex": 46
+        },
+        "/talisman_modifiers/smite": {
+            "hrid": "/talisman_modifiers/smite",
+            "name": "Smite",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/special",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Smite"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.02,
+                0.03,
+                0.04,
+                0.05,
+                0.06,
+                0.08
+            ],
+            "weight": 0.1,
+            "sortIndex": 43
+        },
+        "/talisman_modifiers/stamina_experience": {
+            "hrid": "/talisman_modifiers/stamina_experience",
+            "name": "Stamina Experience",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/utility",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "StaminaExperience"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.015,
+                0.0225,
+                0.03,
+                0.0375,
+                0.045,
+                0.06
+            ],
+            "weight": 1,
+            "sortIndex": 36
+        },
+        "/talisman_modifiers/tenacity": {
+            "hrid": "/talisman_modifiers/tenacity",
+            "name": "Tenacity",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/universal",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Tenacity"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                6,
+                9,
+                12,
+                15,
+                18,
+                24
+            ],
+            "weight": 1,
+            "sortIndex": 25
+        },
+        "/talisman_modifiers/thorns": {
+            "hrid": "/talisman_modifiers/thorns",
+            "name": "Thorns",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/offense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "PhysicalThorns",
+                "ElementalThorns"
+            ],
+            "isPercent": true,
+            "gradeValues": [
+                0.005,
+                0.0075,
+                0.01,
+                0.0125,
+                0.015,
+                0.02
+            ],
+            "weight": 1,
+            "sortIndex": 20
+        },
+        "/talisman_modifiers/threat": {
+            "hrid": "/talisman_modifiers/threat",
+            "name": "Threat",
+            "talismanTypeHrid": "/talisman_types/combat",
+            "groupHrid": "/talisman_modifier_groups/defense",
+            "scopeHrid": "/talisman_modifier_scopes/specific",
+            "targetHrid": "/talisman_modifier_targets/combat_stat",
+            "keys": [
+                "Threat"
+            ],
+            "isPercent": false,
+            "gradeValues": [
+                4,
+                6,
+                8,
+                10,
+                12,
+                16
+            ],
+            "weight": 1,
+            "sortIndex": 32
+        }
+    },
+    "implementation": {
+        "engine": "Production uses the existing Rust/WASM worker. The explicit test-server profile routes through rustWorker.js to the experimental JavaScript worker, with distinct execution metadata; no silent fallback or test definitions in the production WASM dataset.",
+        "implemented": [
+            "Separate production/test data profile; persistent page-top switch",
+            "Dragon Planet and three solo actions; all four dragons marked bosses",
+            "Tier HP/XP/drops and first cooldown ranges",
+            "Dragonbreath damage, charging condition and stun/silence cancellation",
+            "Dragon Scale Coffee resistance",
+            "Provoke expose and damage-scaled Shield Bash buffs",
+            "Reflected damage amplification/penetration/critical hits",
+            "Bulwark defense experience removed",
+            "Separate test simulation history groups and export metadata",
+            "Live profile switching without page reload; per-profile team drafts",
+            "Combat talisman belts, enhancement power, 1-3 slots and 1-4 graded modifiers; team/equipment-set import/export",
+            "Talisman base stats plus Smite, Shatter, Overkill, Echo, Fortify and Consistency in the experimental test JS engine"
+        ],
+        "notImplemented": [
+            "New guild trial zones",
+            "Profession challenge success/XP updates"
+        ],
+        "assumptionsToValidateAgainstServer": [
+            "Interrupted charged skills retain the existing simulator cast-completion cooldown and mana model; no damage/MP use occurs on cancellation.",
+            "Charged abilities use a fixed charge duration, unaffected by cast speed.",
+            "Fortify refreshes the combined stack duration to five seconds on each hit.",
+            "Echo repeats only direct damage/healing at half strength, without repeated buffs, damage-over-time or control effects.",
+            "Overkill is consumed by the first successful direct hit of a subsequent attack, not by further targets in the killing attack; reflected kills do not store Overkill."
+        ],
+        "capturedSmiteRule": {
+            "gradeValues": [
+                0.02,
+                0.03,
+                0.04,
+                0.05,
+                0.06,
+                0.08
+            ],
+            "healthThreshold": 10000,
+            "scale": "min(1,target.maxHitpoints/10000)",
+            "appliesToReflections": true
+        },
+        "migration": {
+            "targetBranch": "codex/temporary-simulation-export",
+            "baseCommit": "6e73c7d",
+            "oldWorktreePreserved": true,
+            "validation": {
+                "unit": 103,
+                "testServerAndRouting": 11,
+                "combat": 15,
+                "wasmLifecycleAndPool": 7,
+                "productionBuild": true,
+                "browserProduction": true,
+                "browserDragonPlanet": true
+            }
+        }
+    }
+}

@@ -222,7 +222,7 @@ export function getSimulationHistoryMapDescriptor(simResult) {
     if (simResult?.isLabyrinth) {
         const mapHrid = simResult.labyrinthName ?? "unknown";
         return {
-            mapKey: `labyrinth:${mapHrid}`,
+            mapKey: `${simResult?.testServer ? "test:" : ""}labyrinth:${mapHrid}`,
             mapType: "labyrinth",
             mapHrid,
             difficulty: toFiniteNumber(simResult.roomLevel),
@@ -232,7 +232,7 @@ export function getSimulationHistoryMapDescriptor(simResult) {
     const mapHrid = simResult?.zoneName ?? "unknown";
     const mapType = simResult?.isDungeon ? "dungeon" : "zone";
     return {
-        mapKey: `${mapType}:${mapHrid}`,
+        mapKey: `${simResult?.testServer ? "test:" : ""}${mapType}:${mapHrid}`,
         mapType,
         mapHrid,
         difficulty: toFiniteNumber(simResult?.difficultyTier),
@@ -363,6 +363,7 @@ export function buildSimulationHistoryRecord({
         createdAt: completedAt,
         startedAt,
         ...map,
+        testServer: simResult?.testServer === true,
         simulationHours: roundNumber(simulatedHours),
         teamSnapshot,
         playerNames: historyPlayers.map((playerEntry) => playerEntry.name),

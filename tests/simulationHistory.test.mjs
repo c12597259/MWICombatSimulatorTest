@@ -290,3 +290,12 @@ test("reports the serialized history size", () => {
     assert.equal(summary.count, 2);
     assert.ok(summary.bytes > 0);
 });
+
+
+test("keeps test server records separate from production records for the same map", () => {
+    const production = getSimulationHistoryMapDescriptor(createSimResult());
+    const testServer = getSimulationHistoryMapDescriptor({ ...createSimResult(), testServer: true });
+    assert.equal(testServer.mapKey, `test:${production.mapKey}`);
+    assert.equal(testServer.mapHrid, production.mapHrid);
+    assert.equal(compareSimulationHistoryRecords(production, testServer).sameMap, false);
+});

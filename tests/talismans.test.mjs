@@ -1,0 +1,177 @@
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url), webpack = require('webpack');
+const root = fileURLToPath(new URL('../', import.meta.url));
+await new Promise((resolve, reject) => {
+    const compiler = webpack({ mode: 'development', target: 'node', devtool: false,
+        context: root, entry: './bench/testExports.js',
+        output: { path: root + '.bench', filename: 'talisman-tests.cjs', library: { type: 'commonjs2' } } });
+    compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors()
+        ? reject(error || new Error(stats.toString({ all: false, errors: true }))) : resolve()));
+});
+const { Player, Monster, Ability, CombatUtilities, CombatSimulator, setCombatDataProfile,
+    normalizeTalismans, calculateTalismanStats, talismanBeltDetails, parsePlayerJson } = require(root + '.bench/talisman-tests.cjs');
+const random = Math.random;
+afterEach(() => { Math.random = random; setCombatDataProfile(false); });
+const stone = (...names) => names.map(hrid => ({ hrid: `/talisman_modifiers/${hrid}`, grade: 6 }));
+const config = (modifiers, belt = 'large', level = 0) => ({ belt: { hrid: `/items/${belt}_talisman_belt`, enhancementLevel: level },
+    slots: [1, 2, 3].map(slotIndex => ({ slotIndex, modifiers })) });
+const close = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-9, `${value} != ${expected}`);
+function fighters() {
+    setCombatDataProfile(true); Math.random = () => 0.5;
+    const source = new Player(); source.reset();
+    const target = new Monster('/monsters/fly'); target.reset();
+    source.combatDetails.smashMaxDamage = 100;
+    source.combatDetails.smashAccuracyRating = 10000;
+    target.combatDetails.smashEvasionRating = 1;
+    target.combatDetails.maxHitpoints = target.combatDetails.currentHitpoints = 10000;
+    target.combatDetails.totalArmor = 0;
+    source.combatDetails.combatStats.consistency = 1;
+    return { source, target };
+}
+
+test('belt slots, enhancement power and multi-key modifiers use the captured definitions', () => {
+    const large = config(stone('attack_speed', 'elemental_resistance'));
+    close(calculateTalismanStats(large).attackSpeed, 3 * 0.04 * 1.2);
+    close(calculateTalismanStats(large).waterResistance, 3 * 8 * 1.2);
+    close(calculateTalismanStats(large).natureResistance, 3 * 8 * 1.2);
+    const small = calculateTalismanStats(config(stone('attack_speed'), 'small'));
+    close(small.attackSpeed, 0.04 * 1.1);
+    assert.ok(talismanBeltDetails(config([], 'large', 20)).power > 0.2);
+    assert.deepEqual(calculateTalismanStats({ ...large, belt: {} }), {});
+});
+
+test('normalization imports slotted game stones and belt; ignores inventory and profession stones', () => {
+    const raw = { player: { equipment: [{ itemLocationHrid: '/item_locations/belt', itemHrid: '/items/medium_talisman_belt', enhancementLevel: 10 }] },
+        characterTalismans: [
+            { slotIndex: 0, modifiers: stone('smite') },
+            { slotIndex: 1, modifiers: [...stone('magic_damage'), ...stone('magic_damage')] },
+            { slotIndex: 2, talismanTypeHrid: '/talisman_types/skilling', modifiers: stone('attack_speed') },
+        ] };
+    const value = normalizeTalismans(raw);
+    assert.equal(value.belt.enhancementLevel, 10);
+    assert.equal(value.slots[0].modifiers.length, 1);
+    assert.equal(value.slots[1].modifiers.length, 0);
+    assert.equal(calculateTalismanStats(raw).smite, undefined);
+    assert.deepEqual(normalizeTalismans(JSON.parse(JSON.stringify(value))), value);
+});
+
+test('recalculation and profile switching do not accumulate modifiers or retain disabled effects', () => {
+    setCombatDataProfile(true);
+    const player = new Player(); player.talismans = config(stone('attack_speed', 'damage_taken', 'magic_damage', 'smite'));
+    player.reset();
+    const expected = structuredClone(player.combatDetails);
+    for (let i = 0; i < 10; i++) { player.updateCombatDetails(); assert.deepEqual(player.combatDetails, expected); }
+    close(player.combatDetails.combatStats.damageTaken, -0.02 * 1.2 * 3);
+    assert.ok(player.combatDetails.combatStats.smite > 0);
+    setCombatDataProfile(false); player.updateCombatDetails();
+    assert.equal(player.combatDetails.combatStats.smite, 0);
+    assert.equal(player.combatDetails.combatStats.attackSpeed, 0);
+    assert.equal(player.combatDetails.combatStats.damageTaken, 0);
+    setCombatDataProfile(true); player.updateCombatDetails();
+    close(player.combatDetails.combatStats.attackSpeed, 3 * 0.04 * 1.2);
+});
+
+test('full loadout import and DTO reconstruction retain equipped talismans', () => {
+    setCombatDataProfile(true);
+    const raw = { player: { staminaLevel: 100, intelligenceLevel: 100, attackLevel: 100, meleeLevel: 100,
+        defenseLevel: 100, rangedLevel: 100, magicLevel: 100, equipment: [] },
+        food: { '/action_types/combat': [] }, drinks: { '/action_types/combat': [] }, abilities: [],
+        triggerMap: {}, achievements: {}, houseRooms: {}, talismans: config(stone('attack_speed')) };
+    const player = parsePlayerJson(raw, 'player1');
+    close(player.combatDetails.combatStats.attackSpeed, 3 * 0.04 * 1.2);
+    const dto = structuredClone(player); dto.houseRooms = {};
+    const copy = Player.createFromDTO(dto); copy.reset();
+    close(copy.combatDetails.combatStats.attackSpeed, player.combatDetails.combatStats.attackSpeed);
+    assert.deepEqual(copy.talismans, player.talismans);
+});
+
+test('consistency raises auto-attack minimum and Smite scales with target max HP', () => {
+    const { source, target } = fighters();
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 100);
+    source.combatDetails.combatStats.smite = 0.2;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 120);
+    target.combatDetails.maxHitpoints = 5000;
+    close(CombatUtilities.processAttack(source, target).damageDone, 111); // JS ceil(110.00000000000001)
+});
+
+test('Shatter increases penetration only on critical hits', () => {
+    const { source, target } = fighters();
+    source.combatDetails.combatStats.shatter = 1;
+    target.combatDetails.totalArmor = 100;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 50);
+    source.combatDetails.combatStats.criticalRate = 1;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 67);
+});
+
+test('Overkill is stored through a miss and consumed by the next direct attack, not another AoE target', () => {
+    const { source, target } = fighters();
+    source.combatDetails.combatStats.overkill = 0.5;
+    source.currentAttackToken = {};
+    target.combatDetails.currentHitpoints = 50;
+    CombatUtilities.processAttack(source, target);
+    assert.equal(source.overkillDamage, 25);
+    target.combatDetails.currentHitpoints = 1000;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 100);
+    assert.equal(source.overkillDamage, 25);
+    source.currentAttackToken = {};
+    target.combatDetails.smashEvasionRating = 1e9;
+    assert.equal(CombatUtilities.processAttack(source, target).didHit, false);
+    assert.equal(source.overkillDamage, 25);
+    target.combatDetails.smashEvasionRating = 1;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 125);
+    assert.equal(source.overkillDamage, 0);
+});
+
+test('Fortify stacks up to four, refreshes, and expires after five seconds', () => {
+    const { source, target } = fighters();
+    target.combatDetails.combatStats.fortify = 0.1;
+    // The base monster has no talismans; give it a persistent test buff through a Player instead.
+    const defender = new Player(); defender.talismans = config(stone('fortify')); defender.reset();
+    defender.combatDetails.currentHitpoints = 1e6;
+    const sim = new CombatSimulator([defender], null, null); sim.reset(); sim.enemies = [source];
+    for (let i = 0; i < 6; i++) sim.processAttack(source, defender);
+    const buff = defender.combatBuffs['/buff_uniques/talisman_fortify_armor'];
+    assert.equal(buff.stacks, 4);
+    close(buff.ratioBoost, 0.04 * 1.2 * 3 * 4);
+    defender.removeExpiredBuffs(5e9);
+    assert.equal(defender.combatBuffs['/buff_uniques/talisman_fortify_armor'], undefined);
+});
+
+test('Echo repeats damage at half strength without a second mana charge or cooldown use', () => {
+    const run = echo => {
+        const { source, target } = fighters();
+        source.combatDetails.currentManapoints = 1000;
+        source.combatDetails.combatStats.echo = echo;
+        const ability = new Ability('/abilities/fireball');
+        const sim = new CombatSimulator([source], null, null); sim.reset(); sim.enemies = [target];
+        const before = target.combatDetails.currentHitpoints;
+        sim.tryUseAbility(source, ability);
+        return { damage: before - target.combatDetails.currentHitpoints, mana: source.combatDetails.currentManapoints, used: ability.lastUsed };
+    };
+    const normal = run(0), echoed = run(1);
+    assert.ok(echoed.damage >= normal.damage * 1.5 - 2 && echoed.damage <= normal.damage * 1.5 + 2);
+    assert.equal(echoed.mana, normal.mana);
+    assert.equal(echoed.used, normal.used);
+});
+
+const switchSource = await readFile(new URL('../src/combatProfileSwitch.js', import.meta.url), 'utf8');
+const { createCombatProfileSwitch } = await import(`data:text/javascript;base64,${Buffer.from(switchSource).toString('base64')}`);
+test('in-page profile switching preserves independent team drafts and rolls back failed refreshes', () => {
+    let enabled = false, team = { players: { 1: 'original' } }, refreshes = 0, clears = 0, fail = false;
+    const memory = new Map();
+    const storage = { getItem: key => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) };
+    const change = createCombatProfileSwitch({ isEnabled: () => enabled, setProfile: value => enabled = value,
+        captureTeam: () => structuredClone(team), restoreTeam: draft => team = draft,
+        refreshOptions: () => { refreshes++; if (fail) { fail = false; throw Error('refresh'); } },
+        clearResults: () => clears++, stopSimulation() {}, storage, preferences: storage });
+    change(true); team.players[1] = 'test-edited';
+    change(false); assert.equal(team.players[1], 'original');
+    change(true); assert.equal(team.players[1], 'test-edited');
+    fail = true; assert.throws(() => change(false), /refresh/);
+    assert.equal(enabled, true); assert.equal(team.players[1], 'test-edited');
+    assert.equal(clears, 3); assert.equal(refreshes, 5);
+});

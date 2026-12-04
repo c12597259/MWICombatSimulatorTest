@@ -1,0 +1,178 @@
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const webpack = require('webpack');
+const root = fileURLToPath(new URL('../', import.meta.url));
+await new Promise((resolve, reject) => {
+    const compiler = webpack({ mode: 'development', target: 'node', devtool: false,
+        context: root, entry: './bench/testExports.js',
+        output: { path: root + '.bench', filename: 'test-server-tests.cjs', library: { type: 'commonjs2' } } });
+    compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors()
+        ? reject(error || new Error(stats.toString({ all: false, errors: true }))) : resolve()));
+});
+const { Player, Monster, Ability, Consumable, Trigger, CombatSimulator, CombatUtilities, Zone,
+    actionDetailMap, combatMonsterDetailMap, getSelectableCombatZones, setCombatDataProfile,
+    monsterExperienceMultiplier, monsterDropMultiplier, firstMonsterAbilityDelay } = require(root + '.bench/test-server-tests.cjs');
+globalThis.CustomEvent ??= class CustomEvent extends Event {
+    constructor(type, options) { super(type); this.detail = options.detail; }
+};
+const originalRandom = Math.random;
+afterEach(() => { setCombatDataProfile(false); Math.random = originalRandom; });
+
+test('profiles switch all maps and restore production without mutating base data', () => {
+    const baseline = JSON.stringify(actionDetailMap);
+    assert.equal(getSelectableCombatZones(actionDetailMap).length, 11);
+    setCombatDataProfile(true);
+    assert.equal(getSelectableCombatZones(actionDetailMap).length, 12);
+    assert.equal(getSelectableCombatZones(actionDetailMap, true).length, 59);
+    const zone = new Zone('/actions/combat/dragon_planet', 0);
+    for (let i = 1; i <= 20; i++) {
+        const encounter = zone.getRandomEncounter();
+        if (i % 10 === 0) assert.deepEqual(encounter.map(m => m.hrid), ['/monsters/elder_dragon']);
+        else assert.ok(encounter.every(m => m.isBoss && m.hrid !== '/monsters/elder_dragon'));
+    }
+    setCombatDataProfile(false);
+    assert.equal(JSON.stringify(actionDetailMap), baseline);
+    assert.throws(() => new Monster('/monsters/elder_dragon'), /No monster/);
+});
+
+test('tier HP and experience use exact formulas; non-stamina levels keep existing growth', () => {
+    const old = new Monster('/monsters/fly', 5); old.updateCombatDetails();
+    setCombatDataProfile(true);
+    assert.deepEqual([1, 2, 3, 4, 5].map(monsterExperienceMultiplier), [1.5, 2.25, 3.25, 4.5, 6]);
+    assert.equal(monsterDropMultiplier(5), 2);
+    const current = new Monster('/monsters/fly', 5); current.updateCombatDetails();
+    const raw = combatMonsterDetailMap['/monsters/fly'];
+    assert.equal(current.staminaLevel, 3.5 * (raw.combatDetails.staminaLevel + 100));
+    assert.equal(current.experience, 6 * (raw.experience + 25));
+    assert.equal(current.attackLevel, old.attackLevel);
+    assert.equal(current.defenseLevel, old.defenseLevel);
+    const dragon = new Monster('/monsters/frostfire_dragon'); dragon.updateCombatDetails();
+    assert.equal(dragon.combatDetails.maxHitpoints, 20100);
+    const elder = new Monster('/monsters/elder_dragon'); elder.updateCombatDetails();
+    assert.equal(elder.combatDetails.maxHitpoints, 90000);
+});
+
+test('first ability timing covers normal, aura and exceptional skills', () => {
+    setCombatDataProfile(true);
+    assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 0), 0.3);
+    assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 1), 0.7);
+    for (const name of ['fierce_aura', 'insanity', 'invincible', 'promote', 'revive']) {
+        assert.equal(firstMonsterAbilityDelay(`/abilities/${name}`, 0), 0.1);
+        assert.equal(firstMonsterAbilityDelay(`/abilities/${name}`, 1), 0.4);
+    }
+    setCombatDataProfile(false);
+    assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 1), 1);
+});
+
+test('Dragonbreath uses attack and defense with overall and coffee resistance', () => {
+    setCombatDataProfile(true);
+    const source = new Monster('/monsters/frostfire_dragon'); source.reset();
+    const target = new Player(); target.reset();
+    const effect = new Ability('/abilities/dragonbreath').abilityEffects[0];
+    Math.random = () => 0.5;
+    target.combatDetails.currentHitpoints = 1e6;
+    const normal = CombatUtilities.processAttack(source, target, effect).damageDone;
+    target.combatDetails.currentHitpoints = 1e6;
+    target.combatDetails.combatStats.dragonbreathResistance = 300;
+    const reduced = CombatUtilities.processAttack(source, target, effect).damageDone;
+    assert.ok(normal > 0 && reduced > 0 && reduced < normal / 3);
+    const drink = new Consumable('/items/dragon_scale_coffee');
+    const sim = new CombatSimulator([target], null, null);
+    sim.tryUseConsumable(target, drink);
+    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 300);
+    target.updateCombatDetails();
+    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 300);
+});
+
+test('charged skills use five seconds and expose charging status until completion', () => {
+    setCombatDataProfile(true);
+    const source = new Monster('/monsters/frostfire_dragon'); source.reset();
+    const player = new Player(); player.reset();
+    const breath = new Ability('/abilities/dragonbreath'); source.abilities = [breath];
+    const sim = new CombatSimulator([player], null, null); sim.enemies = [source]; sim.reset();
+    sim.addNextAttackEvent(source);
+    const queued = sim.eventQueue.getMatching(e => e.ability === breath);
+    assert.equal(queued.time, 5e9);
+    const trigger = new Trigger('/combat_trigger_dependencies/targeted_enemy', '/combat_trigger_conditions/charging_status', '/combat_trigger_comparators/is_active');
+    assert.equal(trigger.isActive(player, source, [player], [source], 1e9), true);
+    assert.equal(trigger.isActive(player, source, [player], [source], 5e9), false);
+    source.clearCCs();
+    assert.equal(trigger.isActive(player, source, [player], [source], 1e9), false);
+});
+
+test('Shield Bash grants damage-scaled armor and resistances for ten seconds', () => {
+    setCombatDataProfile(true); Math.random = () => 0.5;
+    const player = new Player(); player.attackLevel = 300; player.meleeLevel = 300; player.intelligenceLevel = 100; player.reset();
+    const enemy = new Monster('/monsters/frostfire_dragon'); enemy.reset();
+    const sim = new CombatSimulator([player], null, null); sim.enemies = [enemy]; sim.reset();
+    const ability = new Ability('/abilities/shield_bash', 20);
+    const before = enemy.combatDetails.currentHitpoints;
+    sim.tryUseAbility(player, ability);
+    const damage = before - enemy.combatDetails.currentHitpoints;
+    assert.ok(damage > 0);
+    const buff = player.combatBuffs['/buff_uniques/shield_bash_armor'];
+    assert.equal(buff.flatBoost, damage * 0.2);
+    assert.equal(buff.duration, 10e9);
+    player.removeExpiredBuffs(10e9);
+    assert.equal(player.combatBuffs['/buff_uniques/shield_bash_armor'], undefined);
+});
+
+test('stun and silence cancel charged damage and clear charging triggers', () => {
+    setCombatDataProfile(true); Math.random = () => 0;
+    for (const status of ['stun', 'silence']) {
+        const dragon = new Monster('/monsters/frostfire_dragon'); dragon.reset();
+        const player = new Player(); player.attackLevel = 300; player.intelligenceLevel = 100; player.reset();
+        const breath = new Ability('/abilities/dragonbreath'); dragon.abilities = [breath];
+        const sim = new CombatSimulator([player], null, null); sim.reset(); sim.enemies = [dragon];
+        sim.addNextAttackEvent(dragon);
+        assert.ok(sim.eventQueue.getMatching(e => e.ability === breath));
+        const ability = new Ability('/abilities/ice_spear');
+        const effect = { ...ability.abilityEffects[0], damageFlat: 0, damageRatio: 0,
+            stunChance: status === 'stun' ? 1 : 0, stunDuration: 1e9,
+            silenceChance: status === 'silence' ? 1 : 0, silenceDuration: 1e9 };
+        sim.processAbilityDamageEffect(player, ability, effect);
+        assert.equal(dragon.isCharging, false);
+        assert.equal(sim.eventQueue.getMatching(e => e.ability === breath), null);
+    }
+});
+
+test('Provoke applies capped expose for six seconds to the attacking enemy', () => {
+    setCombatDataProfile(true); Math.random = () => 0.5;
+    const player = new Player(); player.attackLevel = 300; player.meleeLevel = 300; player.intelligenceLevel = 100; player.reset();
+    const enemy = new Monster('/monsters/frostfire_dragon'); enemy.reset();
+    const sim = new CombatSimulator([player], null, null); sim.enemies = [enemy]; sim.reset();
+    sim.tryUseAbility(player, new Ability('/abilities/provoke', 100));
+    player.combatDetails.totalArmor = 10000;
+    sim.processAttack(enemy, player);
+    const buff = enemy.combatBuffs['/buff_uniques/provoke_exposed_armor'];
+    assert.equal(buff.ratioBoost, -0.5);
+    enemy.removeExpiredBuffs(6e9);
+    assert.equal(enemy.combatBuffs['/buff_uniques/provoke_exposed_armor'], undefined);
+});
+
+test('reflection gets owner amplification and critical damage only in test mode', () => {
+    const player = new Player(); player.reset();
+    player.combatDetails.combatStats.physicalAmplify = 1;
+    player.combatDetails.combatStats.criticalRate = 1;
+    player.combatDetails.combatStats.criticalDamage = 0.5;
+    setCombatDataProfile(true);
+    assert.equal(CombatUtilities.rollReflectedDamage(player, '/damage_types/physical', 10, 100), 300);
+    setCombatDataProfile(false);
+    Math.random = () => 0.5;
+    assert.ok(CombatUtilities.rollReflectedDamage(player, '/damage_types/physical', 10, 100) <= 100);
+});
+
+test('Dragon Planet runs end to end and labels the result with its profile', async () => {
+    setCombatDataProfile(true);
+    const player = new Player(); player.hrid = 'player1';
+    for (const key of ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic']) player[`${key}Level`] = 200;
+    player.drinks = [new Consumable('/items/dragon_scale_coffee')];
+    const sim = new CombatSimulator([player], new Zone('/actions/combat/dragon_planet', 1), null);
+    const result = await sim.simulate(300e9);
+    assert.equal(result.testServer, true);
+    assert.ok(result.simulatedTime >= 300e9);
+    assert.ok(result.attacks['/monsters/frostfire_dragon'] || result.attacks['/monsters/sky_dragon'] || result.attacks['/monsters/thorn_dragon']);
+});

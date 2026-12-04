@@ -5,3 +5,13 @@ export { default as EventQueue } from "../src/combatsimulator/events/eventQueue.
 export { default as CombatSimulator } from "../src/combatsimulator/combatSimulator.js";
 export { default as Zone } from "../src/combatsimulator/zone.js";
 export { default as parsePlayerJson } from "../src/parsePlayerJson.js";
+export { default as Ability } from "../src/combatsimulator/ability.js";
+export { default as Consumable } from "../src/combatsimulator/consumable.js";
+export { default as Trigger } from "../src/combatsimulator/trigger.js";
+export { default as CombatUtilities } from "../src/combatsimulator/combatUtilities.js";
+export { default as actionDetailMap } from "../src/combatsimulator/data/actionDetailMap.json";
+export { default as combatMonsterDetailMap } from "../src/combatsimulator/data/combatMonsterDetailMap.json";
+export { setCombatDataProfile } from "../src/combatsimulator/combatDataProfile.js";
+export * from "../src/combatsimulator/combatRules.js";
+export * from "../src/zoneSelection.js";
+export * from "../src/talismans.js";

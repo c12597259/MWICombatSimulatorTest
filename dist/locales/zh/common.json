@@ -58,7 +58,10 @@
             "current": "当前",
             "change": "变化"
         },
+        "talismanSlot": "符石 {{slot}}",
+        "talismanBelt": "符石腰带",
         "sections": {
+            "talismans": "符石",
             "team": "队伍成员",
             "levels": "人物属性等级",
             "equipment": "装备与强化",
@@ -587,5 +590,11 @@
         "water": "水法",
         "fire": "火法",
         "nature": "自然法"
+    },
+    "testServer": {
+        "overallResistance": "综合抗性",
+        "historyMismatch": "请先将页面顶部的测试服数据开关切换到与该记录一致，再导入队伍。",
+        "enable": "启用测试服数据（JS 实验核心）",
+        "scope": "巨龙关卡、龙息与咖啡、坦克、阶级规则及战斗符石；使用 JS 实验核心，切换无需刷新。"
     }
 }

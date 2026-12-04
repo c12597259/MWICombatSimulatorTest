@@ -500,6 +500,13 @@
 
 <body class="p-3">
     <div class="container-fluid">
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3 p-2 border rounded" id="testServerControls">
+            <div class="form-check form-switch mb-0">
+                <input id="testServerToggle" class="form-check-input" type="checkbox" role="switch" />
+                <label for="testServerToggle" class="form-check-label" data-i18n="common:testServer.enable">Enable test server data</label>
+            </div>
+            <span class="small text-secondary" data-i18n="common:testServer.scope">Test server monster HP, experience, drops and initial ability cooldowns.</span>
+        </div>
         <ul class="nav nav-tabs" id="playerTab" role="tablist">
             <li class="nav-item">
                 <a contenteditable="true" class="nav-link active" id="player1-tab" data-bs-toggle="tab" href="#player1" role="tab" aria-controls="player1" aria-selected="true">Player 1</a>
@@ -1067,6 +1074,7 @@
                 </div>
             </div>
             <div class="col-md-2">
+                <section id="talismanPanel" class="mb-3" aria-label="Combat Talismans"></section>
                 <!-- #region Combat stats -->
                 <div class="row mb-3">
                     <b data-i18n="common:combatStatsTitle">Combat Stats</b>
@@ -1191,6 +1199,10 @@
                 <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.fireResistance">Fire Resistance:</div>
                     <div class="col-md-4" id="combatStat_totalFireResistance"></div>
+                </div>
+                <div class="row mb-2 d-none" id="testServerResistanceRow">
+                    <div class="col-md-8" data-i18n="common:testServer.overallResistance">Overall Resistance</div>
+                    <div class="col-md-4" id="combatStat_overallResistance"></div>
                 </div>
                 <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.lifeSteal">Life Steal:</div>

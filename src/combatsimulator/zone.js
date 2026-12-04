@@ -7,10 +7,10 @@ class Zone {
         this.difficultyTier = difficultyTier;
 
         let gameZone = actionDetailMap[this.hrid];
-        this.monsterSpawnInfo = gameZone.combatZoneInfo.fightInfo;
+        this.monsterSpawnInfo = structuredClone(gameZone.combatZoneInfo.fightInfo);
         this.dungeonSpawnInfo = gameZone.combatZoneInfo.dungeonInfo;
         this.encountersKilled = 1;
-        this.monsterSpawnInfo.battlesPerBoss = 10;
+        this.monsterSpawnInfo.battlesPerBoss ||= 10;
         this.buffs = gameZone.buffs;
         this.isDungeon = gameZone.combatZoneInfo.isDungeon;
         this.dungeonsCompleted = 0;

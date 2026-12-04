@@ -1,3 +1,4 @@
+import { normalizeTalismans } from "./talismans.js";
 import Equipment from "./combatsimulator/equipment.js";
 import Player from "./combatsimulator/player.js";
 import Consumable from "./combatsimulator/consumable.js";
@@ -17,6 +18,7 @@ export default function parsePlayerJson(playerJson, hrid) {
         houseRooms: playerJson.houseRooms,
         achievements: playerJson.achievements ?? {},
         guildCombatBuffs,
+        talismans: normalizeTalismans(playerJson),
         labyrinthUpgrades: playerJson.labyrinth ?? playerJson.labyrinthUpgrades,
         guildCombatBuffLevels: resolveGuildCombatShrineLevels(
             playerJson.guildCombatBuffLevels ?? playerJson.guildShrineLevels,

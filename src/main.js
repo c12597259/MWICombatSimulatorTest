@@ -1,3 +1,10 @@
+import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
+import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
+import { normalizeTalismans } from "./talismans.js";
+import { TEST_SERVER_STORAGE_KEY, isTestServerMode, monsterDropMultiplier } from "./combatsimulator/combatRules.js";
+import { setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
+setCombatDataProfile(localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true");
+
 import { getCombatExtraBuffs } from './combatExtraBuffs.js';
 import labyrinthCrateDetailMap from './combatsimulator/data/labyrinthCrateDetailMap.json';
 import { LABYRINTH_UPGRADES, normalizeLabyrinthUpgrades } from './labyrinthUpgrades.js';
@@ -155,6 +162,7 @@ let workerPool = [];
 
 
 let player = new Player();
+let talismanPanel = null;
 let selectedPlayers = [];
 let food = [null, null, null];
 let drinks = [null, null, null];
@@ -665,6 +673,7 @@ function updateCombatStatVisibility() {
     }
     const bulwark = player.equipment?.['/equipment_types/two_hand']?.hrid.includes('bulwark');
     for (const { stat, row } of combatStatFields) {
+        if (stat === "overallResistance") { row.classList.toggle("d-none", !isTestServerMode()); continue; }
         const value = stat === 'maxHitpoints' || stat === 'maxManapoints' ? details[stat] : (stats[stat] ?? details[stat]);
         let relevant = value !== 0 && (stat !== 'focusTraining' || Boolean(stats.focusTraining));
         const attack = /^(stab|slash|smash|ranged|magic)(AccuracyRating|MaxDamage)$/.exec(stat);
@@ -681,6 +690,7 @@ function updateCombatStatVisibility() {
 
 function getSelectedCombatExtras() {
     return {
+        testServer: isTestServerMode(),
         mooPass: document.getElementById('mooPassToggle').checked,
         comExp: document.getElementById('comExpToggle').checked ? Number(document.getElementById('comExpInput').value) : 0,
         comDrop: document.getElementById('comDropToggle').checked ? Number(document.getElementById('comDropInput').value) : 0,
@@ -766,6 +776,7 @@ function updateCombatStatsUI() {
         "totalWaterResistance",
         "totalNatureResistance",
         "totalFireResistance",
+        "overallResistance",
         "totalThreat"
     ].forEach((stat) => {
         let element = document.getElementById("combatStat_" + stat);
@@ -1026,7 +1037,7 @@ function initAbilitiesSection() {
         if (i == 0) {
             gameAbilities = Object.values(abilityDetailMap).filter(x => x.isSpecialAbility).sort((a, b) => a.sortIndex - b.sortIndex);
         } else {
-            gameAbilities = Object.values(abilityDetailMap).filter(x => !x.isSpecialAbility).sort((a, b) => a.sortIndex - b.sortIndex);
+            gameAbilities = Object.values(abilityDetailMap).filter(x => !x.isSpecialAbility && x.hrid !== "/abilities/dragonbreath").sort((a, b) => a.sortIndex - b.sortIndex);
         }
 
 
@@ -1428,6 +1439,118 @@ function showElement(element) {
 
 // #region Zones
 
+function captureCombatProfileTeam() {
+    savePreviousPlayer(currentPlayerTabId);
+    return {
+        players: { ...playerDataMap },
+        names: Object.fromEntries([1, 2, 3, 4, 5].map(slot => [slot, document.getElementById(`player${slot}-tab`).textContent])),
+        selected: [...document.querySelectorAll(".player-checkbox:checked")].map(input => input.id),
+        active: currentPlayerTabId,
+    };
+}
+
+function restoreCombatProfileTeam(draft) {
+    for (const slot of [1, 2, 3, 4, 5]) {
+        if (typeof draft.players[slot] !== "string" || !JSON.parse(draft.players[slot]).player) throw new Error("Invalid team draft");
+    }
+    playerDataMap = structuredClone(draft.players);
+    for (const slot of [1, 2, 3, 4, 5]) document.getElementById(`player${slot}-tab`).textContent = draft.names?.[slot] || `Player ${slot}`;
+    currentPlayerTabId = /^[1-5]$/.test(String(draft.active)) ? String(draft.active) : "1";
+    player = new Player();
+    updateNextPlayer(currentPlayerTabId);
+    updatePlayerCheckboxLabels();
+    document.querySelectorAll(".player-checkbox").forEach(input => input.checked = draft.selected?.includes(input.id) === true);
+    bootstrap.Tab.getOrCreateInstance(document.getElementById(`player${currentPlayerTabId}-tab`)).show();
+    updateState(); updateUI();
+}
+
+function refreshCombatProfileOptions() {
+    for (let slot = 0; slot < 3; slot++) {
+        const select = document.getElementById(`selectDrink_${slot}`), previous = select.value;
+        const empty = new Option("Empty", ""); empty.dataset.i18n = "characterSelectPage.slots.empty";
+        select.replaceChildren(empty);
+        for (const item of Object.values(itemDetailMap).filter(item => item.categoryHrid === "/item_categories/drink"
+            && item.consumableDetail?.usableInActionTypeMap?.["/action_types/combat"]).sort((a, b) => a.sortIndex - b.sortIndex)) {
+            const option = new Option(item.name, item.hrid); option.dataset.i18n = "itemNames." + item.hrid; select.add(option);
+        }
+        select.value = [...select.options].some(option => option.value === previous) ? previous : "";
+    }
+    populateZoneSelect();
+    populateZoneCheckboxes();
+    const dungeon = document.getElementById("selectDungeon"), previous = dungeon.value;
+    dungeon.replaceChildren();
+    for (const action of Object.values(actionDetailMap).filter(action => action.category === "/action_categories/combat/dungeons").sort((a, b) => a.sortIndex - b.sortIndex)) {
+        const option = new Option(action.name, action.hrid); option.dataset.i18n = "actionNames." + action.hrid; dungeon.add(option);
+    }
+    if ([...dungeon.options].some(option => option.value === previous)) dungeon.value = previous;
+}
+
+function clearCombatProfileResults() {
+    currentSimResults = {}; lastSimulationExperienceSnapshot = {};
+    for (const suffix of ["Kills", "PlayerDeaths", "ExperienceGain", "ConsumablesUsed", "ManaUsed", "HealthRestored", "ManaRestored",
+        "TotalDamageDone", "TotalDamageTaken", "Drops", "FragmentTimeCost"]) {
+        document.getElementById("simulationResult" + suffix)?.replaceChildren();
+    }
+    document.getElementById("buttonExperienceLevelCalculator").disabled = true;
+    document.getElementById("buttonShowAllSimData").style.display = "none";
+    document.getElementById("fragmentTimeCostSection").classList.add("d-none");
+    for (let index = 1; index <= 64; index++) {
+        for (const kind of ["DamageDone", "DamageTaken"]) {
+            document.getElementById(`simulationResult${kind}Enemy${index}`).replaceChildren();
+            hideElement(document.getElementById(`simulationResult${kind}AccordionEnemy${index}`));
+        }
+    }
+    for (const id of ["simulationBossTime", "simulationHpSpent"]) document.getElementById(id).replaceChildren();
+    for (const id of ["simulationBossTimeHeading", "simulationHpSpentHeading", "combatChartsContainer"]) document.getElementById(id).classList.add("d-none");
+    renderWipeEvents({ wipeEvents: [] });
+    resetDamageDetails(); destroyChart("hpChart"); destroyChart("mpChart");
+    progressbar.style.width = "0%"; progressbar.textContent = "";
+}
+
+function initTestServerToggle() {
+    const toggle = document.getElementById("testServerToggle");
+    toggle.checked = isTestServerMode();
+    const switchProfile = createCombatProfileSwitch({
+        isEnabled: isTestServerMode, setProfile: setCombatDataProfile,
+        captureTeam: captureCombatProfileTeam, restoreTeam: restoreCombatProfileTeam,
+        refreshOptions: refreshCombatProfileOptions, clearResults: clearCombatProfileResults,
+        stopSimulation: () => { if (buttonStartSimulation.disabled) buttonStopSimulation.click(); },
+        storage: sessionStorage, preferences: localStorage,
+    });
+    toggle.addEventListener("change", () => {
+        try { switchProfile(toggle.checked); renderSimulationHistory(); }
+        catch (error) { toggle.checked = isTestServerMode(); showErrorModal(String(error)); }
+    });
+}
+
+function restoreCombatDataProfileDraft() {
+    // Compatibility with pending drafts from the former reload-based switch.
+    const profile = isTestServerMode() ? "test" : "production";
+    if (sessionStorage.getItem("mwiCombatDataProfilePending") !== profile) return;
+    sessionStorage.removeItem("mwiCombatDataProfilePending");
+    const draft = JSON.parse(sessionStorage.getItem("mwiCombatDataProfileDrafts") || "{}")[profile];
+    if (draft) restoreCombatProfileTeam(draft);
+}
+
+function populateZoneCheckboxes() {
+    for (const [boxId, className, allId, solo] of [["zoneCheckBox", "zone-checkbox", "checkAllZones", false], ["soloCheckBox", "solo-checkbox", "checkAllSolos", true]]) {
+        const box = document.getElementById(boxId), all = document.getElementById(allId);
+        const previous = new Set([...box.querySelectorAll("input." + className + ":checked")].map(input => input.id));
+        box.querySelectorAll("input." + className).forEach(input => input.closest(".form-check").remove());
+        const zones = Object.values(actionDetailMap).filter(action => action.type === "/action_types/combat"
+            && action.category !== "/action_categories/combat/dungeons"
+            && (solo ? action.combatZoneInfo?.fightInfo?.randomSpawnInfo?.maxSpawnCount === 1 : action.combatZoneInfo?.fightInfo?.randomSpawnInfo?.maxSpawnCount > 1)).sort((a, b) => a.sortIndex - b.sortIndex);
+        for (const zone of zones) {
+            const row = document.createElement("div"); row.className = "form-check";
+            const input = document.createElement("input"); input.className = "form-check-input " + className;
+            input.type = "checkbox"; input.id = zone.hrid; input.checked = all.checked || previous.has(zone.hrid);
+            const label = document.createElement("label"); label.className = "form-check-label";
+            label.htmlFor = zone.hrid; label.dataset.i18n = "actionNames." + zone.hrid; label.textContent = zone.name;
+            row.append(input, label); box.append(row);
+        }
+    }
+}
+
 function populateZoneSelect(preferredZoneHrid = document.getElementById("selectZone")?.value) {
     const zoneSelect = document.getElementById("selectZone");
     const allowSoloToggle = document.getElementById("allowSoloZoneToggle");
@@ -1499,76 +1622,23 @@ function initZones() {
         }
     });
 
-    let zoneHrids = Object.values(actionDetailMap)
-        .filter((action) => action.type == "/action_types/combat" && action.category != "/action_categories/combat/dungeons" && action.combatZoneInfo.fightInfo.randomSpawnInfo.maxSpawnCount > 1)
-        .sort((a, b) => a.sortIndex - b.sortIndex)
-        .flat();
-
-    for (const zoneHrid of zoneHrids) {
-        const newZone = document.createElement('div');
-        newZone.classList.add('form-check');
-        newZone.innerHTML = `
-            <input class="form-check-input zone-checkbox" type="checkbox" id="${zoneHrid.hrid}">
-            <label class="form-check-label" for="${zoneHrid.hrid}" data-i18n="actionNames.${zoneHrid.hrid}">
-                ${zoneHrid.name}
-            </label>
-        `;
-        zoneCheckBox.append(newZone);
-    }
-
-    let checkZoneToggles = document.querySelectorAll('.zone-checkbox');
-    checkAllZonesToggle.addEventListener('change', () => {
-        checkZoneToggles.forEach(cb => cb.checked = checkAllZonesToggle.checked);
-    });
-
-    checkZoneToggles.forEach(cb =>
-        cb.addEventListener('change', () => {
-            checkAllZonesToggle.checked = [...checkZoneToggles].every(x => x.checked);
-        })
-    );
-
-
-    let soloCheckBox = document.getElementById("soloCheckBox");
-    let checkAllSolosToggle = document.getElementById('checkAllSolos');
-
-    let simAllSoloToggle = document.getElementById("simAllSoloToggle");
-    simAllSoloToggle.addEventListener("change", (event) => {
+    const soloCheckBox = document.getElementById("soloCheckBox");
+    const simAllSoloToggle = document.getElementById("simAllSoloToggle");
+    simAllSoloToggle.addEventListener("change", () => {
+        soloCheckBox.classList.toggle("d-none", !simAllSoloToggle.checked);
         if (simAllSoloToggle.checked) {
-            soloCheckBox.classList.remove("d-none");
-            soloCheckBox.querySelectorAll(".solo-checkbox").forEach(checkbox => checkbox.checked = true);
-            checkAllSolosToggle.checked = true;
-        } else {
-            soloCheckBox.classList.add("d-none");
+            soloCheckBox.querySelectorAll(".solo-checkbox").forEach(input => input.checked = true);
+            document.getElementById("checkAllSolos").checked = true;
         }
     });
-
-    let soloHrids = Object.values(actionDetailMap)
-        .filter((action) => action.type == "/action_types/combat" && action.category != "/action_categories/combat/dungeons" && action.combatZoneInfo.fightInfo.randomSpawnInfo.maxSpawnCount == 1)
-        .sort((a, b) => a.sortIndex - b.sortIndex)
-        .flat();
-
-    for (const zoneHrid of soloHrids) {
-        const newZone = document.createElement('div');
-        newZone.classList.add('form-check');
-        newZone.innerHTML = `
-            <input class="form-check-input solo-checkbox" type="checkbox" id="${zoneHrid.hrid}">
-            <label class="form-check-label" for="${zoneHrid.hrid}" data-i18n="actionNames.${zoneHrid.hrid}">
-                ${zoneHrid.name}
-            </label>
-        `;
-        soloCheckBox.append(newZone);
+    populateZoneCheckboxes();
+    for (const [box, className, allId] of [[zoneCheckBox, "zone-checkbox", "checkAllZones"], [soloCheckBox, "solo-checkbox", "checkAllSolos"]]) {
+        const all = document.getElementById(allId);
+        all.addEventListener("change", () => box.querySelectorAll("input." + className).forEach(input => input.checked = all.checked));
+        box.addEventListener("change", event => {
+            if (event.target.classList.contains(className)) all.checked = [...box.querySelectorAll("input." + className)].every(input => input.checked);
+        });
     }
-
-    let checkSoloToggles = document.querySelectorAll('.solo-checkbox');
-    checkAllSolosToggle.addEventListener('change', () => {
-        checkSoloToggles.forEach(cb => cb.checked = checkAllSolosToggle.checked);
-    });
-
-    checkSoloToggles.forEach(cb =>
-        cb.addEventListener('change', () => {
-            checkAllSolosToggle.checked = [...checkSoloToggles].every(x => x.checked);
-        })
-    );
 }
 
 function initDungeons() {
@@ -2307,7 +2377,7 @@ function calcExpectedDropMap(simResult, playerToDisplay) {
         };
 
         for (const drop of monsterDetail.dropTable ?? []) {
-            const difficultyMultiplier = 1.0 + 0.1 * simResult.difficultyTier;
+            const difficultyMultiplier = monsterDropMultiplier(simResult.difficultyTier, simResult.testServer === true);
             const tierAdjustedDropRate = Math.min(
                 1.0,
                 difficultyMultiplier
@@ -2388,7 +2458,7 @@ function getSimulationHistoryMapName(record) {
         ? `monsterNames.${record.mapHrid}`
         : `actionNames.${record.mapHrid}`;
     const fallback = record.mapHrid?.split("/").pop()?.replaceAll("_", " ") || record.mapHrid;
-    return getLocalizedHistoryValue(translationKey, fallback);
+    return (record.testServer ? "[TEST] " : "") + getLocalizedHistoryValue(translationKey, fallback);
 }
 
 function getSimulationHistoryDifficulty(record) {
@@ -2400,14 +2470,14 @@ function getSimulationHistoryDifficulty(record) {
 function getCurrentSimulationHistoryMapKey() {
     if (document.getElementById("simLabyrinthToggle")?.checked) {
         const hrid = document.getElementById("selectLabyrinth")?.value;
-        return hrid ? `labyrinth:${hrid}` : "";
+        return hrid ? `${isTestServerMode() ? "test:" : ""}labyrinth:${hrid}` : "";
     }
     if (document.getElementById("simDungeonToggle")?.checked) {
         const hrid = document.getElementById("selectDungeon")?.value;
-        return hrid ? `dungeon:${hrid}` : "";
+        return hrid ? `${isTestServerMode() ? "test:" : ""}dungeon:${hrid}` : "";
     }
     const hrid = document.getElementById("selectZone")?.value;
-    return hrid ? `zone:${hrid}` : "";
+    return hrid ? `${isTestServerMode() ? "test:" : ""}zone:${hrid}` : "";
 }
 
 function captureSimulationHistoryContext(selectedPlayerNumbers) {
@@ -3621,7 +3691,7 @@ async function handleSimulationHistoryRecordAction(event) {
         } catch (error) {
             console.warn("Unable to import simulation history team snapshot.", error);
             setSimulationHistoryStatus(
-                getSimulationHistoryText(
+                error.code === "DATA_PROFILE_MISMATCH" ? error.message : getSimulationHistoryText(
                     "importError",
                     "This history snapshot could not be imported.",
                 ),
@@ -3671,6 +3741,12 @@ function restoreSimulationHistoryTarget(record) {
 }
 
 async function importSimulationHistoryTeam(record) {
+    if ((record.testServer === true) !== isTestServerMode()) {
+        const error = new Error(i18next.t("common:testServer.historyMismatch"));
+        error.code = "DATA_PROFILE_MISMATCH";
+        throw error;
+    }
+
     const snapshot = await decodeSimulationHistorySnapshot(record.teamSnapshot);
     const selectedSlots = Array.isArray(snapshot?.selectedPlayers)
         ? [...new Set(snapshot.selectedPlayers.map(String))]
@@ -4130,7 +4206,7 @@ async function refreshSimulationPlanHistoryRecords() {
 
 function getSimulationPlanRecordsForMap(mapKey) {
     return simulationHistoryRecords
-        .filter((record) => record.mapKey === mapKey)
+        .filter((record) => record.mapKey === mapKey && !isTestServerMode())
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 }
 
@@ -6860,6 +6936,7 @@ function startSimulation(selectedPlayers) {
 // read JSON file to simulate
 document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (event) => {
     let extra = {};
+    extra.testServer = isTestServerMode();
     extra.mooPass = document.getElementById("mooPassToggle").checked;
     extra.comExp = 0;
     if (document.getElementById("comExpToggle").checked) {
@@ -7420,6 +7497,7 @@ function getEquipmentSetFromUI() {
     equipmentSet.achievements = player.achievements;
     equipmentSet.guildCombatBuffLevels = player.guildCombatBuffLevels;
     equipmentSet.labyrinth = normalizeLabyrinthUpgrades(player.labyrinthUpgrades);
+    equipmentSet.talismans = normalizeTalismans(talismanPanel?.getConfig() ?? player.talismans);
 
     return equipmentSet;
 }
@@ -7447,6 +7525,8 @@ function fixTriggerMap(triggerMap) {
 }
 
 function loadEquipmentSetIntoUI(equipmentSet) {
+    player.talismans = normalizeTalismans(equipmentSet);
+    talismanPanel?.setConfig(player.talismans);
     knownAbilityLevels = normalizeAbilityLevels(equipmentSet);
     learnedAbilityLevels = normalizeLearnedAbilityLevels(equipmentSet);
     ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"].forEach((skill) => {
@@ -7621,6 +7701,7 @@ function doSoloExport() {
     }
     let state = {
         player: playerArray,
+        talismans: normalizeTalismans(player.talismans),
         food: { "/action_types/combat": foodArray },
         drinks: { "/action_types/combat": drinksArray },
         abilities: abilitiesArray,
@@ -7716,6 +7797,8 @@ function doGroupImport() {
 function doSoloImport() {
     let importSet = document.getElementById("inputSetSolo").value;
     importSet = JSON.parse(importSet);
+    player.talismans = normalizeTalismans(importSet);
+    talismanPanel?.setConfig(player.talismans);
     knownAbilityLevels = normalizeAbilityLevels(importSet);
     learnedAbilityLevels = normalizeLearnedAbilityLevels(importSet);
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(importSet.labyrinth ?? importSet.labyrinthUpgrades);
@@ -7870,6 +7953,7 @@ function savePreviousPlayer(playerId) {
         const previousImportData = JSON.parse(playerDataMap[playerId]);
         const simulatorStateKeys = new Set([
             "player",
+            "talismans",
             "food",
             "drinks",
             "abilities", "abilityLevels", "learnedAbilityLevels",
@@ -7894,6 +7978,7 @@ function savePreviousPlayer(playerId) {
     let state = {
         ...importMetadata,
         player: playerArray,
+        talismans: normalizeTalismans(player.talismans),
         food: { "/action_types/combat": foodArray },
         drinks: { "/action_types/combat": drinksArray },
         abilities: abilitiesArray,
@@ -7917,6 +8002,8 @@ function savePreviousPlayer(playerId) {
 function updateNextPlayer(currentPlayerNumber) {
     let playerImportData = playerDataMap[currentPlayerNumber];
     let importSet = JSON.parse(playerImportData);
+    player.talismans = normalizeTalismans(importSet);
+    talismanPanel?.setConfig(player.talismans);
     knownAbilityLevels = normalizeAbilityLevels(importSet);
     learnedAbilityLevels = normalizeLearnedAbilityLevels(importSet);
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(importSet.labyrinth ?? importSet.labyrinthUpgrades);
@@ -8045,6 +8132,7 @@ const TEAM_COMPARISON_SECTION_ORDER = [
     "team",
     "levels",
     "equipment",
+    "talismans",
     "abilities",
     "food",
     "drinks",
@@ -8389,6 +8477,8 @@ function formatTeamComparisonValue(change, side) {
             return formatEquipmentComparisonValue(value);
         case "ability":
             return formatAbilityComparisonValue(value);
+        case "talisman":
+            return value.length ? value.map(entry => `${getTalismanModifierLabel(entry.hrid)} Lv${entry.grade}`).join(" / ") : getTeamComparisonText("none", "None");
         case "consumable":
             return resolveItemName(value);
         case "triggers":
@@ -8463,8 +8553,10 @@ function resolveTeamComparisonItemLabel(change) {
                 || ["", change.field];
             return translationKey ? getLocalizedGameText(translationKey, fallback) : fallback;
         }
+        case "talisman":
+            return getTeamComparisonText("talismanSlot", "Talisman {{slot}}", { slot: change.index + 1 });
         case "equipment":
-            return resolveEquipmentLocationName(change.locationHrid);
+            return change.locationHrid === "/item_locations/belt" ? getTeamComparisonText("talismanBelt", "Talisman Belt") : resolveEquipmentLocationName(change.locationHrid);
         case "ability":
             return getTeamComparisonText(
                 "abilitySlot",
@@ -9055,6 +9147,7 @@ function initExtraBuffSection() {
 
 
 function updateState() {
+    if (talismanPanel) player.talismans = talismanPanel.getConfig();
     updateLabyrinthUpgradeState();
     updateEquipmentState();
     updateLevels();
@@ -9086,6 +9179,7 @@ function getDropDisplayLabels() {
 }
 
 function updateContent() {
+    talismanPanel?.updateLanguage();
     for (const id of ['simulationResultDrops', 'simulationHistoryRecordDetails', 'simulationHistoryComparisonResults']) {
         updateDropInventoryLabels(document.getElementById(id), getSimulationHistoryItemName, getDropDisplayLabels());
     }
@@ -9112,6 +9206,11 @@ function updateContent() {
     });
 }
 
+talismanPanel = createTalismanPanel(document.getElementById("talismanPanel"), {
+    onChange: config => { player.talismans = config; updateState(); updateUI(); },
+    isEnabled: isTestServerMode,
+    getLanguage: () => String(i18next.language || "zh"),
+});
 initEquipmentSection();
 initHouseRoomsModal();
 initGuildCombatBuffLevels();
@@ -9120,6 +9219,7 @@ initLevelSection();
 initFoodSection();
 initDrinksSection();
 initAbilitiesSection();
+initTestServerToggle();
 initZones();
 initDungeons();
 initLabyrinthUpgradeControls();
@@ -9144,5 +9244,6 @@ for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDung
     document.getElementById(id).addEventListener('change', updateCombatStatsUI);
 }
 
+restoreCombatDataProfileDraft();
 updateState();
 updateUI();
