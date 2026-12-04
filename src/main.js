@@ -279,6 +279,12 @@ function initEquipmentSelect(equipmentType) {
     for (const equipment of Object.values(gameEquipment)) {
         let opt = new Option(equipment.name, equipment.hrid);
         opt.setAttribute("data-i18n", "itemNames." + equipment.hrid);
+        const { combatStats, combatEnhancementBonuses } = equipment.equipmentDetail;
+        if (!Object.keys(combatStats).length && !Object.keys(combatEnhancementBonuses).length) {
+            // Imports can still select this option and display the equipped item's name.
+            opt.hidden = true;
+            opt.disabled = true;
+        }
         selectElement.add(opt);
     }
 
