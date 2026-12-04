@@ -1,6 +1,6 @@
 {
     "showAllCombatStats": "Show all attributes",
-    "openingCombatStats": "Opening Combat Stats",
+    "combatStatsTitle": "Combat Stats",
     "combatDropRate": "Combat Drop Rate",
     "combatDropQuantity": "Combat Drop Quantity",
     "combatRareFind": "Combat Rare Find",
