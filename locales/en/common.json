@@ -1,5 +1,9 @@
 {
     "showAllCombatStats": "Show all attributes",
+    "openingCombatStats": "Opening Combat Stats",
+    "combatDropRate": "Combat Drop Rate",
+    "combatDropQuantity": "Combat Drop Quantity",
+    "combatRareFind": "Combat Rare Find",
     "title": "MWI Combat Simulator",
     "priceSettings": {
         "title": "Price Settings",

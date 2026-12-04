@@ -1,3 +1,5 @@
+import { getCombatExtraBuffs } from './combatExtraBuffs.js';
+import labyrinthCrateDetailMap from './combatsimulator/data/labyrinthCrateDetailMap.json';
 import { LABYRINTH_UPGRADES, normalizeLabyrinthUpgrades } from './labyrinthUpgrades.js';
 import parsePlayerJson from "./parsePlayerJson.js";
 import Equipment from "./combatsimulator/equipment.js";
@@ -328,7 +330,8 @@ function initHouseRoomsModal() {
         levelInput.addEventListener("input", function (e) {
             let inputValue = e.target.value;
             const hrid = e.target.dataset.houseHrid;
-            player.houseRooms[hrid] = parseInt(inputValue);
+            player.houseRooms[hrid] = Math.max(0, Math.trunc(Number(inputValue)) || 0);
+            updateCombatStatsUI();
         });
 
         levelCol.appendChild(levelInput);
@@ -339,6 +342,23 @@ function initHouseRoomsModal() {
     }
 
     houseRoomsList.replaceChildren(...newChildren);
+}
+
+function setHouseRoomsAndAchievements({ houseRooms = {}, achievements = {} }) {
+    player.houseRooms = {};
+    for (const field of document.querySelectorAll('[data-house-hrid]')) {
+        const hrid = field.dataset.houseHrid;
+        const level = Number(houseRooms?.[hrid]) || 0;
+        field.value = level || '';
+        player.houseRooms[hrid] = level;
+    }
+    player.achievements = {};
+    for (const field of document.querySelectorAll('[data-achievement-hrid]')) {
+        const hrid = field.dataset.achievementHrid;
+        field.checked = Boolean(achievements?.[hrid]);
+        player.achievements[hrid] = field.checked;
+    }
+    refreshAchievementStatics();
 }
 
 function createHouseInput(hrid) {
@@ -488,6 +508,7 @@ function initAchievementsModal(){
             }
             cardStatics.dataset.checked = cardStatics.dataset.checked == "true" ? "false" : "true";
             refreshAchievementStatics();
+            updateCombatStatsUI();
         });
         cardHeader.appendChild(cardStatics);
 
@@ -511,6 +532,7 @@ function initAchievementsModal(){
                 player.achievements[hrid] = e.target.checked;
 
                 refreshAchievementStatics();
+                updateCombatStatsUI();
             });
             formCheck.appendChild(input);
 
@@ -621,8 +643,10 @@ showAllCombatStats.addEventListener('change', () => {
     updateCombatStatVisibility();
 });
 
+let openingCombatDetails;
+
 function updateCombatStatVisibility() {
-    const details = player.combatDetails;
+    const details = openingCombatDetails;
     const stats = details.combatStats;
     const attackStyles = new Set([stats.combatStyleHrid]);
     let usesMagicHealing = false;
@@ -641,7 +665,7 @@ function updateCombatStatVisibility() {
     }
     const bulwark = player.equipment?.['/equipment_types/two_hand']?.hrid.includes('bulwark');
     for (const { stat, row } of combatStatFields) {
-        const value = details[stat] ?? stats[stat];
+        const value = stat === 'maxHitpoints' || stat === 'maxManapoints' ? details[stat] : (stats[stat] ?? details[stat]);
         let relevant = value !== 0 && (stat !== 'focusTraining' || Boolean(stats.focusTraining));
         const attack = /^(stab|slash|smash|ranged|magic)(AccuracyRating|MaxDamage)$/.exec(stat);
         if (attack) {
@@ -655,35 +679,69 @@ function updateCombatStatVisibility() {
     }
 }
 
+function getSelectedCombatExtras() {
+    return {
+        mooPass: document.getElementById('mooPassToggle').checked,
+        comExp: document.getElementById('comExpToggle').checked ? Number(document.getElementById('comExpInput').value) : 0,
+        comDrop: document.getElementById('comDropToggle').checked ? Number(document.getElementById('comDropInput').value) : 0,
+        personalBuffs: !document.getElementById('simLabyrinthToggle').checked && document.getElementById('personalBuffsToggle').checked
+            ? Array.from(document.querySelectorAll('#personalBuffsBox input:checked'), input => input.value) : [],
+    };
+}
+
+function getSelectedLabyrinthCrates() {
+    return Object.keys(LabyrinthSupplyItems).map(key => document.getElementById('select' + key)?.value).filter(Boolean);
+}
+
+function getOpeningCombatDetails() {
+    // Model the instant before any skill or consumable triggers, on a fresh combatant for every edit.
+    const preview = Player.createFromDTO({ ...player, food: [], drinks: [], abilities: [] });
+    const labyrinth = document.getElementById('simLabyrinthToggle').checked;
+    if (labyrinth) {
+        preview.zoneBuffs = getSelectedLabyrinthCrates().flatMap(hrid => labyrinthCrateDetailMap[hrid] ?? []);
+    } else if (!document.getElementById('simAllZoneToggle').checked && !document.getElementById('simAllSoloToggle').checked) {
+        const selectId = document.getElementById('simDungeonToggle').checked ? 'selectDungeon' : 'selectZone';
+        preview.zoneBuffs = actionDetailMap[document.getElementById(selectId).value]?.buffs ?? [];
+    }
+    preview.extraBuffs = getCombatExtraBuffs(player, getSelectedCombatExtras(), labyrinth);
+    preview.generatePermanentBuffs();
+    preview.clearBuffs();
+    const details = preview.combatDetails;
+    const weapon = preview.equipment['/equipment_types/main_hand'] ?? preview.equipment['/equipment_types/two_hand'];
+    const baseInterval = weapon?.getCombatStat('attackInterval') ?? 3 * ONE_SECOND;
+    // Attack-speed buffs shorten the interval directly. Show the combined speed relative to the weapon.
+    return { ...details, combatStats: { ...details.combatStats, attackSpeed: baseInterval / details.combatStats.attackInterval - 1 } };
+}
+
 function updateCombatStatsUI() {
-    player.updateCombatDetails();
+    openingCombatDetails = getOpeningCombatDetails();
 
     let combatStyleElement = document.getElementById("combatStat_combatStyleHrid");
-    let combatStyle = player.combatDetails.combatStats.combatStyleHrid;
+    let combatStyle = openingCombatDetails.combatStats.combatStyleHrid;
     combatStyleElement.setAttribute("data-i18n", "combatStyleNames." + combatStyle);
-    combatStyleElement.innerHTML = combatStyleDetailMap[combatStyle].name;
+    combatStyleElement.textContent = getLocalizedHistoryValue(combatStyleElement.dataset.i18n, combatStyleDetailMap[combatStyle].name);
 
     let damageTypeElement = document.getElementById("combatStat_damageType");
-    let damageType = damageTypeDetailMap[player.combatDetails.combatStats.damageType];
+    let damageType = damageTypeDetailMap[openingCombatDetails.combatStats.damageType];
     damageTypeElement.setAttribute("data-i18n", "damageTypeNames." + damageType.hrid);
-    damageTypeElement.innerHTML = damageType.name;
+    damageTypeElement.textContent = getLocalizedHistoryValue(damageTypeElement.dataset.i18n, damageType.name);
 
     let attackIntervalElement = document.getElementById("combatStat_attackInterval");
-    attackIntervalElement.innerHTML = (player.combatDetails.combatStats.attackInterval / 1e9).toLocaleString() + "s";
+    attackIntervalElement.innerHTML = (openingCombatDetails.combatStats.attackInterval / 1e9).toLocaleString() + "s";
 
     let primaryTrainingElement = document.getElementById("combatStat_primaryTraining");
-    let primaryTraining = player.combatDetails.combatStats.primaryTraining;
+    let primaryTraining = openingCombatDetails.combatStats.primaryTraining;
     primaryTrainingElement.setAttribute("data-i18n", "skillNames." + primaryTraining);
-    primaryTrainingElement.innerHTML = primaryTraining;
+    primaryTrainingElement.textContent = getLocalizedHistoryValue(primaryTrainingElement.dataset.i18n, primaryTraining);
 
     let focusTrainingElement = document.getElementById("combatStat_focusTraining");
-    let focusTraining = player.combatDetails.combatStats.focusTraining;
+    let focusTraining = openingCombatDetails.combatStats.focusTraining;
     if (focusTraining) {
         focusTrainingElement.setAttribute("data-i18n", "skillNames." + focusTraining);
     } else {
         focusTrainingElement.setAttribute("data-i18n", "characterSelectPage.slots.empty");
     }
-    focusTrainingElement.innerHTML = focusTraining;
+    focusTrainingElement.textContent = getLocalizedHistoryValue(focusTrainingElement.dataset.i18n, focusTraining || 'Empty');
 
     [
         "maxHitpoints",
@@ -711,7 +769,7 @@ function updateCombatStatsUI() {
         "totalThreat"
     ].forEach((stat) => {
         let element = document.getElementById("combatStat_" + stat);
-        element.innerHTML = Math.floor(player.combatDetails[stat]);
+        element.innerHTML = Math.floor(openingCombatDetails[stat]);
     });
 
     [
@@ -719,7 +777,7 @@ function updateCombatStatsUI() {
         "tenacity"
     ].forEach((stat) => {
         let element = document.getElementById("combatStat_" + stat);
-        element.innerHTML = Math.floor(player.combatDetails.combatStats[stat]);
+        element.innerHTML = Math.floor(openingCombatDetails.combatStats[stat]);
     });
 
     [
@@ -736,6 +794,9 @@ function updateCombatStatsUI() {
         "criticalRate",
         "criticalDamage",
         "combatExperience",
+        "combatDropRate",
+        "combatDropQuantity",
+        "combatRareFind",
         "taskDamage",
         "armorPenetration",
         "waterPenetration",
@@ -767,12 +828,13 @@ function updateCombatStatsUI() {
 
     ].forEach((stat) => {
         let element = document.getElementById("combatStat_" + stat);
-        let value = (100 * player.combatDetails.combatStats[stat]).toLocaleString([], {
+        let value = (100 * openingCombatDetails.combatStats[stat]).toLocaleString([], {
             minimumFractionDigits: 0,
             maximumFractionDigits: 4,
         });
         element.innerHTML = value + "%";
     });
+    updateCombatStatVisibility();
 }
 
 // #endregion
@@ -863,8 +925,8 @@ function updateFoodUI() {
         let selectElement = document.getElementById("selectFood_" + i);
         let triggerButton = document.getElementById("buttonFoodTrigger_" + i);
 
-        selectElement.disabled = i >= player.combatDetails.combatStats.foodSlots;
-        triggerButton.disabled = i >= player.combatDetails.combatStats.foodSlots || !food[i];
+        selectElement.disabled = i >= openingCombatDetails.combatStats.foodSlots;
+        triggerButton.disabled = i >= openingCombatDetails.combatStats.foodSlots || !food[i];
     }
 }
 
@@ -922,8 +984,8 @@ function updateDrinksUI() {
         let selectElement = document.getElementById("selectDrink_" + i);
         let triggerButton = document.getElementById("buttonDrinkTrigger_" + i);
 
-        selectElement.disabled = i >= player.combatDetails.combatStats.drinkSlots;
-        triggerButton.disabled = i >= player.combatDetails.combatStats.drinkSlots || !drinks[i];
+        selectElement.disabled = i >= openingCombatDetails.combatStats.drinkSlots;
+        triggerButton.disabled = i >= openingCombatDetails.combatStats.drinkSlots || !drinks[i];
         for (const [direction, suffix, key, fallback] of [[1, 'up', 'upgradeDrink', 'Upgrade drink quality'],
             [-1, 'down', 'downgradeDrink', 'Downgrade drink quality']]) {
             const button = document.getElementById(`buttonDrinkQuality_${i}_${suffix}`);
@@ -6639,14 +6701,14 @@ function startSimulation(selectedPlayers) {
             player.hrid = "player" + j.toString();
             if (!simLabyrinthToggle.checked) {
                 for (let i = 0; i < 3; i++) {
-                    if (food[i] && i < player.combatDetails.combatStats.foodSlots) {
+                    if (food[i] && i < openingCombatDetails.combatStats.foodSlots) {
                         let consumable = new Consumable(food[i], triggerMap[food[i]]);
                         player.food[i] = consumable;
                     } else {
                         player.food[i] = null;
                     }
 
-                    if (drinks[i] && i < player.combatDetails.combatStats.drinkSlots) {
+                    if (drinks[i] && i < openingCombatDetails.combatStats.drinkSlots) {
                         let consumable = new Consumable(drinks[i], triggerMap[drinks[i]]);
                         player.drinks[i] = consumable;
                     } else {
@@ -6692,26 +6754,8 @@ function startSimulation(selectedPlayers) {
         }
     }
 
-    let extra = {};
-    extra.mooPass = document.getElementById("mooPassToggle").checked;
-    extra.comExp = 0;
-    if (document.getElementById("comExpToggle").checked) {
-        extra.comExp = Number(document.getElementById("comExpInput").value);
-    }
-    extra.comDrop = 0;
-    if (document.getElementById("comDropToggle").checked) {
-        extra.comDrop = Number(document.getElementById("comDropInput").value);
-    }
+    const extra = getSelectedCombatExtras();
     extra.enableHpMpVisualization = document.getElementById("hpMpVisualizationToggle").checked;
-    extra.personalBuffs = [];
-    if (!simLabyrinthToggle.checked && document.getElementById("personalBuffsToggle").checked) {
-        let personalBuffs = document.getElementById("personalBuffsBox").querySelectorAll("input");
-        for (let buff of personalBuffs) {
-            if (buff.checked) {
-                extra.personalBuffs.push(buff.value);
-            }
-        }
-    }
 
     let simAllZonesToggle = document.getElementById("simAllZoneToggle");
     let simAllSoloToggle = document.getElementById("simAllSoloToggle");
@@ -6725,13 +6769,7 @@ function startSimulation(selectedPlayers) {
     let simulationTimeLimit = Number(simulationTimeInput.value) * ONE_HOUR;
     buttonStopSimulation.style.display = 'block';
 
-    let crates = [];
-    Object.keys(LabyrinthSupplyItems).forEach((categoryKey, index) => {
-        const categorySelect = document.getElementById('select'+categoryKey);
-        if (!categorySelect) return;
-
-        if (categorySelect.value !== "") crates.push(categorySelect.value);
-    });
+    const crates = getSelectedLabyrinthCrates();
 
     if (!simAllZonesToggle.checked && !simAllSoloToggle.checked) {
         let simZone = null;
@@ -7473,45 +7511,7 @@ function loadEquipmentSetIntoUI(equipmentSet) {
     triggerMap = equipmentSet.triggerMap;
     fixTriggerMap(triggerMap);
 
-    if (equipmentSet.houseRooms) {
-        for (const room in equipmentSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (equipmentSet.houseRooms[room]) {
-                field.value = equipmentSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = equipmentSet.houseRooms;
-    } else {
-        let houseRooms = Object.values(houseRoomDetailMap);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-
-    if (equipmentSet.achievements) {
-        for (const achievement in equipmentSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (equipmentSet.achievements[achievement]) {
-                field.checked = true;
-            } else {
-                field.checked = false;
-            }
-            player.achievements[achievement] = field.checked;
-        }
-    } else {
-        let achievements = Object.values(achievementDetailMap);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    refreshAchievementStatics();
+    setHouseRoomsAndAchievements(equipmentSet);
     setGuildCombatBuffLevels(equipmentSet.guildCombatBuffLevels ?? {});
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(equipmentSet.labyrinth ?? equipmentSet.labyrinthUpgrades);
     updateLabyrinthUpgradeUI();
@@ -7813,45 +7813,7 @@ function doSoloImport() {
         fixTriggerMap(triggerMap);
     }
 
-    if (importSet.houseRooms) {
-        for (const room in importSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (importSet.houseRooms[room]) {
-                field.value = importSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = importSet.houseRooms;
-    } else {
-        let houseRooms = Object.values(houseRoomDetailMap);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-
-    if (importSet.achievements) {
-        for (const achievement in importSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (importSet.achievements[achievement]) {
-                field.checked = true;
-            } else {
-                field.checked = false;
-            }
-            player.achievements[achievement] = field.checked;
-        }
-    } else {
-        let achievements = Object.values(achievementDetailMap);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    refreshAchievementStatics();
+    setHouseRoomsAndAchievements(importSet);
 
     if ("zone" in importSet) {
         setSimulationZoneSelection(importSet["zone"]);
@@ -8053,48 +8015,7 @@ function updateNextPlayer(currentPlayerNumber) {
         fixTriggerMap(triggerMap);
     }
 
-    { // reset all houseRooms
-        let houseRooms = Object.values(houseRoomDetailMap);
-        for (const room of Object.values(houseRooms)) {
-            const field = document.querySelector('[data-house-hrid="' + room.hrid + '"]');
-            field.value = '';
-            player.houseRooms[room.hrid] = 0;
-        }
-    }
-    if (importSet.houseRooms) {
-        for (const room in importSet.houseRooms) {
-            const field = document.querySelector('[data-house-hrid="' + room + '"]');
-            if (importSet.houseRooms[room]) {
-                field.value = importSet.houseRooms[room];
-            } else {
-                field.value = '';
-            }
-        }
-        player.houseRooms = importSet.houseRooms;
-    }
-
-    { // reset all achievements
-        let achievements = Object.values(achievementDetailMap);
-        for (const detail of Object.values(achievements)) {
-            const field = document.querySelector('[data-achievement-hrid="' + detail.hrid + '"]');
-            field.checked = false;
-            player.achievements[detail.hrid] = false;
-        }
-    }
-    if (importSet.achievements) {
-        for (const achievement in importSet.achievements) {
-            const field = document.querySelector('[data-achievement-hrid="' + achievement + '"]');
-            if (!field) continue;
-            if (importSet.achievements[achievement]) {
-                field.checked = true;
-                player.achievements[achievement] = true;
-            } else {
-                field.checked = false;
-                player.achievements[achievement] = false;
-            }
-        }
-    }
-    refreshAchievementStatics();
+    setHouseRoomsAndAchievements(importSet);
 }
 
 // #region Loadout Comparison
@@ -9035,7 +8956,7 @@ function initExtraBuffSection() {
     let mooPassToggle = document.getElementById("mooPassToggle");
     let mooPass = localStorage.getItem('mooPass');
     if (mooPass) {
-        mooPassToggle.checked = Boolean(mooPass);
+        mooPassToggle.checked = mooPass === 'true';
     }
     mooPassToggle.onchange = () => {
         localStorage.setItem('mooPass', mooPassToggle.checked);
@@ -9216,6 +9137,12 @@ initDamageDoneTaken();
 initPatchNotes();
 initExtraBuffSection();
 initHpMpVisualization();
+
+for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDungeonToggle', 'simLabyrinthToggle',
+    'simAllZoneToggle', 'simAllSoloToggle', 'labyrinthSupplyItemsBox', 'labyrinthUpgradesBox',
+    'personalBuffsToggle', 'personalBuffsBox', 'mooPassToggle', 'comExpToggle', 'comExpInput', 'comDropToggle', 'comDropInput']) {
+    document.getElementById(id).addEventListener('change', updateCombatStatsUI);
+}
 
 updateState();
 updateUI();

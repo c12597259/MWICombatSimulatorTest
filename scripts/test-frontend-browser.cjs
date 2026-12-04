@@ -267,6 +267,21 @@ async function main() {
             const rootPage=await context.newPage();
             await rootPage.goto(local+'/',{waitUntil:'networkidle'});
             assert.ok(await rootPage.locator('#buttonSimulationSetup').isVisible());
+            const hp = rootPage.locator('#combatStat_maxHitpoints');
+            const diningRoom = rootPage.locator('[data-house-hrid="/house_rooms/dining_room"]');
+            const spirit = rootPage.locator('#inputGuildCombatBuff_spirit');
+            const setLevel = (field, level) => field.evaluate((input, value) => {
+                input.value = value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }, level);
+            assert.equal(await hp.textContent(), '110');
+            await setLevel(diningRoom, 8);
+            assert.equal(await hp.textContent(), '190');
+            await setLevel(spirit, 10);
+            assert.equal(await hp.textContent(), '209');
+            await setLevel(spirit, 0);
+            assert.equal(await hp.textContent(), '190');
+            report.checks.push({name:'opening HP updates for house and shrine edits'});
             await rootPage.close();
             report.checks.push({name:'root and GitHub Pages subpath load'});
         }

@@ -1,5 +1,9 @@
 {
     "showAllCombatStats": "显示全部属性",
+    "openingCombatStats": "开战时的战斗属性",
+    "combatDropRate": "战斗掉落率",
+    "combatDropQuantity": "战斗掉落数量",
+    "combatRareFind": "战斗稀有发现",
     "title": "MWI 战斗模拟器",
     "priceSettings": {
         "title": "价格设置",
