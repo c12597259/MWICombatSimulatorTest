@@ -133,6 +133,26 @@ test('definition fingerprints and profile flags cannot be interchanged', async (
     assert.throws(() => new wasm.PrototypeEngine(JSON.stringify(forged), manifest.testServer.dataFingerprint));
 });
 
+test('all four dragons start with MP equal to HP at every tier in both engines', async () => {
+    await ready;
+    api.setCombatDataProfile(true);
+    for (const name of ['frostfire_dragon', 'thorn_dragon', 'sky_dragon', 'elder_dragon']) {
+        for (let tier = 0; tier <= 5; tier++) {
+            const hrid = '/monsters/' + name;
+            const js = new api.Monster(hrid, tier); js.reset();
+            const frames = JSON.parse(experimental.attribute_trace(JSON.stringify([
+                { input: { kind: 'monster', hrid, difficultyTier: tier }, steps: [{ op: 'reset', time: 0 }] },
+            ])))[0];
+            const rust = frames[frames.length - 1].combatDetails;
+            assert.equal(js.combatDetails.maxManapoints, js.combatDetails.maxHitpoints, hrid + ' T' + tier);
+            assert.equal(js.combatDetails.currentManapoints, js.combatDetails.maxHitpoints);
+            assert.equal(rust.maxManapoints, rust.maxHitpoints, hrid + ' WASM T' + tier);
+            assert.equal(rust.currentManapoints, rust.maxHitpoints);
+            assert.equal(rust.maxManapoints, js.combatDetails.maxManapoints);
+        }
+    }
+});
+
 test('profile engines release their resources', async () => {
     await ready; production.free(); experimental.free();
     assert.equal(wasm.live_engines(), 0); assert.equal(wasm.live_simulations(), 0);

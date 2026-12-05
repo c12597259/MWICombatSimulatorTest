@@ -159,6 +159,9 @@ class Monster extends CombatUnit {
         }
 
         super.updateCombatDetails();
+        if (gameMonster.combatDetails.maxManapointsEqualHitpoints === true) {
+            this.combatDetails.maxManapoints = this.combatDetails.maxHitpoints;
+        }
     }
 }
 

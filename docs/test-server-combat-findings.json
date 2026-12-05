@@ -1911,6 +1911,9 @@
             "productionReleaseCases": 19,
             "productionReleaseComparison": "Complete results, processed events and RNG draw counts match the previously deployed WASM binary for all 19 continuous-simulation fixtures.",
             "frozenReferenceLimitation": "The old js-reference-2783b09-p0 continuous-simulation suite still differs from the previous release in planet bossSpawns metadata and labyrinth casting/event order. These same differences are present in the previous deployed binary; this change does not introduce them. Attribute and encounter frozen parity suites pass."
+        },
+        "simulatorOverrides": {
+            "dragonMana": "User-requested override: frostfire, thorn, sky and elder dragons use maximum MP equal to maximum HP at every tier; initial MP is full. Captured server data above is preserved as evidence."
         }
     }
 }

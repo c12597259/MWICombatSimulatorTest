@@ -772,6 +772,14 @@ impl AttributeUnit {
         }
         let hp = buffs.total(MaxHitpoints);
         let mp = buffs.total(MaxManapoints);
+        let mana_matches_health = data.test_server()
+            && match self.input.as_ref() {
+                UnitInput::Monster(input) => data.definition("combatMonsterDetailMap")?
+                    [&input.hrid]["combatDetails"]["maxManapointsEqualHitpoints"]
+                    .as_bool()
+                    .unwrap_or(false),
+                UnitInput::Player(_) => false,
+            };
         // All fallible work has finished. Preserve current HP/MP in place,
         // without cloning the old combat stats that are replaced below.
         let details = &mut self.details;
@@ -788,6 +796,9 @@ impl AttributeUnit {
         details.max_manapoints = ((10.0 * (10.0 + levels[1]) + stats.max_manapoints + mp.1)
             * (1.0 + stats.max_manapoints_ratio + mp.0))
             .floor();
+        if mana_matches_health {
+            details.max_manapoints = details.max_hitpoints;
+        }
         let accuracy = buffs.total(Accuracy).0;
         let damage = buffs.total(Damage).0;
         let fury_accuracy = buffs.total(FuryAccuracy).0;

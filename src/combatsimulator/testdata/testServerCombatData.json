@@ -6,7 +6,10 @@
         "versionTimestamp": "2026-12-04T05:50:49.874059347Z",
         "capturedDate": "2026-12-04",
         "scope": "Combat maps and monsters (excluding new guild trials), abilities, dragon drops and coffee, bulwark equipment.",
-        "sha256": "eaf3cc049bd1414f47c22c33a31e4fd4f0b090cc7a4b00fec0ff42243677ca7b"
+        "sha256": "eaf3cc049bd1414f47c22c33a31e4fd4f0b090cc7a4b00fec0ff42243677ca7b",
+        "simulatorOverrides": {
+            "dragonMana": "User override: all four dragons have maximum MP equal to maximum HP after tier scaling. Starting MP is full; mana costs and recovery operate normally."
+        }
     },
     "definitions": {
         "combatMonsterDetailMap": {
@@ -2373,8 +2376,8 @@
                 "combatDetails": {
                     "currentHitpoints": 90000,
                     "maxHitpoints": 90000,
-                    "currentManapoints": 10000,
-                    "maxManapoints": 10000,
+                    "currentManapoints": 90000,
+                    "maxManapoints": 90000,
                     "attackInterval": 2711864406,
                     "totalCastSpeed": 0.18,
                     "stabAccuracyRating": 370,
@@ -2423,7 +2426,8 @@
                         "natureResistance": 60,
                         "fireResistance": 60,
                         "tenacity": 30
-                    }
+                    },
+                    "maxManapointsEqualHitpoints": true
                 },
                 "abilities": [
                     {
@@ -3947,8 +3951,8 @@
                 "combatDetails": {
                     "currentHitpoints": 20100,
                     "maxHitpoints": 20100,
-                    "currentManapoints": 3350,
-                    "maxManapoints": 3350,
+                    "currentManapoints": 20100,
+                    "maxManapoints": 20100,
                     "attackInterval": 2643171806,
                     "totalCastSpeed": 0.135,
                     "stabAccuracyRating": 280,
@@ -3995,7 +3999,8 @@
                         "waterResistance": 50,
                         "natureResistance": 30,
                         "fireResistance": 50
-                    }
+                    },
+                    "maxManapointsEqualHitpoints": true
                 },
                 "abilities": [
                     {
@@ -8991,8 +8996,8 @@
                 "combatDetails": {
                     "currentHitpoints": 24000,
                     "maxHitpoints": 24000,
-                    "currentManapoints": 4000,
-                    "maxManapoints": 4000,
+                    "currentManapoints": 24000,
+                    "maxManapoints": 24000,
                     "attackInterval": 2643171806,
                     "totalCastSpeed": 0.135,
                     "stabAccuracyRating": 280,
@@ -9036,7 +9041,8 @@
                         "waterResistance": 30,
                         "natureResistance": 30,
                         "fireResistance": 30
-                    }
+                    },
+                    "maxManapointsEqualHitpoints": true
                 },
                 "abilities": [
                     {
@@ -10121,8 +10127,8 @@
                 "combatDetails": {
                     "currentHitpoints": 21000,
                     "maxHitpoints": 21000,
-                    "currentManapoints": 3500,
-                    "maxManapoints": 3500,
+                    "currentManapoints": 21000,
+                    "maxManapoints": 21000,
                     "attackInterval": 3083700440,
                     "totalCastSpeed": 0.135,
                     "stabAccuracyRating": 280,
@@ -10168,7 +10174,8 @@
                         "armor": 80,
                         "waterResistance": 30,
                         "natureResistance": 50
-                    }
+                    },
+                    "maxManapointsEqualHitpoints": true
                 },
                 "abilities": [
                     {
