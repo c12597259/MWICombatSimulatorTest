@@ -71,6 +71,8 @@ pub(crate) enum TriggerComparator {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum TriggerCondition {
+    Charging,
+    Boss,
     CurrentHp,
     CurrentMp,
     MissingHp,
@@ -138,6 +140,12 @@ impl From<TriggerInput> for Trigger {
 impl TriggerCondition {
     fn parse(hrid: &str) -> Self {
         match hrid.rsplit('/').next().unwrap_or("") {
+            "charging_status" => Self::Charging,
+            "boss_status" => Self::Boss,
+            "dragon_scale_coffee" => Self::Buff {
+                key: "/buff_uniques/dragon_scale_coffee",
+                prefix: false,
+            },
             "current_hp" => Self::CurrentHp,
             "current_mp" => Self::CurrentMp,
             "missing_hp" => Self::MissingHp,
@@ -435,6 +443,7 @@ pub struct EffectBuff {
     pub buff: CombatBuff,
     pub skill: String,
     pub multiplier: f64,
+    pub per_damage: bool,
 }
 impl EffectBuff {
     fn new(value: &Value, level: f64) -> Result<Self, String> {
@@ -443,6 +452,7 @@ impl EffectBuff {
             buff: buff_definition(value, level)?,
             skill: text(value, "multiplierForSkillHrid"),
             multiplier: number(value, "multiplierPerSkillLevel"),
+            per_damage: value["isPerDamageDealt"].as_bool().unwrap_or(false),
         })
     }
 }
@@ -461,6 +471,8 @@ pub struct AbilityEffect {
     pub dot_ratio: f64,
     pub dot_duration: f64,
     pub armor_damage_ratio: f64,
+    pub overall_resistance_damage_ratio: f64,
+    pub power_multiplier: f64,
     pub hp_drain_ratio: f64,
     pub pierce: f64,
     pub stun: f64,
@@ -488,6 +500,7 @@ pub struct AbilityDefinition {
     pub cooldown: f64,
     pub cast: f64,
     pub special: bool,
+    pub charged: bool,
     pub effects: Vec<AbilityEffect>,
     buff_count: u64,
     pub triggers: Vec<Trigger>,
@@ -567,6 +580,8 @@ impl Ability {
                 dot_ratio: number(effect, "damageOverTimeRatio"),
                 dot_duration: number(effect, "damageOverTimeDuration"),
                 armor_damage_ratio: scaled("armorDamageRatio"),
+                overall_resistance_damage_ratio: scaled("overallResistanceDamageRatio"),
+                power_multiplier: 1.0,
                 hp_drain_ratio: number(effect, "hpDrainRatio"),
                 pierce: number(effect, "pierceChance"),
                 stun: number(effect, "stunChance"),
@@ -588,6 +603,7 @@ impl Ability {
             cooldown: number(raw, "cooldownDuration"),
             cast: number(raw, "castDuration"),
             special: raw["isSpecialAbility"].as_bool().unwrap_or(false),
+            charged: raw["isCharged"].as_bool().unwrap_or(false),
             effects,
             buff_count: 0,
             triggers_infallible: triggers.iter().all(|t| t.guaranteed_infallible),
@@ -624,6 +640,8 @@ impl Ability {
             dot_ratio: 0.0,
             dot_duration: 0.0,
             armor_damage_ratio: 0.0,
+            overall_resistance_damage_ratio: 0.0,
+            power_multiplier: 1.0,
             hp_drain_ratio: 0.0,
             pierce: 0.0,
             stun: 0.0,
@@ -643,6 +661,7 @@ impl Ability {
             cooldown: 0.0,
             cast: 0.0,
             special: false,
+            charged: false,
             effects: vec![effect],
             buff_count: 0,
             triggers: vec![],

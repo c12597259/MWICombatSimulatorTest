@@ -1,6 +1,7 @@
 import init, { PrototypeEngine, module_info } from '../.wasm-build/pkg/combat_wasm.js';
 import wasmUrl from '../.wasm-build/pkg/combat_wasm_bg.wasm';
 import dataUrl from '../.wasm-build/data/combat-data.json?asset';
+import testDataUrl from '../.wasm-build/data/test-combat-data.json?asset';
 import manifest from '../.wasm-build/manifest.json';
 
 export { manifest };
@@ -31,16 +32,17 @@ async function loadVerifiedAsset(url, expectedHash) {
     return bytes;
 }
 
-export async function loadEngine() {
+export async function loadEngine(testServer = false) {
+    const profile = testServer ? manifest.testServer : manifest;
     const base = self.__mwiLabAssetBase || self.location.href;
     const [bytes, data] = await Promise.all([
         loadVerifiedAsset(new URL(wasmUrl, base), manifest.artifacts['combat_wasm_bg.wasm']),
-        loadVerifiedAsset(new URL(dataUrl, base), manifest.dataAssetSha256),
+        loadVerifiedAsset(new URL(testServer ? testDataUrl : dataUrl, base), profile.dataAssetSha256),
     ]);
     await init({ module_or_path: bytes });
     const info = JSON.parse(module_info());
     if (info.interfaceVersion !== manifest.interfaceVersion || info.rngVersion !== manifest.rngVersion ||
-        info.dataFingerprint !== manifest.dataFingerprint) throw new Error('Combat engine interface mismatch');
-    return new PrototypeEngine(new TextDecoder().decode(data), manifest.dataFingerprint);
+        info.dataFingerprint !== manifest.dataFingerprint || (testServer && info.testDataFingerprint !== profile.dataFingerprint)) throw new Error('Combat engine interface mismatch');
+    return new PrototypeEngine(new TextDecoder().decode(data), profile.dataFingerprint);
 }
 

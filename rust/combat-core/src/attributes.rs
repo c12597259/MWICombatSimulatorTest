@@ -49,6 +49,8 @@ pub struct SelectionInput {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlayerInput {
     pub input_version: u32,
+    #[serde(default)]
+    pub talismans: Value,
     pub hrid: String,
     pub levels: [f64; 7],
     pub equipment: Vec<EquipmentInput>,
@@ -204,7 +206,7 @@ buff_kinds! {
     Wisdom => "wisdom", CriticalRate => "critical_rate", CriticalDamage => "critical_damage",
     CastSpeed => "cast_speed", Retaliation => "retaliation", Tenacity => "tenacity",
     CombatDropRate => "combat_drop_rate", RareFind => "rare_find", CombatDropQuantity => "combat_drop_quantity",
-    Threat => "threat",
+    Threat => "threat", DragonbreathResistance => "dragonbreath_resistance",
 }
 
 #[derive(Default, Clone, Copy)]
@@ -390,6 +392,13 @@ impl AttributeUnit {
             "typeHrid": entry.buff.type_hrid, "ratioBoost": entry.buff.ratio_boost, "flatBoost": entry.buff.flat_boost,
             "duration": entry.buff.duration, "startTime": entry.buff.start_time })).collect()
     }
+    pub(crate) fn combat_buff(&self, unique: &str) -> Option<&CombatBuff> {
+        self.buffs
+            .iter()
+            .find(|entry| entry.buff.unique_hrid.as_ref() == unique)
+            .map(|entry| &entry.buff)
+    }
+
     pub fn has_buff(&self, key: &str, prefix: bool) -> bool {
         let mask = crate::buff_index::query(key, prefix);
         if mask != (0, 0) {
@@ -650,12 +659,26 @@ impl AttributeUnit {
                 let scale = room / 100.0;
                 let tier = monster.difficulty_tier;
                 for (index, key) in LEVELS.iter().enumerate() {
-                    let multiplier = 1.0 + (if *key == "defense" { 0.15 } else { 0.25 }) * tier;
+                    let multiplier = 1.0
+                        + (if *key == "defense" {
+                            0.15
+                        } else if data.test_server() && *key == "stamina" {
+                            0.5
+                        } else {
+                            0.25
+                        }) * tier;
                     self.base_levels[index] = multiplier
                         * (number(&raw["combatDetails"], &format!("{key}Level")) + 20.0 * tier)
                         * scale;
                 }
-                self.experience = (1.0 + 0.5 * tier) * (number(raw, "experience") + 5.0 * tier);
+                self.experience = (1.0
+                    + 0.5 * tier
+                    + if data.test_server() {
+                        0.125 * tier * (tier - 1.0)
+                    } else {
+                        0.0
+                    })
+                    * (number(raw, "experience") + 5.0 * tier);
                 let combat = &raw["combatDetails"]["combatStats"];
                 for key in MONSTER_ZERO_STATS {
                     stats.set(key, number(combat, key));
@@ -717,6 +740,11 @@ impl AttributeUnit {
         self.sync_buff_masks();
         self.initialized = true;
         let mut stats = self.initial_stats(data)?;
+        if data.test_server() {
+            if let UnitInput::Player(player) = self.input.as_ref() {
+                crate::talismans::apply(&player.talismans, data, &mut stats)?;
+            }
+        }
         // This index lives only for this recalculation, so refresh/removal and
         // shared buff timestamps keep their original update timing.
         let shrines = match self.input.as_ref() {
@@ -764,6 +792,17 @@ impl AttributeUnit {
         let damage = buffs.total(Damage).0;
         let fury_accuracy = buffs.total(FuryAccuracy).0;
         let fury_damage = buffs.total(FuryDamage).0;
+        if data.test_server() {
+            details.dragonbreath_accuracy_rating =
+                (10.0 + levels[2]) * (1.0 + accuracy) * (1.0 + fury_accuracy);
+            details.dragonbreath_max_damage =
+                (10.0 + levels[2]) * (1.0 + damage) * (1.0 + fury_damage);
+            let base = 10.0 + levels[4];
+            details.dragonbreath_evasion_rating = base;
+            for (ratio, flat) in buffs.get(Evasion) {
+                details.dragonbreath_evasion_rating += flat + base * ratio;
+            }
+        }
         let mut ratings = [(0.0, 0.0, 0.0); 5];
         for (index, (base_accuracy, base_damage, base_evasion)) in [
             (stats.stab_accuracy, stats.stab_damage, stats.stab_evasion),
@@ -832,7 +871,12 @@ impl AttributeUnit {
         details.magic_accuracy_rating = ratings[4].0;
         details.magic_max_damage = ratings[4].1;
         details.magic_evasion_rating = ratings[4].2;
-        stats.damage_taken = buffs.total(DamageTaken).1;
+        stats.damage_taken = (if data.test_server() {
+            stats.damage_taken
+        } else {
+            0.0
+        }) + buffs.total(DamageTaken).1;
+        stats.dragonbreath_resistance += buffs.total(DragonbreathResistance).1;
         for (value, kind) in [
             (&mut stats.numeric.physical_amplify, PhysicalAmplify),
             (&mut stats.numeric.water_amplify, WaterAmplify),
@@ -1306,7 +1350,7 @@ mod tests {
                 crate::buff_index::EXACT.len(),
                 crate::buff_index::PREFIX.len()
             ),
-            (31, 17)
+            (32, 17)
         );
         let prefix = "/buff_uniques/fierce_aura";
         a.add_permanent(buff(

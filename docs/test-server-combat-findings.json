@@ -1849,7 +1849,7 @@
         }
     },
     "implementation": {
-        "engine": "Production uses the existing Rust/WASM worker. The explicit test-server profile routes through rustWorker.js to the experimental JavaScript worker, with distinct execution metadata; no silent fallback or test definitions in the production WASM dataset.",
+        "engine": "Production and test-server profiles both run through rustWorker.js with Rust/WASM. One WASM binary loads independently hashed production/test definition assets into separate cached engines. Production definitions retain their existing fingerprint; test results carry the test data fingerprint and seeded replay metadata. JavaScript is retained only as the existing resource-load fallback and as a parity oracle.",
         "implemented": [
             "Separate production/test data profile; persistent toolbar toggle beside the enhancement simulator",
             "Dragon Planet and three solo actions; all four dragons marked bosses",
@@ -1862,7 +1862,7 @@
             "Separate test simulation history groups and export metadata",
             "Live profile switching without page reload; retain the same current team, equipment and talismans in both modes",
             "Combat talisman belts, enhancement power, 1-3 slots and 1-4 graded modifiers; team/equipment-set import/export",
-            "Talisman base stats plus Smite, Shatter, Overkill, Echo, Fortify and Consistency in the experimental test JS engine"
+            "Talisman base stats plus Smite, Shatter, Overkill, Echo, Fortify and Consistency in the test-server Rust/WASM engine"
         ],
         "notImplemented": [
             "New guild trial zones",
@@ -1901,6 +1901,16 @@
                 "browserProduction": true,
                 "browserDragonPlanet": true
             }
+        },
+        "wasmValidation": {
+            "baselineCommit": "b34780aab0a7fc1405dae7519af1acd46a8169fe",
+            "testServerCommand": "npm run test:test-server-wasm",
+            "testServerCases": 17,
+            "browserSmoke": "Built production page completed test dragon and production planet simulations without console errors. Mode round-trip retained character level, belt and talisman selections; server access logs confirm the test definition asset and WASM were loaded.",
+            "comparison": "Complete results and RNG draw counts against the seeded JavaScript engine, including all four dragons (actual Elder Dragon kills), interrupt triggers, shield skills, Dragon Scale Coffee, six talisman procs, tier 5, dungeons T1/T2, labyrinth combat, chunked execution and profile/resource isolation.",
+            "productionReleaseCases": 19,
+            "productionReleaseComparison": "Complete results, processed events and RNG draw counts match the previously deployed WASM binary for all 19 continuous-simulation fixtures.",
+            "frozenReferenceLimitation": "The old js-reference-2783b09-p0 continuous-simulation suite still differs from the previous release in planet bossSpawns metadata and labyrinth casting/event order. These same differences are present in the previous deployed binary; this change does not introduce them. Attribute and encounter frozen parity suites pass."
         }
     }
 }

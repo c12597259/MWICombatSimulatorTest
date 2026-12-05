@@ -1,0 +1,140 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const webpack = require('webpack');
+const { seededRandom } = require('../bench/lib/seededRandom.cjs');
+const { compareResults } = require('../bench/lib/resultComparison.cjs');
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name));
+const team = JSON.parse(read('tests/fixtures/combat/synthetic-party.json'));
+let api, wasm, production, experimental, manifest;
+globalThis.onmessage = () => {};
+globalThis.CustomEvent ??= class CustomEvent extends Event { constructor(type, options) { super(type); this.detail = options.detail; } };
+
+const ready = (async () => {
+    await new Promise((resolve, reject) => {
+        const compiler = webpack({ mode: 'development', target: 'node', devtool: false, context: root,
+            entry: './bench/testServerParity.js', output: { path: path.join(root, '.bench'), filename: 'test-server-parity.cjs', library: { type: 'commonjs2' } } });
+        compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors() ? reject(error || Error(stats.toString({ all: false, errors: true }))) : resolve()));
+    });
+    fs.mkdirSync(path.join(root, '.bench/test-server-parity'), { recursive: true });
+    api = require('../.bench/test-server-parity.cjs');
+    manifest = JSON.parse(read('.wasm-build/manifest.json'));
+    wasm = await import(`data:text/javascript;base64,${read('.wasm-build/pkg/combat_wasm.js').toString('base64')}`);
+    await wasm.default({ module_or_path: read('.wasm-build/pkg/combat_wasm_bg.wasm') });
+    production = new wasm.PrototypeEngine(read('.wasm-build/data/combat-data.json').toString(), manifest.dataFingerprint);
+    experimental = new wasm.PrototypeEngine(read('.wasm-build/data/test-combat-data.json').toString(), manifest.testServer.dataFingerprint);
+})();
+const reports = [];
+const modifiers = names => names.map(name => ({ hrid: '/talisman_modifiers/' + name, grade: 6 }));
+function stones() { return { belt: { hrid: '/items/large_talisman_belt', enhancementLevel: 10 }, slots: [
+    ['smite', 'shatter', 'echo', 'ability_damage'], ['fortify', 'consistency', 'overkill', 'attack_speed'],
+    ['physical_amplify', 'elemental_amplify', 'critical_rate', 'critical_damage'],
+].map((names, index) => ({ slotIndex: index + 1, modifiers: modifiers(names) })) }; }
+function loadout(testServer, talismans, interrupts, level = 0) {
+    api.setCombatDataProfile(testServer);
+    const raw = structuredClone(team);
+    if (testServer) {
+        const tank = raw['1'];
+        tank.player.equipment.find(item => item.itemLocationHrid.endsWith('hand')).itemHrid = '/items/griffin_bulwark';
+        tank.abilities = ['provoke', 'shield_bash', 'spike_shell', 'retribution'].map(name => ({ abilityHrid: '/abilities/' + name, level: 20 }));
+        tank.drinks['/action_types/combat'].push({ itemHrid: '/items/dragon_scale_coffee' });
+    }
+    if (level) for (const player of Object.values(raw)) for (const skill of ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"]) player.player[skill + "Level"] = level;
+    if (talismans) for (const player of Object.values(raw)) player.talismans = stones();
+    if (interrupts) for (const [slot, ability] of [['2', 'silencing_shot'], ['5', 'ice_spear']]) {
+        raw[slot].triggerMap ||= {};
+        raw[slot].triggerMap['/abilities/' + ability] = [{ dependencyHrid: '/combat_trigger_dependencies/targeted_enemy', conditionHrid: '/combat_trigger_conditions/charging_status', comparatorHrid: '/combat_trigger_comparators/is_active', value: 0 }];
+    }
+    return Object.entries(raw).map(([id, value]) => api.parsePlayerJson(value, 'player' + id));
+}
+async function parity(spec) {
+    await ready;
+    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level);
+    const extra = { testServer: spec.testServer, mooPass: false, comExp: 0, comDrop: 0, personalBuffs: [] };
+    const request = { players, extra, zone: spec.lab ? null : { zoneHrid: spec.zone, difficultyTier: spec.tier ?? 0 },
+        labyrinth: spec.lab ? { labyrinthHrid: spec.lab, roomLevel: 200, crates: ['/items/expert_coffee_crate'] } : null,
+        simulationTimeLimit: (spec.seconds ?? 600) * 1e9 };
+    if (spec.lab) request.players = players.slice(0, 1);
+    const input = api.normalizeSimulationRequest(request, spec.seed ?? 1);
+    const zone = request.zone ? new api.Zone(request.zone.zoneHrid, request.zone.difficultyTier) : null;
+    const lab = request.labyrinth ? new api.Labyrinth(spec.lab, 200, request.labyrinth.crates) : null;
+    request.players = request.players.map(player => api.Player.createFromDTO(structuredClone(player)));
+    for (const player of request.players) {
+        player.zoneBuffs = zone?.buffs || lab?.buffs || [];
+        player.extraBuffs = api.getCombatExtraBuffs(player, extra, !!lab);
+        if (lab) { player.food = [null, null, null]; player.drinks = [null, null, null]; }
+    }
+    const random = seededRandom(spec.seed ?? 1), saved = Math.random;
+    const jsStart = performance.now();
+    let expected; const savedLog = console.log;
+    try { Math.random = random; console.log = () => {}; expected = await new api.CombatSimulator(request.players, zone, lab).simulate(request.simulationTimeLimit); }
+    finally { Math.random = saved; console.log = savedLog; }
+    const jsMs = performance.now() - jsStart;
+    const engine = spec.testServer ? experimental : production;
+    const wasmStart = performance.now();
+    const actual = JSON.parse(engine.simulate(JSON.stringify(input)));
+    const wasmMs = performance.now() - wasmStart;
+    if (!spec.testServer) delete expected.testServer;
+    const difference = compareResults(expected, actual.result);
+    if (difference || actual.randomCalls !== random.count()) {
+        fs.mkdirSync(path.join(root, '.bench/test-server-parity'), { recursive: true });
+        fs.writeFileSync(path.join(root, '.bench/test-server-parity/' + spec.name + '.json'), JSON.stringify({ input, expected, actual, difference, expectedRandomCalls: random.count() }));
+    }
+    assert.equal(difference, null, JSON.stringify(difference));
+    assert.equal(actual.randomCalls, random.count(), 'random draw order must match');
+    reports.push({ name: spec.name, seed: spec.seed ?? 1, testServer: spec.testServer,
+        encounters: actual.result.encounters, deaths: actual.result.deaths, randomCalls: actual.randomCalls,
+        processed: actual.processed, jsMs, wasmMs, matchesJavaScript: true });
+    return { input, actual };
+}
+for (const spec of [
+    { name: 'production-baseline', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 },
+    { name: 'test-tier-and-tank', testServer: true, zone: '/actions/combat/smelly_planet', tier: 2 },
+    { name: 'dragon-planet', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 1800 },
+    { name: 'elder-dragon', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 7200, talismans: true, level: 300 },
+    { name: 'dragon-interrupts', testServer: true, zone: '/actions/combat/dragon_planet', tier: 2, interrupts: true },
+    { name: 'all-talisman-procs', testServer: true, zone: '/actions/combat/smelly_planet', talismans: true, seconds: 1200 },
+    { name: 'dragon-and-talismans', testServer: true, zone: '/actions/combat/dragon_planet', talismans: true, interrupts: true, seconds: 1800 },
+    { name: 'dungeon-t1', testServer: true, zone: '/actions/combat/enchanted_fortress', tier: 1, talismans: true, seconds: 3600 },
+    { name: 'dungeon-t2', testServer: true, zone: '/actions/combat/pirate_cove', tier: 2, talismans: true, seconds: 3600 },
+    { name: 'labyrinth', testServer: true, lab: '/monsters/cyclops', talismans: true },
+    ...[42, 123456].flatMap(seed => [
+        { name: 'dragon-talismans-seed-' + seed, testServer: true, zone: '/actions/combat/dragon_planet', talismans: true, interrupts: true, seed },
+        { name: 'tier5-seed-' + seed, testServer: true, zone: '/actions/combat/swamp_planet', tier: 5, talismans: true, seed },
+    ]),
+]) test(spec.name + ' matches seeded JavaScript results and RNG consumption', async () => { const { actual } = await parity(spec); if (spec.name === 'elder-dragon') assert.ok(actual.result.deaths['/monsters/elder_dragon'] > 0, 'must actually defeat an Elder Dragon'); });
+
+test('test engines support chunked runs, release handles, and cannot change the production engine', async () => {
+    const { input, actual } = await parity({ name: 'chunked', testServer: true, zone: '/actions/combat/dragon_planet', talismans: true });
+    const probe = experimental.create_simulation(JSON.stringify(input));
+    try {
+        while (!probe.done()) probe.advance(127);
+        assert.equal(compareResults(actual.result, JSON.parse(probe.finish()).result), null);
+        assert.throws(() => probe.finish(), /already finished/);
+    } finally { probe.free(); }
+    assert.equal(wasm.live_simulations(), 0);
+    const baseline = await parity({ name: 'production-after-test', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 });
+    const configured = structuredClone(baseline.input);
+    for (const player of configured.players) player.input.talismans = stones();
+    const ignored = JSON.parse(production.simulate(JSON.stringify(configured)));
+    assert.equal(compareResults(baseline.actual.result, ignored.result), null, 'production must ignore configured talismans');
+    assert.equal(baseline.actual.randomCalls, ignored.randomCalls);
+});
+
+test('definition fingerprints and profile flags cannot be interchanged', async () => {
+    await ready;
+    const prod = read('.wasm-build/data/combat-data.json').toString();
+    const experimentalData = read('.wasm-build/data/test-combat-data.json').toString();
+    assert.throws(() => new wasm.PrototypeEngine(prod, manifest.testServer.dataFingerprint));
+    assert.throws(() => new wasm.PrototypeEngine(experimentalData, manifest.dataFingerprint));
+    const forged = JSON.parse(experimentalData); forged.testServer = false;
+    assert.throws(() => new wasm.PrototypeEngine(JSON.stringify(forged), manifest.testServer.dataFingerprint));
+});
+
+test('profile engines release their resources', async () => {
+    await ready; production.free(); experimental.free();
+    assert.equal(wasm.live_engines(), 0); assert.equal(wasm.live_simulations(), 0);
+    fs.writeFileSync(path.join(root, '.bench/test-server-parity/report.json'), JSON.stringify(reports, null, 2));
+});

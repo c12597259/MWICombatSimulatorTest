@@ -12,6 +12,10 @@ const DATA_HASH: &str = match option_env!("MWI_COMBAT_DATA_SHA") {
     Some(value) => value,
     None => "unprepared",
 };
+const TEST_DATA_HASH: &str = match option_env!("MWI_TEST_COMBAT_DATA_SHA") {
+    Some(value) => value,
+    None => "unprepared-test",
+};
 thread_local! {
     static LIVE_ENGINES: Cell<u32> = const { Cell::new(0) };
     static LIVE_PROBES: Cell<u32> = const { Cell::new(0) };
@@ -26,7 +30,7 @@ fn error(message: impl AsRef<str>) -> JsValue {
 #[wasm_bindgen]
 pub fn module_info() -> String {
     serde_json::json!({ "interfaceVersion": INTERFACE_VERSION, "rngVersion": RNG_VERSION,
-        "dataFingerprint": DATA_HASH, "prototype": true })
+        "dataFingerprint": DATA_HASH, "testDataFingerprint": TEST_DATA_HASH, "prototype": true })
     .to_string()
 }
 
@@ -117,10 +121,13 @@ impl PrototypeEngine {
     }
     #[wasm_bindgen(constructor)]
     pub fn new(data_json: &str, expected_hash: &str) -> Result<PrototypeEngine, JsValue> {
-        if expected_hash != DATA_HASH {
+        if expected_hash != DATA_HASH && expected_hash != TEST_DATA_HASH {
             return Err(error("Module/data fingerprint mismatch"));
         }
         let definitions = DefinitionSet::parse(data_json, expected_hash).map_err(error)?;
+        if definitions.test_server() != (expected_hash == TEST_DATA_HASH) {
+            return Err(error("Definition profile mismatch"));
+        }
         LIVE_ENGINES.with(|count| count.set(count.get() + 1));
         Ok(Self {
             definitions: Rc::new(definitions),

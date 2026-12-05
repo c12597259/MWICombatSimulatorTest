@@ -15,3 +15,7 @@ export { setCombatDataProfile } from "../src/combatsimulator/combatDataProfile.j
 export * from "../src/combatsimulator/combatRules.js";
 export * from "../src/zoneSelection.js";
 export * from "../src/talismans.js";
+
+export { normalizeSimulationRequest } from "../src/rustSimulationInput.js";
+export { getCombatExtraBuffs } from "../src/combatExtraBuffs.js";
+export { default as Labyrinth } from "../src/combatsimulator/labyrinth.js";

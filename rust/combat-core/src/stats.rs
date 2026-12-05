@@ -1,3 +1,6 @@
+fn zero(value: &f64) -> bool {
+    *value == 0.0
+}
 use crate::kinds::{CombatStyle, DamageType};
 use std::{
     ops::{Deref, DerefMut},
@@ -7,6 +10,21 @@ use std::{
 #[serde(rename_all = "camelCase")]
 pub struct NumericCombatStats {
     pub attack_interval: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub dragonbreath_resistance: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub smite: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub shatter: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub overkill: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub echo: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub fortify: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub consistency: f64,
+
     pub auto_attack_damage: f64,
     pub ability_damage: f64,
     pub critical_rate: f64,
@@ -251,6 +269,13 @@ impl Default for CombatStats {
     fn default() -> Self {
         Self {
             numeric: NumericCombatStats {
+                dragonbreath_resistance: 0.0,
+                smite: 0.0,
+                shatter: 0.0,
+                overkill: 0.0,
+                echo: 0.0,
+                fortify: 0.0,
+                consistency: 0.0,
                 attack_interval: 3000000000.0,
                 auto_attack_damage: 0.0,
                 ability_damage: 0.0,
@@ -348,6 +373,13 @@ impl Default for CombatStats {
 impl CombatStats {
     pub fn get(&self, key: &str) -> f64 {
         match key {
+            "dragonbreathResistance" => self.dragonbreath_resistance,
+            "smite" => self.smite,
+            "shatter" => self.shatter,
+            "overkill" => self.overkill,
+            "echo" => self.echo,
+            "fortify" => self.fortify,
+            "consistency" => self.consistency,
             "attackInterval" => self.attack_interval,
             "autoAttackDamage" => self.auto_attack_damage,
             "abilityDamage" => self.ability_damage,
@@ -431,6 +463,13 @@ impl CombatStats {
     }
     pub fn set(&mut self, key: &str, value: f64) {
         match key {
+            "dragonbreathResistance" => self.dragonbreath_resistance = value,
+            "smite" => self.smite = value,
+            "shatter" => self.shatter = value,
+            "overkill" => self.overkill = value,
+            "echo" => self.echo = value,
+            "fortify" => self.fortify = value,
+            "consistency" => self.consistency = value,
             "attackInterval" => self.attack_interval = value,
             "autoAttackDamage" => self.auto_attack_damage = value,
             "abilityDamage" => self.ability_damage = value,
@@ -543,6 +582,13 @@ pub struct CombatDetails {
     pub ranged_evasion_rating: f64,
     pub magic_evasion_rating: f64,
     pub defensive_max_damage: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub dragonbreath_accuracy_rating: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub dragonbreath_max_damage: f64,
+    #[serde(default, skip_serializing_if = "zero")]
+    pub dragonbreath_evasion_rating: f64,
+
     pub total_armor: f64,
     pub total_water_resistance: f64,
     pub total_nature_resistance: f64,
@@ -553,6 +599,14 @@ pub struct CombatDetails {
     pub combat_stats: CombatStats,
 }
 impl CombatDetails {
+    pub fn overall_resistance(&self) -> f64 {
+        (self.total_armor
+            + (self.total_water_resistance
+                + self.total_nature_resistance
+                + self.total_fire_resistance)
+                / 3.0)
+            / 2.0
+    }
     pub(crate) fn skill_level(&self, hrid: &str) -> f64 {
         let level = match hrid.rsplit('/').next() {
             Some("stamina") => self.stamina_level,
@@ -602,6 +656,9 @@ impl Default for CombatDetails {
             smash_evasion_rating: 11.0,
             ranged_evasion_rating: 11.0,
             magic_evasion_rating: 11.0,
+            dragonbreath_accuracy_rating: 0.0,
+            dragonbreath_max_damage: 0.0,
+            dragonbreath_evasion_rating: 0.0,
             defensive_max_damage: 0.0,
             total_armor: 0.2,
             total_water_resistance: 0.4,

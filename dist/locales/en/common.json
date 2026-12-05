@@ -505,7 +505,7 @@
         "button": "Test server",
         "overallResistance": "Overall Resistance",
         "historyMismatch": "Set the test server switch to match this record before importing its team.",
-        "enable": "Test server data (experimental JS engine)",
-        "scope": "Dragon zones, Dragonbreath, coffee, tank/tier rules and combat talismans; experimental JS engine. Switch without reloading."
+        "enable": "Test server data (WASM engine)",
+        "scope": "Dragon zones, Dragonbreath, coffee, tank/tier rules and combat talismans use WASM; switching preserves the current team."
     }
 }

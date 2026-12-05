@@ -20,6 +20,14 @@ pub struct RuntimeUnit {
     pub hrid: std::rc::Rc<str>,
     pub hid: u32,
     pub player: bool,
+    pub test_server: bool,
+    pub boss: bool,
+    pub charging_until: Option<f64>,
+    pub attack_token: u64,
+    pub overkill_damage: f64,
+    pub overkill_origin: Option<u64>,
+    pub fortify_stacks: u32,
+    pub fortify_until: f64,
     pub has_consumables: bool,
     pub tier: f64,
     pub enrage_time: f64,
@@ -115,11 +123,26 @@ impl RuntimeUnit {
             }
         };
         Ok(Self {
-            case: std::rc::Rc::new(case),
+            case: std::rc::Rc::new(case.clone()),
             attributes,
             hid: 0,
             hrid,
             player,
+            test_server: data.test_server(),
+            boss: match &case.input {
+                UnitInput::Monster(input) => {
+                    definition(data, "combatMonsterDetailMap", &input.hrid)?["isBoss"]
+                        .as_bool()
+                        .unwrap_or(false)
+                }
+                _ => false,
+            },
+            charging_until: None,
+            attack_token: 0,
+            overkill_damage: 0.0,
+            overkill_origin: None,
+            fortify_stacks: 0,
+            fortify_until: 0.0,
             tier,
             enrage_time,
             experience_rate: 0.0,
@@ -148,6 +171,7 @@ impl RuntimeUnit {
         }
     }
     pub fn clear_cc(&mut self) {
+        self.charging_until = None;
         self.attributes.invalidate_stats();
         self.stunned = false;
         self.stun_expire = None;
@@ -166,6 +190,10 @@ impl RuntimeUnit {
         fixed_opening_cooldown: bool,
     ) -> Result<(), String> {
         self.clear_cc();
+        self.overkill_damage = 0.0;
+        self.overkill_origin = None;
+        self.fortify_stacks = 0;
+        self.fortify_until = 0.0;
         if first && self.player {
             self.step(&AttributeStep::Start, data)?;
         }
@@ -184,6 +212,23 @@ impl RuntimeUnit {
                     } else {
                         ability.cooldown
                     };
+                    if data.test_server() {
+                        let quick = ability.hrid.ends_with("_aura")
+                            || [
+                                "/abilities/insanity",
+                                "/abilities/invincible",
+                                "/abilities/promote",
+                                "/abilities/revive",
+                            ]
+                            .contains(&ability.hrid.as_str());
+                        let delay = if quick {
+                            0.1 + rng.next_f64() * 0.3
+                        } else {
+                            0.3 + rng.next_f64() * 0.4
+                        };
+                        ability.last_used = time - cd + (cd * delay).floor();
+                        continue;
+                    }
                     // Fixed labyrinth openings must not consume a random draw.
                     let random_delay = if fixed_opening_cooldown {
                         0.0
@@ -247,6 +292,20 @@ impl RuntimeUnit {
     pub fn trigger_value(&self, trigger: &Trigger, time: f64) -> Result<Dependency, String> {
         let details = &self.attributes.details;
         let value = match trigger.condition {
+            TriggerCondition::Charging => {
+                if self.charging_until.is_some_and(|until| until > time) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            TriggerCondition::Boss => {
+                if self.boss {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
             TriggerCondition::CurrentHp => details.current_hitpoints,
             TriggerCondition::CurrentMp => details.current_manapoints,
             TriggerCondition::MissingHp => details.max_hitpoints - details.current_hitpoints,
@@ -302,6 +361,8 @@ pub struct MonsterTemplate {
     attributes: AttributeUnit,
     hrid: std::rc::Rc<str>,
     tier: f64,
+    test_server: bool,
+    boss: bool,
     enrage_time: f64,
     abilities: Vec<Option<Ability>>,
 }
@@ -313,6 +374,8 @@ impl MonsterTemplate {
             attributes: u.attributes,
             hrid: u.hrid,
             tier: u.tier,
+            test_server: u.test_server,
+            boss: u.boss,
             enrage_time: u.enrage_time,
             abilities: u.abilities,
         })
@@ -324,6 +387,14 @@ impl MonsterTemplate {
             hrid: self.hrid.clone(),
             hid: 0,
             player: false,
+            test_server: self.test_server,
+            boss: self.boss,
+            charging_until: None,
+            attack_token: 0,
+            overkill_damage: 0.0,
+            overkill_origin: None,
+            fortify_stacks: 0,
+            fortify_until: 0.0,
             has_consumables: false,
             tier: self.tier,
             enrage_time: self.enrage_time,

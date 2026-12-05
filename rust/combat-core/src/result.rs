@@ -764,6 +764,9 @@ impl Serialize for ResultView<'_> {
         field!("timeSpentAlive", AliveView(r));
         field!("bossSpawns", bosses);
         field!("hitpointsSpent", Resources(&r.hp_spent, strings));
+        if self.run.is_some_and(|run| run.data.test_server()) {
+            field!("testServer", true);
+        }
         field!("isDungeon", dungeon);
         field!("isLabyrinth", r.lab.is_some());
         field!("dungeonsCompleted", completed);

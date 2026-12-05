@@ -534,6 +534,9 @@ impl EncounterRun {
         self.push(CombatEvent::new(kind, time, source))
     }
     pub(crate) fn clear_unit(&mut self, id: UnitId) {
+        if let Some(unit) = self.units.get_mut(id) {
+            unit.charging_until = None;
+        }
         self.queue
             .clear_matching(|event| event.source() == Some(id) || event.target() == Some(id));
     }
@@ -1084,7 +1087,7 @@ impl EncounterRun {
             }
             // Trigger evaluation only reads state. Copy the scalars needed by
             // scheduling rather than cloning every ability, effect and trigger.
-            let (triggered, mana_cost, cast) = {
+            let (triggered, mana_cost, cast, charged) = {
                 let unit = self.unit(id);
                 let Some(ability) = unit.abilities[index].as_ref() else {
                     continue;
@@ -1105,14 +1108,21 @@ impl EncounterRun {
                     )?,
                     ability.mana_cost,
                     ability.cast,
+                    ability.charged,
                 )
             };
             if triggered {
                 if !self.can_use(id, mana_cost) {
                     skip = true;
                 } else {
-                    let cast =
-                        cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed);
+                    let cast = if charged {
+                        cast
+                    } else {
+                        cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed)
+                    };
+                    if charged {
+                        self.unit_mut(id).charging_until = Some(self.time + cast);
+                    }
                     let mut event = CombatEvent::new(EventKind::Cast, self.time + cast, Some(id));
                     event.set_ability(Some(index));
                     self.push(event)?;
@@ -1603,13 +1613,115 @@ impl EncounterRun {
         target: UnitId,
         effect: Option<&AbilityEffect>,
     ) -> Result<AttackResult, String> {
-        let (source, target) = self
-            .units
-            .pair_mut(source, target)
-            .ok_or("Invalid attack identities")?;
-        combat_math::attack_with_power(source, target, effect, &mut self.rng, |v| {
-            self.rating_powers.power(v)
-        })
+        let result = {
+            let (source, target) = self
+                .units
+                .pair_mut(source, target)
+                .ok_or("Invalid attack identities")?;
+            combat_math::attack_with_power(source, target, effect, &mut self.rng, |v| {
+                self.rating_powers.power(v)
+            })?
+        };
+        if self.data.test_server() {
+            self.test_hit_buffs(source, target, &result)?;
+        }
+        Ok(result)
+    }
+    fn test_buff(
+        &self,
+        unique: &str,
+        kind: &str,
+        ratio: f64,
+        flat: f64,
+        duration: f64,
+    ) -> CombatBuff {
+        CombatBuff {
+            instance: None,
+            unique_hrid: format!("/buff_uniques/{unique}").into(),
+            type_hrid: format!("/buff_types/{kind}").into(),
+            ratio_boost: ratio,
+            flat_boost: flat,
+            duration,
+            start_time: None,
+        }
+    }
+    fn test_hit_buffs(
+        &mut self,
+        source: UnitId,
+        target: UnitId,
+        result: &AttackResult,
+    ) -> Result<(), String> {
+        let fortify = self.unit(target).attributes.details.combat_stats.fortify;
+        if result.did_hit && fortify > 0.0 && self.unit(target).alive() {
+            let time = self.time;
+            let unit = self.unit_mut(target);
+            unit.fortify_stacks = (if unit.fortify_until > time {
+                unit.fortify_stacks
+            } else {
+                0
+            } + 1)
+                .min(4);
+            unit.fortify_until = time + 5.0 * SECOND;
+            let ratio = fortify * f64::from(unit.fortify_stacks);
+            let buffs: Vec<_> = [
+                "armor",
+                "water_resistance",
+                "nature_resistance",
+                "fire_resistance",
+            ]
+            .iter()
+            .map(|stat| {
+                self.test_buff(
+                    &format!("talisman_fortify_{stat}"),
+                    stat,
+                    ratio,
+                    0.0,
+                    5.0 * SECOND,
+                )
+            })
+            .collect();
+            self.buff(target, &buffs, Some(time))?;
+            self.at(EventKind::BuffExpire, time + 5.0 * SECOND, Some(target))?;
+        }
+        if let Some(expose) = self
+            .unit(target)
+            .attributes
+            .combat_buff("/buff_uniques/provoke_expose")
+        {
+            let ratio = (expose.ratio_boost
+                * self
+                    .unit(target)
+                    .attributes
+                    .details
+                    .overall_resistance()
+                    .max(0.0)
+                / 100.0)
+                .min(0.5);
+            let buffs: Vec<_> = [
+                "armor",
+                "water_resistance",
+                "nature_resistance",
+                "fire_resistance",
+            ]
+            .iter()
+            .map(|stat| {
+                self.test_buff(
+                    &format!("provoke_exposed_{stat}"),
+                    stat,
+                    -ratio,
+                    0.0,
+                    6.0 * SECOND,
+                )
+            })
+            .collect();
+            self.buff(source, &buffs, Some(self.time))?;
+            self.at(
+                EventKind::BuffExpire,
+                self.time + 6.0 * SECOND,
+                Some(source),
+            )?;
+        }
+        Ok(())
     }
     pub(crate) fn record_attack(
         &mut self,
@@ -1817,6 +1929,7 @@ impl EncounterRun {
         Ok(())
     }
     pub(crate) fn auto_attack(&mut self, original: UnitId) -> Result<(), String> {
+        self.unit_mut(original).attack_token = self.unit(original).attack_token.wrapping_add(1);
         let (_, targets) = self.sides(original);
         let Some(targets) = targets else {
             return Ok(());
@@ -1873,6 +1986,7 @@ impl EncounterRun {
         Ok(())
     }
     pub(crate) fn use_ability(&mut self, mut source: UnitId, index: usize) -> Result<bool, String> {
+        self.unit_mut(source).charging_until = None;
         let ability = self
             .unit(source)
             .abilities
@@ -1904,11 +2018,18 @@ impl EncounterRun {
         // Both rolls precede the first effect, which may itself consume RNG.
         let blaze = (blaze > 0.0 && self.rng.next_f64() < blaze).then(|| self.blaze.clone());
         let bloom = (bloom > 0.0 && self.rng.next_f64() < bloom).then(|| self.bloom.clone());
+        let cast_ability = ability.clone();
+        self.unit_mut(source).attack_token = self.unit(source).attack_token.wrapping_add(1);
         for ability in [Some(ability), blaze, bloom].into_iter().flatten() {
+            let mut damage_dealt = 0.0;
             for effect in &ability.effects {
                 match effect.kind {
-                    EffectKind::Buff => self.ability_buff(source, &ability, effect)?,
-                    EffectKind::Damage => self.ability_damage(source, &ability, effect)?,
+                    EffectKind::Buff => {
+                        self.ability_buff(source, &ability, effect, damage_dealt)?
+                    }
+                    EffectKind::Damage => {
+                        damage_dealt += self.ability_damage(source, &ability, effect)?;
+                    }
                     EffectKind::Heal => self.ability_heal(source, &ability, effect, false)?,
                     EffectKind::Revive => self.ability_heal(source, &ability, effect, true)?,
                     EffectKind::SpendHp => {
@@ -1975,6 +2096,31 @@ impl EncounterRun {
                 }
             }
         }
+        let echo = self.unit(source).attributes.details.combat_stats.echo;
+        if self.data.test_server()
+            && echo > 0.0
+            && self.unit(source).alive()
+            && self.rng.next_f64() < echo
+        {
+            self.unit_mut(source).attack_token = self.unit(source).attack_token.wrapping_add(1);
+            for original in &cast_ability.effects {
+                let mut effect = original.clone();
+                effect.power_multiplier = 0.5;
+                effect.buffs = None;
+                effect.dot_ratio = 0.0;
+                effect.stun = 0.0;
+                effect.blind = 0.0;
+                effect.silence = 0.0;
+                effect.pierce = 0.0;
+                match effect.kind {
+                    EffectKind::Damage => {
+                        self.ability_damage(source, &cast_ability, &effect)?;
+                    }
+                    EffectKind::Heal => self.ability_heal(source, &cast_ability, &effect, false)?,
+                    _ => {}
+                }
+            }
+        }
         let ripple = self.unit(source).attributes.details.combat_stats.ripple;
         if ripple > 0.0 && self.rng.next_f64() < ripple {
             let value = self.unit_mut(source).add_mp(10.0);
@@ -1997,6 +2143,7 @@ impl EncounterRun {
         source: UnitId,
         ability: &Ability,
         effect: &AbilityEffect,
+        damage_dealt: f64,
     ) -> Result<(), String> {
         let targets = match effect.target {
             EffectTarget::SelfUnit => smallvec![source],
@@ -2006,6 +2153,11 @@ impl EncounterRun {
         for target in targets {
             for value in effect.buffs.as_deref().unwrap_or_default() {
                 let mut buff = ability.bound_buff(value);
+                if value.per_damage {
+                    buff.flat_boost *= damage_dealt;
+                    buff.ratio_boost *= damage_dealt;
+                    buff.instance = None;
+                }
                 if effect.target == EffectTarget::AllAllies
                     && ability.special
                     && !value.skill.is_empty()
@@ -2036,12 +2188,13 @@ impl EncounterRun {
         source: UnitId,
         ability: &Ability,
         effect: &AbilityEffect,
-    ) -> Result<(), String> {
+    ) -> Result<f64, String> {
+        let mut damage_dealt = 0.0;
         if effect.target != EffectTarget::Enemy && effect.target != EffectTarget::AllEnemies {
             return Err("Unsupported damage target".into());
         }
         let Some(mut targets) = self.sides(source).1 else {
-            return Ok(());
+            return Ok(0.0);
         };
         let initial = self.live(&targets);
         let mut avoid: SmallVec<[u32; 8]> = SmallVec::new();
@@ -2076,6 +2229,7 @@ impl EncounterRun {
                 break;
             }
             let result = self.attack(source, target, Some(effect))?;
+            damage_dealt += result.damage_done;
             if self.unit(target).player && result.did_hit && result.damage_done > 0.0 {
                 self.full_log(
                     Some(source),
@@ -2143,7 +2297,7 @@ impl EncounterRun {
                 break;
             }
         }
-        Ok(())
+        Ok(damage_dealt)
     }
     pub(crate) fn apply_cc(
         &mut self,
@@ -2156,6 +2310,7 @@ impl EncounterRun {
         match kind {
             EventKind::StunExpire => {
                 unit.stunned = true;
+                unit.charging_until = None;
                 unit.stun_expire = Some(time);
                 self.queue.clear_matching(|event| {
                     event.source() == Some(target)
@@ -2178,6 +2333,7 @@ impl EncounterRun {
             }
             EventKind::SilenceExpire => {
                 unit.silenced = true;
+                unit.charging_until = None;
                 unit.silence_expire = Some(time);
                 self.queue
                     .clear_matching(|event| event.source() == Some(target) && event.kind() == kind);

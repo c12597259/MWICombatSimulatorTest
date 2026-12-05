@@ -14,7 +14,7 @@ function build() {
     const manifest = prepareData();
     run('wasm-pack', ['build', 'rust/combat-wasm', '--target', 'web', '--release',
         '--out-name', 'combat_wasm', '--out-dir', path.join(root, '.wasm-build/pkg'), '--', '--locked'],
-    { env: { MWI_COMBAT_DATA_SHA: manifest.dataFingerprint } });
+    { env: { MWI_COMBAT_DATA_SHA: manifest.dataFingerprint, MWI_TEST_COMBAT_DATA_SHA: manifest.testServer.dataFingerprint } });
     const artifacts = ['combat_wasm.js', 'combat_wasm_bg.wasm', 'combat_wasm.d.ts', 'combat_wasm_bg.wasm.d.ts'];
     manifest.artifacts = Object.fromEntries(artifacts.map(file => [file, sha256(fs.readFileSync(path.join(root, '.wasm-build/pkg', file)))]));
     manifest.tools = tools;

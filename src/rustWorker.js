@@ -1,24 +1,8 @@
 import { loadEngine, manifest } from './combatWasmEngine.js';
 import { normalizeSimulationRequest } from './rustSimulationInput.js';
 
-let enginePromise, fallback, testWorker, busy = false;
-
-function runTestServer(request) {
-    // An explicit experimental data profile, never a silent WASM fallback.
-    testWorker ||= new Worker(new URL('./worker.js', import.meta.url));
-    testWorker.onmessage = ({ data }) => {
-        if (data.type === 'simulation_result' || data.type === 'simulation_error') busy = false;
-        self.postMessage({ ...data, execution: {
-            engine: 'javascript-test-server-worker', dataProfile: 'test',
-            randomness: { algorithm: 'Math.random', seed: null, exactReplay: false },
-        } });
-    };
-    testWorker.onerror = event => {
-        busy = false;
-        self.postMessage({ type: 'simulation_error', error: event.message || 'Test-server worker failed' });
-    };
-    testWorker.postMessage(request);
-}
+const enginePromises = new Map();
+let fallback, busy = false;
 
 function runFallback(request, reason) {
     // Only loading failures fall back; simulation errors must stay visible.
@@ -44,18 +28,11 @@ self.onmessage = async ({ data: request }) => {
         return;
     }
     busy = true;
-    if (request.extra?.testServer === true) {
-        try { runTestServer(request); }
-        catch (error) {
-            busy = false;
-            self.postMessage({ type: 'simulation_error', error: String(error) });
-        }
-        return;
-    }
+    const testServer = request.extra?.testServer === true;
     let engine;
     try {
-        enginePromise ||= loadEngine();
-        engine = await enginePromise;
+        if (!enginePromises.has(testServer)) enginePromises.set(testServer, loadEngine(testServer));
+        engine = await enginePromises.get(testServer);
     } catch (error) {
         try { runFallback(request, String(error)); }
         catch (fallbackError) {
@@ -93,7 +70,8 @@ self.onmessage = async ({ data: request }) => {
         self.postMessage(message);
         self.postMessage({ type: 'simulation_result', simResult: output.result, execution: {
             engine: 'rust-wasm-worker', wasmSha256: manifest.artifacts['combat_wasm_bg.wasm'],
-            dataFingerprint: manifest.dataFingerprint,
+            dataFingerprint: testServer ? manifest.testServer.dataFingerprint : manifest.dataFingerprint,
+            ...(testServer ? { dataProfile: 'test' } : {}),
             randomness: { algorithm: manifest.rngVersion, seed, exactReplay: true },
         } });
     } catch (error) {

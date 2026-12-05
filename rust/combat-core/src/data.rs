@@ -6,12 +6,15 @@ use serde_json::Value;
 struct DataEnvelope {
     schema_version: u32,
     source_sha256: String,
+    #[serde(default)]
+    test_server: bool,
     definitions: Value,
 }
 
 pub struct DefinitionSet {
     pub(crate) strings: std::rc::Rc<crate::interner::InternTable>,
     source_hash: String,
+    test_server: bool,
     definitions: Value,
 }
 
@@ -42,8 +45,13 @@ impl DefinitionSet {
         Ok(Self {
             strings: crate::interner::InternTable::definitions(&envelope.definitions),
             source_hash: envelope.source_sha256,
+            test_server: envelope.test_server,
             definitions: envelope.definitions,
         })
+    }
+
+    pub fn test_server(&self) -> bool {
+        self.test_server
     }
 
     pub fn source_hash(&self) -> &str {

@@ -1,5 +1,6 @@
 // Output statistics never use this JS-key index. Only AttributeUnit buff keys do.
 pub const EXACT: &[&str] = &[
+    "/buff_uniques/dragon_scale_coffee",
     "/buff_uniques/berserk",
     "/buff_uniques/frenzy",
     "/buff_uniques/precision",

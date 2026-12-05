@@ -15,7 +15,7 @@ export async function createAttributeUnit(item) {
         let unit;
         if (input.kind === 'monster') unit = new Monster(input.hrid, input.difficultyTier || 0, input.roomLevel || 0);
         else {
-            const dto = { hrid: input.hrid, houseRooms: Object.fromEntries(input.houseRooms), achievements: input.achievements,
+            const dto = { hrid: input.hrid, talismans: input.talismans, houseRooms: Object.fromEntries(input.houseRooms), achievements: input.achievements,
                 guildCombatBuffLevels: Object.fromEntries(shrineKeys.map((key, index) => [key, input.shrines[index]])),
                 guildCombatBuffs: input.guildBuffs, equipment: Object.fromEntries(input.equipment.map(item => [item.slot, item.hrid ? { hrid: item.hrid, enhancementLevel: item.enhancementLevel } : null])),
                 food: input.food.map(item => item ? new Consumable(item.hrid, item.triggers) : null),
