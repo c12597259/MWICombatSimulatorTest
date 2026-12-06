@@ -31,7 +31,7 @@ test('profiles switch all maps and restore production without mutating base data
     for (let i = 1; i <= 20; i++) {
         const encounter = zone.getRandomEncounter();
         if (i % 10 === 0) assert.deepEqual(encounter.map(m => m.hrid), ['/monsters/elder_dragon']);
-        else assert.ok(encounter.every(m => m.isBoss && m.hrid !== '/monsters/elder_dragon'));
+        else assert.ok(encounter.every(m => !m.isBoss && m.hrid !== '/monsters/elder_dragon'));
     }
     setCombatDataProfile(false);
     assert.equal(JSON.stringify(actionDetailMap), baseline);
@@ -41,12 +41,12 @@ test('profiles switch all maps and restore production without mutating base data
 test('tier HP and experience use exact formulas; non-stamina levels keep existing growth', () => {
     const old = new Monster('/monsters/fly', 5); old.updateCombatDetails();
     setCombatDataProfile(true);
-    assert.deepEqual([1, 2, 3, 4, 5].map(monsterExperienceMultiplier), [1.5, 2.25, 3.25, 4.5, 6]);
+    assert.deepEqual([1, 2, 3, 4, 5].map(tier => Number(monsterExperienceMultiplier(tier).toFixed(10))), [1.6, 2.5, 3.7, 5.2, 7]);
     assert.equal(monsterDropMultiplier(5), 2);
     const current = new Monster('/monsters/fly', 5); current.updateCombatDetails();
     const raw = combatMonsterDetailMap['/monsters/fly'];
     assert.equal(current.staminaLevel, 3.5 * (raw.combatDetails.staminaLevel + 100));
-    assert.equal(current.experience, 6 * (raw.experience + 25));
+    assert.equal(current.experience, 7 * (raw.experience + 25));
     assert.equal(current.attackLevel, old.attackLevel);
     assert.equal(current.defenseLevel, old.defenseLevel);
     const dragon = new Monster('/monsters/frostfire_dragon'); dragon.updateCombatDetails();
@@ -199,5 +199,26 @@ test('Dragon Planet runs end to end and labels the result with its profile', asy
     const result = await sim.simulate(300e9);
     assert.equal(result.testServer, true);
     assert.ok(result.simulatedTime >= 300e9);
-    assert.ok(result.attacks['/monsters/frostfire_dragon'] || result.attacks['/monsters/sky_dragon'] || result.attacks['/monsters/thorn_dragon']);
+    assert.ok(result.attacks['/monsters/frostfire_dragon'] || result.attacks['/monsters/sky_dragon'] || result.attacks['/monsters/evergreen_dragon']);
+});
+
+
+test('minor patch updates dragons and removes dungeon Wisdom only in the test profile', () => {
+    const dungeonIds = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove'];
+    for (const id of dungeonIds) assert.ok(actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
+    setCombatDataProfile(true);
+    for (const [name, xp] of [['frostfire_dragon', 2500], ['evergreen_dragon', 2800], ['sky_dragon', 3150], ['elder_dragon', 20000]]) {
+        const raw = combatMonsterDetailMap['/monsters/' + name];
+        assert.equal(raw.experience, xp);
+        assert.equal(raw.isBoss, name === 'elder_dragon');
+        assert.equal(raw.enrageTime, name === 'elder_dragon' ? 600e9 : 180e9);
+    }
+    for (const id of dungeonIds) assert.ok(!actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
+    assert.equal(new Zone('/actions/combat/thorn_dragon', 0).hrid, '/actions/combat/evergreen_dragon');
+    const dragon = new Monster('/monsters/frostfire_dragon', 1); dragon.reset();
+    assert.equal(dragon.combatDetails.maxHitpoints, 31650);
+    assert.equal(dragon.combatDetails.maxManapoints, 26475);
+    assert.equal(dragon.experience, 4008);
+    setCombatDataProfile(false);
+    for (const id of dungeonIds) assert.ok(actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
 });

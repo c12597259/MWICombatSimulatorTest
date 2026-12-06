@@ -1,11 +1,11 @@
 {
     "source": {
         "site": "https://test.milkywayidle.com",
-        "englishBundle": "https://test.milkywayidle.com/static/js/main.de604fc1.chunk.js",
-        "chineseBundle": "https://test.milkywayidle.com/static/js/10.c0991d49.chunk.js",
+        "englishBundle": "https://test.milkywayidle.com/static/js/main.0f8b5657.chunk.js",
+        "chineseBundle": "https://test.milkywayidle.com/static/js/10.09994e5e.chunk.js",
         "capturedDate": "2026-12-06",
-        "englishSha256": "bc112f95d3b335299fc229e5cb1ae52ad66a1f0411d773f7f75c2e8cb1d99d08",
-        "chineseSha256": "fa162b035067963d2c251897d97660da5b6a5a66288669d207161ae6dd96b4de",
+        "englishSha256": "2daffeaa764cc5568a7853cf83ee0e3385bbef91ac4f4e602edf5e133534824f",
+        "chineseSha256": "07a55970c5d9490580161c477af6019dbc203bbf87f8e17890a05b7207c046f5",
         "nameKey": "combatStats.<stat>",
         "descriptionKey": "equipmentStatsText.<stat>"
     },
@@ -53,11 +53,11 @@
         "fortify": {
             "zh": {
                 "name": "坚守",
-                "description": "坚守: 被命中时，获得{{value}}护甲和抗性，持续5秒，最多叠加4次。"
+                "description": "坚守: 被敌人攻击时，获得{{value}}护甲和抗性，持续5秒，最多叠加3次。"
             },
             "en": {
                 "name": "Fortify",
-                "description": "Fortify: When hit, gain {{value}} armor and resistances for 5s, stacking up to 4 times."
+                "description": "Fortify: When attacked by enemy, gain {{value}} armor and resistances for 5s, stacking up to 3 times."
             }
         },
         "consistency": {

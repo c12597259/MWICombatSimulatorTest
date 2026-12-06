@@ -1,9 +1,10 @@
 import actionDetailMap from "./data/actionDetailMap.json";
 import Monster from "./monster";
+import { resolveCombatZoneHrid } from "./combatRules.js";
 
 class Zone {
     constructor(hrid, difficultyTier) {
-        this.hrid = hrid;
+        this.hrid = resolveCombatZoneHrid(hrid);
         this.difficultyTier = difficultyTier;
 
         let gameZone = actionDetailMap[this.hrid];

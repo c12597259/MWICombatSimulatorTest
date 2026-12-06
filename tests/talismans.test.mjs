@@ -36,8 +36,8 @@ function fighters() {
 test('belt slots, enhancement power and multi-key modifiers use the captured definitions', () => {
     const large = config(stone('attack_speed', 'elemental_resistance'));
     close(calculateTalismanStats(large).attackSpeed, 3 * 0.04 * 1.2);
-    close(calculateTalismanStats(large).waterResistance, 3 * 8 * 1.2);
-    close(calculateTalismanStats(large).natureResistance, 3 * 8 * 1.2);
+    close(calculateTalismanStats(large).waterResistance, 3 * 12 * 1.2);
+    close(calculateTalismanStats(large).natureResistance, 3 * 12 * 1.2);
     const small = calculateTalismanStats(config(stone('attack_speed'), 'small'));
     close(small.attackSpeed, 0.04 * 1.1);
     assert.ok(talismanBeltDetails(config([], 'large', 20)).power > 0.2);
@@ -139,17 +139,21 @@ test('Overkill is stored through a miss and consumed by the next direct attack, 
     assert.equal(source.overkillDamage, 0);
 });
 
-test('Fortify stacks up to four, refreshes, and expires after five seconds', () => {
+test('Fortify stacks on enemy misses, caps at three, refreshes and expires after five seconds', () => {
     const { source, target } = fighters();
     target.combatDetails.combatStats.fortify = 0.1;
     // The base monster has no talismans; give it a persistent test buff through a Player instead.
     const defender = new Player(); defender.talismans = config(stone('fortify')); defender.reset();
     defender.combatDetails.currentHitpoints = 1e6;
-    const sim = new CombatSimulator([defender], null, null); sim.reset(); sim.enemies = [source];
-    for (let i = 0; i < 6; i++) sim.processAttack(source, defender);
+    const enemy = new Monster('/monsters/fly'); enemy.reset();
+    const sim = new CombatSimulator([defender], null, null); sim.reset(); sim.enemies = [enemy];
+    for (let i = 0; i < 6; i++) {
+        defender.combatDetails.smashEvasionRating = 1e12;
+        assert.equal(sim.processAttack(enemy, defender).didHit, false);
+    }
     const buff = defender.combatBuffs['/buff_uniques/talisman_fortify_armor'];
-    assert.equal(buff.stacks, 4);
-    close(buff.ratioBoost, 0.04 * 1.2 * 3 * 4);
+    assert.equal(buff.stacks, 3);
+    close(buff.ratioBoost, 0.04 * 1.2 * 3 * 3);
     defender.removeExpiredBuffs(5e9);
     assert.equal(defender.combatBuffs['/buff_uniques/talisman_fortify_armor'], undefined);
 });

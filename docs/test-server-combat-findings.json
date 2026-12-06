@@ -1871,7 +1871,7 @@
         "assumptionsToValidateAgainstServer": [
             "Interrupted charged skills retain the existing simulator cast-completion cooldown and mana model; no damage/MP use occurs on cancellation.",
             "Charged abilities use a fixed charge duration, unaffected by cast speed.",
-            "Fortify refreshes the combined stack duration to five seconds on each hit.",
+            "Fortify refreshes the combined stack duration to five seconds on each enemy attack attempt; attack resolution timing remains to be calibrated.",
             "Echo repeats only direct damage/healing at half strength, without repeated buffs, damage-over-time or control effects.",
             "Overkill is consumed by the first successful direct hit of a subsequent attack, not by further targets in the killing attack; reflected kills do not store Overkill."
         ],
@@ -1913,7 +1913,8 @@
             "frozenReferenceLimitation": "The old js-reference-2783b09-p0 continuous-simulation suite still differs from the previous release in planet bossSpawns metadata and labyrinth casting/event order. These same differences are present in the previous deployed binary; this change does not introduce them. Attribute and encounter frozen parity suites pass."
         },
         "simulatorOverrides": {
-            "dragonMana": "User-requested override: frostfire, thorn, sky and elder dragons use maximum MP equal to maximum HP at every tier; initial MP is full. Captured server data above is preserved as evidence."
-        }
+            "dragonMana": "Superseded by the 2026-12-06 minor patch: official base MP matches HP, with maxManapointsRatio and normal intelligence tier growth. See latestMinorPatch for the observed T1 values."
+        },
+        "latestMinorPatch": "test-server-minor-patch-2026-12-06.json"
     }
 }

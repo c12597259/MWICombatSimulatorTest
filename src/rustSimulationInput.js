@@ -1,3 +1,4 @@
+import { resolveCombatZoneHrid } from './combatsimulator/combatRules.js';
 import { getLabyrinthRequestBuffs } from './labyrinthUpgrades.js';
 import { normalizeCharacterInput } from './combatEngineInput.js';
 
@@ -18,7 +19,7 @@ export function normalizeSimulationRequest(request, seed) {
             }
             return { input, extra, steps: [] };
         }),
-        zone: request.zone ? { hrid: request.zone.zoneHrid, difficultyTier: request.zone.difficultyTier } : null,
+        zone: request.zone ? { hrid: resolveCombatZoneHrid(request.zone.zoneHrid, request.extra?.testServer === true), difficultyTier: request.zone.difficultyTier } : null,
         labyrinth: request.labyrinth ? {
             hrid: request.labyrinth.labyrinthHrid, roomLevel: request.labyrinth.roomLevel,
             crates: request.labyrinth.crates || [],

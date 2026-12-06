@@ -1,4 +1,4 @@
-// Formulas verified against test.milkywayidle.com main.de604fc1.chunk.js.
+// Formulas verified against test.milkywayidle.com main.0f8b5657.chunk.js.
 export const TEST_SERVER_STORAGE_KEY = "mwiCombatSimulatorTestServer";
 let testServer = false;
 
@@ -15,7 +15,7 @@ export function monsterLevelMultiplier(tier, skill) {
 }
 
 export function monsterExperienceMultiplier(tier) {
-    return 1 + 0.5 * tier + (testServer ? 0.125 * tier * (tier - 1) : 0);
+    return 1 + (testServer ? 0.6 : 0.5) * tier + (testServer ? 0.15 * tier * (tier - 1) : 0);
 }
 
 export function monsterDropMultiplier(tier, enabled = testServer) {
@@ -31,4 +31,9 @@ export function firstMonsterAbilityDelay(abilityHrid, random, fixedRoom = false)
 
 export function overallResistance(details) {
     return (details.totalArmor + (details.totalWaterResistance + details.totalNatureResistance + details.totalFireResistance) / 3) / 2;
+}
+
+// Preserve imported solo plans from before the dragon rename.
+export function resolveCombatZoneHrid(hrid, enabled = testServer) {
+    return enabled && hrid === '/actions/combat/thorn_dragon' ? '/actions/combat/evergreen_dragon' : hrid;
 }

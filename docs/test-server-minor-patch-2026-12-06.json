@@ -1,0 +1,103 @@
+{
+    "date": "2026-12-06",
+    "source": {
+        "announcement": "Administrator chat messages at 17:38:01, 17:38:08 and 17:38:14, as supplied by user and verified in the open test-server page.",
+        "clientBundle": "https://test.milkywayidle.com/static/js/main.0f8b5657.chunk.js",
+        "clientSha256": "b4da4cddf79a07a895fc7c0458b184e69b26ec7f990a01cca0d2764b52d4d23a",
+        "chineseBundle": "https://test.milkywayidle.com/static/js/10.09994e5e.chunk.js",
+        "method": "Incremental patch from announcement, public client formulas and read-only in-game tooltips; not a complete re-export of init_client_data."
+    },
+    "experienceFormula": "(1+0.6*T+0.15*T*(T-1))*(baseExperience+5*T)",
+    "tierMultipliers": [
+        1.6,
+        2.5,
+        3.7,
+        5.2,
+        7
+    ],
+    "dungeonWisdomRemoved": [
+        "chimerical_den",
+        "sinister_circus",
+        "enchanted_fortress",
+        "pirate_cove"
+    ],
+    "dragons": {
+        "frostfire_dragon": {
+            "experience": 2500,
+            "isBoss": false,
+            "maxHP": 20100,
+            "maxMP": 20100,
+            "elementalResistanceChanges": {
+                "water": "+10",
+                "nature": "+10",
+                "fire": "+10"
+            }
+        },
+        "evergreen_dragon": {
+            "renamedFrom": "thorn_dragon",
+            "experience": 2800,
+            "isBoss": false,
+            "maxHP": 21000,
+            "maxMP": 21000
+        },
+        "sky_dragon": {
+            "experience": 3150,
+            "isBoss": false,
+            "maxHP": 24000,
+            "maxMP": 24000,
+            "elementalResistanceChanges": {
+                "water": "+20",
+                "nature": "+20",
+                "fire": "+20"
+            }
+        },
+        "elder_dragon": {
+            "experience": 20000,
+            "isBoss": true,
+            "maxHP": 90000,
+            "maxMP": 90000
+        }
+    },
+    "manaScaling": {
+        "rule": "Use maxManapointsRatio equal to maxHitpointsRatio; stamina and intelligence retain distinct tier growth. The earlier all-tier equal-MP override is removed.",
+        "observedFrostfireT1": {
+            "HP": 31650,
+            "MP": 26475,
+            "experience": 4008
+        }
+    },
+    "fortify": {
+        "trigger": "Each enemy direct attack attempt, including misses; apply stack after resolving the attack.",
+        "maxStacks": 3,
+        "durationSeconds": 5,
+        "refresh": "Refresh the combined stack duration on each attack attempt."
+    },
+    "talismanGradeValues": {
+        "armor": [
+            3,
+            4.5,
+            6,
+            7.5,
+            9,
+            12
+        ],
+        "elemental_resistance": [
+            3,
+            4.5,
+            6,
+            7.5,
+            9,
+            12
+        ]
+    },
+    "derivationsAndRemainingAssumptions": [
+        "Small dragon enrage timers follow the existing non-boss 180-second convention, replacing the old boss 600-second timers. The client tooltip does not display enrage time.",
+        "Fortify attack resolution ordering and shared stack expiry retain the simulator timing model; the announcement verifies miss eligibility and the three-stack cap."
+    ],
+    "validation": {
+        "testServerTests": 25,
+        "wasmParityTests": 18,
+        "rustTests": 48,
+        "productionReleaseComparison": "All 19 production simulation cases match the previously deployed release, including results, event counts and RNG consumption."
+    }
+}

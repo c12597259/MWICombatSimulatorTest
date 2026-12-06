@@ -1309,10 +1309,10 @@ class CombatSimulator extends EventTarget {
         const result = CombatUtilities.processAttack(source, target, abilityEffect);
         if (isTestServerMode()) {
             const fortify = target.combatDetails.combatStats.fortify ?? 0;
-            if (result.didHit && fortify > 0 && target.combatDetails.currentHitpoints > 0) {
+            if (source.isPlayer !== target.isPlayer && fortify > 0 && target.combatDetails.currentHitpoints > 0) {
                 const previous = target.combatBuffs["/buff_uniques/talisman_fortify_armor"];
                 const activeStacks = previous && previous.startTime + previous.duration > this.simulationTime ? previous.stacks : 0;
-                const stacks = Math.min(4, (activeStacks ?? 0) + 1);
+                const stacks = Math.min(3, (activeStacks ?? 0) + 1);
                 const buffs = ["armor", "water_resistance", "nature_resistance", "fire_resistance"].map(stat => ({
                     uniqueHrid: `/buff_uniques/talisman_fortify_${stat}`, typeHrid: `/buff_types/${stat}`,
                     ratioBoost: fortify * stacks, flatBoost: 0, duration: 5e9, startTime: this.simulationTime, stacks,

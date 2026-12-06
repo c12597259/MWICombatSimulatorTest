@@ -1,3 +1,4 @@
+import { resolveCombatZoneHrid } from './combatsimulator/combatRules.js';
 import { getAbilityDescription } from "./abilityEffectsText.js";
 import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
@@ -1551,6 +1552,7 @@ function populateZoneCheckboxes() {
 }
 
 function populateZoneSelect(preferredZoneHrid = document.getElementById("selectZone")?.value) {
+    preferredZoneHrid = resolveCombatZoneHrid(preferredZoneHrid);
     const zoneSelect = document.getElementById("selectZone");
     const allowSoloToggle = document.getElementById("allowSoloZoneToggle");
     const zones = getSelectableCombatZones(actionDetailMap, allowSoloToggle?.checked === true);
@@ -1576,6 +1578,7 @@ function populateZoneSelect(preferredZoneHrid = document.getElementById("selectZ
 }
 
 function setSimulationZoneSelection(zoneHrid, { revealSolo = true } = {}) {
+    zoneHrid = resolveCombatZoneHrid(zoneHrid);
     const zoneSelect = document.getElementById("selectZone");
     const allowSoloToggle = document.getElementById("allowSoloZoneToggle");
     const action = actionDetailMap[zoneHrid];

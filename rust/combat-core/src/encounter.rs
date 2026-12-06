@@ -1649,10 +1649,13 @@ impl EncounterRun {
         &mut self,
         source: UnitId,
         target: UnitId,
-        result: &AttackResult,
+        _result: &AttackResult,
     ) -> Result<(), String> {
         let fortify = self.unit(target).attributes.details.combat_stats.fortify;
-        if result.did_hit && fortify > 0.0 && self.unit(target).alive() {
+        if self.unit(source).player != self.unit(target).player
+            && fortify > 0.0
+            && self.unit(target).alive()
+        {
             let time = self.time;
             let unit = self.unit_mut(target);
             unit.fortify_stacks = (if unit.fortify_until > time {
@@ -1660,7 +1663,7 @@ impl EncounterRun {
             } else {
                 0
             } + 1)
-                .min(4);
+                .min(3);
             unit.fortify_until = time + 5.0 * SECOND;
             let ratio = fortify * f64::from(unit.fortify_stacks);
             let buffs: Vec<_> = [
@@ -2684,6 +2687,35 @@ pub(crate) mod tests {
             data.clone(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn fortify_counts_enemy_misses_and_caps_at_three() {
+        let mut run = test_run();
+        let target = run.players[0];
+        let source = run.enemies.as_ref().unwrap()[0];
+        run.unit_mut(target).attributes.details.current_hitpoints = 1e6;
+        run.unit_mut(source).attributes.details.current_hitpoints = 1e6;
+        for _ in 0..5 {
+            let details = &mut run.unit_mut(target).attributes.details;
+            details.stab_evasion_rating = 1e20;
+            details.slash_evasion_rating = 1e20;
+            details.smash_evasion_rating = 1e20;
+            details.ranged_evasion_rating = 1e20;
+            details.magic_evasion_rating = 1e20;
+            details.combat_stats.fortify = 0.04;
+            let result = run.attack(source, target, None).unwrap();
+            assert!(!result.did_hit);
+            run.test_hit_buffs(source, target, &result).unwrap();
+        }
+        assert_eq!(run.unit(target).fortify_stacks, 3);
+        let buff = run
+            .unit(target)
+            .attributes
+            .combat_buff("/buff_uniques/talisman_fortify_armor")
+            .unwrap();
+        assert_eq!(buff.ratio_boost, 0.12);
+        assert_eq!(run.unit(target).attributes.details.current_hitpoints, 1e6);
     }
 
     #[test]

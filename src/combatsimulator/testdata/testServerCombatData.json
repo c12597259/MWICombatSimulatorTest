@@ -7,8 +7,17 @@
         "capturedDate": "2026-12-04",
         "scope": "Combat maps and monsters (excluding new guild trials), abilities, dragon drops and coffee, bulwark equipment.",
         "sha256": "eaf3cc049bd1414f47c22c33a31e4fd4f0b090cc7a4b00fec0ff42243677ca7b",
-        "simulatorOverrides": {
-            "dragonMana": "User override: all four dragons have maximum MP equal to maximum HP after tier scaling. Starting MP is full; mana costs and recovery operate normally."
+        "minorPatch": {
+            "capturedDate": "2026-12-06",
+            "clientBundle": "https://test.milkywayidle.com/static/js/main.0f8b5657.chunk.js",
+            "method": "Incremental synchronization from administrator patch notes, current public client formulas and in-game monster tooltips; original baseline capture metadata retained.",
+            "dragonTier1Check": {
+                "hrid": "/monsters/frostfire_dragon",
+                "maxHitpoints": 31650,
+                "maxManapoints": 26475,
+                "experience": 4008
+            },
+            "enrageTimeRule": "Non-boss 180 seconds / boss 600 seconds, following the existing monster data convention."
         }
     },
     "definitions": {
@@ -2372,7 +2381,7 @@
                 "isLabyrinthMonster": false,
                 "isGuildMonster": false,
                 "enrageTime": 600000000000,
-                "experience": 18750,
+                "experience": 20000,
                 "combatDetails": {
                     "currentHitpoints": 90000,
                     "maxHitpoints": 90000,
@@ -2425,9 +2434,9 @@
                         "waterResistance": 60,
                         "natureResistance": 60,
                         "fireResistance": 60,
-                        "tenacity": 30
-                    },
-                    "maxManapointsEqualHitpoints": true
+                        "tenacity": 30,
+                        "maxManapointsRatio": 8
+                    }
                 },
                 "abilities": [
                     {
@@ -3943,11 +3952,11 @@
             "/monsters/frostfire_dragon": {
                 "hrid": "/monsters/frostfire_dragon",
                 "name": "Frostfire Dragon",
-                "isBoss": true,
+                "isBoss": false,
                 "isLabyrinthMonster": false,
                 "isGuildMonster": false,
-                "enrageTime": 600000000000,
-                "experience": 2375,
+                "enrageTime": 180000000000,
+                "experience": 2500,
                 "combatDetails": {
                     "currentHitpoints": 20100,
                     "maxHitpoints": 20100,
@@ -3972,9 +3981,9 @@
                     "rangedEvasionRating": 210,
                     "magicEvasionRating": 210,
                     "totalArmor": 90,
-                    "totalWaterResistance": 90,
-                    "totalNatureResistance": 70,
-                    "totalFireResistance": 90,
+                    "totalWaterResistance": 100,
+                    "totalNatureResistance": 80,
+                    "totalFireResistance": 100,
                     "totalThreat": 100,
                     "combatLevel": 271,
                     "staminaLevel": 325,
@@ -3996,11 +4005,11 @@
                         "slashEvasion": 0.3,
                         "smashEvasion": 0.3,
                         "armor": 50,
-                        "waterResistance": 50,
-                        "natureResistance": 30,
-                        "fireResistance": 50
-                    },
-                    "maxManapointsEqualHitpoints": true
+                        "waterResistance": 60,
+                        "natureResistance": 40,
+                        "fireResistance": 60,
+                        "maxManapointsRatio": 5
+                    }
                 },
                 "abilities": [
                     {
@@ -8988,11 +8997,11 @@
             "/monsters/sky_dragon": {
                 "hrid": "/monsters/sky_dragon",
                 "name": "Sky Dragon",
-                "isBoss": true,
+                "isBoss": false,
                 "isLabyrinthMonster": false,
                 "isGuildMonster": false,
-                "enrageTime": 600000000000,
-                "experience": 3000,
+                "enrageTime": 180000000000,
+                "experience": 3150,
                 "combatDetails": {
                     "currentHitpoints": 24000,
                     "maxHitpoints": 24000,
@@ -9017,9 +9026,9 @@
                     "rangedEvasionRating": 240,
                     "magicEvasionRating": 288,
                     "totalArmor": 86,
-                    "totalWaterResistance": 76,
-                    "totalNatureResistance": 76,
-                    "totalFireResistance": 76,
+                    "totalWaterResistance": 96,
+                    "totalNatureResistance": 96,
+                    "totalFireResistance": 96,
                     "totalThreat": 100,
                     "combatLevel": 302,
                     "staminaLevel": 390,
@@ -9038,11 +9047,11 @@
                         "maxHitpointsRatio": 5,
                         "magicEvasion": 0.2,
                         "armor": 40,
-                        "waterResistance": 30,
-                        "natureResistance": 30,
-                        "fireResistance": 30
-                    },
-                    "maxManapointsEqualHitpoints": true
+                        "waterResistance": 50,
+                        "natureResistance": 50,
+                        "fireResistance": 50,
+                        "maxManapointsRatio": 5
+                    }
                 },
                 "abilities": [
                     {
@@ -10116,14 +10125,14 @@
                     }
                 ]
             },
-            "/monsters/thorn_dragon": {
-                "hrid": "/monsters/thorn_dragon",
-                "name": "Thorn Dragon",
-                "isBoss": true,
+            "/monsters/evergreen_dragon": {
+                "hrid": "/monsters/evergreen_dragon",
+                "name": "Evergreen Dragon",
+                "isBoss": false,
                 "isLabyrinthMonster": false,
                 "isGuildMonster": false,
-                "enrageTime": 600000000000,
-                "experience": 2625,
+                "enrageTime": 180000000000,
+                "experience": 2800,
                 "combatDetails": {
                     "currentHitpoints": 21000,
                     "maxHitpoints": 21000,
@@ -10173,9 +10182,9 @@
                         "rangedEvasion": 0.2,
                         "armor": 80,
                         "waterResistance": 30,
-                        "natureResistance": 50
-                    },
-                    "maxManapointsEqualHitpoints": true
+                        "natureResistance": 50,
+                        "maxManapointsRatio": 5
+                    }
                 },
                 "abilities": [
                     {
@@ -15856,18 +15865,7 @@
                     }
                 },
                 "maxPartySize": 5,
-                "buffs": [
-                    {
-                        "uniqueHrid": "/buff_uniques/experience_action_buff",
-                        "typeHrid": "/buff_types/wisdom",
-                        "ratioBoost": 0,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": 0.2,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": 0
-                    }
-                ],
+                "buffs": [],
                 "sortIndex": 60
             },
             "/actions/combat/crab": {
@@ -15960,7 +15958,7 @@
                                     "strength": 70
                                 },
                                 {
-                                    "combatMonsterHrid": "/monsters/thorn_dragon",
+                                    "combatMonsterHrid": "/monsters/evergreen_dragon",
                                     "difficultyTier": 0,
                                     "rate": 1,
                                     "strength": 80
@@ -16493,18 +16491,7 @@
                     }
                 },
                 "maxPartySize": 5,
-                "buffs": [
-                    {
-                        "uniqueHrid": "/buff_uniques/experience_action_buff",
-                        "typeHrid": "/buff_types/wisdom",
-                        "ratioBoost": 0,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": 0.2,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": 0
-                    }
-                ],
+                "buffs": [],
                 "sortIndex": 62
             },
             "/actions/combat/eye": {
@@ -18400,18 +18387,7 @@
                     }
                 },
                 "maxPartySize": 5,
-                "buffs": [
-                    {
-                        "uniqueHrid": "/buff_uniques/experience_action_buff",
-                        "typeHrid": "/buff_types/wisdom",
-                        "ratioBoost": 0,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": 0.2,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": 0
-                    }
-                ],
+                "buffs": [],
                 "sortIndex": 63
             },
             "/actions/combat/planet_of_the_eyes": {
@@ -19207,18 +19183,7 @@
                     }
                 },
                 "maxPartySize": 5,
-                "buffs": [
-                    {
-                        "uniqueHrid": "/buff_uniques/experience_action_buff",
-                        "typeHrid": "/buff_types/wisdom",
-                        "ratioBoost": 0,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": 0.2,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": 0
-                    }
-                ],
+                "buffs": [],
                 "sortIndex": 61
             },
             "/actions/combat/skunk": {
@@ -19825,12 +19790,12 @@
                 "buffs": null,
                 "sortIndex": 9
             },
-            "/actions/combat/thorn_dragon": {
-                "hrid": "/actions/combat/thorn_dragon",
+            "/actions/combat/evergreen_dragon": {
+                "hrid": "/actions/combat/evergreen_dragon",
                 "function": "/action_functions/combat",
                 "type": "/action_types/combat",
                 "category": "/action_categories/combat/dragon_planet",
-                "name": "Thorn Dragon",
+                "name": "Evergreen Dragon",
                 "maxDifficulty": 5,
                 "levelRequirement": {
                     "skillHrid": "",
@@ -19856,7 +19821,7 @@
                             "maxTotalStrength": 1,
                             "spawns": [
                                 {
-                                    "combatMonsterHrid": "/monsters/thorn_dragon",
+                                    "combatMonsterHrid": "/monsters/evergreen_dragon",
                                     "difficultyTier": 0,
                                     "rate": 1,
                                     "strength": 1

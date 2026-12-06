@@ -11958,12 +11958,12 @@
 // i18next初始化
 // Test-server combat additions, also used when viewing saved test results.
 for (const [language, names] of Object.entries({
-    en: { dragon_planet: "Dragon Planet", frostfire_dragon: "Frostfire Dragon", thorn_dragon: "Thorn Dragon", sky_dragon: "Sky Dragon", elder_dragon: "Elder Dragon", dragonbreath: "Dragonbreath", dragon_scale_coffee: "Dragon Scale Coffee", dragon_hide: "Dragon Hide", dragon_scale: "Dragon Scale", dragon_claw: "Dragon Claw", elder_eye: "Elder Eye", charging_status: "Charging Status", boss_status: "Boss Status" },
-    zh: { dragon_planet: "巨龙星球", frostfire_dragon: "冰火龙", thorn_dragon: "荆棘龙", sky_dragon: "天空龙", elder_dragon: "远古巨龙", dragonbreath: "龙息", dragon_scale_coffee: "龙鳞咖啡", dragon_hide: "龙皮", dragon_scale: "龙鳞", dragon_claw: "龙爪", elder_eye: "巨龙之眼", charging_status: "蓄力状态", boss_status: "首领状态" },
+    en: { dragon_planet: "Dragon Planet", frostfire_dragon: "Frostfire Dragon", evergreen_dragon: "Evergreen Dragon", thorn_dragon: "Evergreen Dragon", sky_dragon: "Sky Dragon", elder_dragon: "Elder Dragon", dragonbreath: "Dragonbreath", dragon_scale_coffee: "Dragon Scale Coffee", dragon_hide: "Dragon Hide", dragon_scale: "Dragon Scale", dragon_claw: "Dragon Claw", elder_eye: "Elder Eye", charging_status: "Charging Status", boss_status: "Boss Status" },
+    zh: { dragon_planet: "巨龙星球", frostfire_dragon: "冰火龙", evergreen_dragon: "常青龙", thorn_dragon: "常青龙", sky_dragon: "天空龙", elder_dragon: "远古巨龙", dragonbreath: "龙息", dragon_scale_coffee: "龙鳞咖啡", dragon_hide: "龙皮", dragon_scale: "龙鳞", dragon_claw: "龙爪", elder_eye: "巨龙之眼", charging_status: "蓄力状态", boss_status: "首领状态" },
 })) {
     const translations = Wa[language].translation;
-    for (const name of ["dragon_planet", "frostfire_dragon", "thorn_dragon", "sky_dragon"]) translations.actionNames[`/actions/combat/${name}`] = names[name];
-    for (const name of ["frostfire_dragon", "thorn_dragon", "sky_dragon", "elder_dragon"]) translations.monsterNames[`/monsters/${name}`] = names[name];
+    for (const name of ["dragon_planet", "frostfire_dragon", "evergreen_dragon", "thorn_dragon", "sky_dragon"]) translations.actionNames[`/actions/combat/${name}`] = names[name];
+    for (const name of ["frostfire_dragon", "evergreen_dragon", "thorn_dragon", "sky_dragon", "elder_dragon"]) translations.monsterNames[`/monsters/${name}`] = names[name];
     for (const name of ["dragon_scale_coffee", "dragon_hide", "dragon_scale", "dragon_claw", "elder_eye"]) translations.itemNames[`/items/${name}`] = names[name];
     translations.abilityNames["/abilities/dragonbreath"] = names.dragonbreath;
     translations.combatStyleNames["/combat_styles/dragonbreath"] = names.dragonbreath;

@@ -133,10 +133,10 @@ test('definition fingerprints and profile flags cannot be interchanged', async (
     assert.throws(() => new wasm.PrototypeEngine(JSON.stringify(forged), manifest.testServer.dataFingerprint));
 });
 
-test('all four dragons start with MP equal to HP at every tier in both engines', async () => {
+test('all four dragons use the client HP and MP tier growth in both engines', async () => {
     await ready;
     api.setCombatDataProfile(true);
-    for (const name of ['frostfire_dragon', 'thorn_dragon', 'sky_dragon', 'elder_dragon']) {
+    for (const name of ['frostfire_dragon', 'evergreen_dragon', 'sky_dragon', 'elder_dragon']) {
         for (let tier = 0; tier <= 5; tier++) {
             const hrid = '/monsters/' + name;
             const js = new api.Monster(hrid, tier); js.reset();
@@ -144,10 +144,14 @@ test('all four dragons start with MP equal to HP at every tier in both engines',
                 { input: { kind: 'monster', hrid, difficultyTier: tier }, steps: [{ op: 'reset', time: 0 }] },
             ])))[0];
             const rust = frames[frames.length - 1].combatDetails;
-            assert.equal(js.combatDetails.maxManapoints, js.combatDetails.maxHitpoints, hrid + ' T' + tier);
-            assert.equal(js.combatDetails.currentManapoints, js.combatDetails.maxHitpoints);
-            assert.equal(rust.maxManapoints, rust.maxHitpoints, hrid + ' WASM T' + tier);
-            assert.equal(rust.currentManapoints, rust.maxHitpoints);
+            if (tier === 0) assert.equal(js.combatDetails.maxManapoints, js.combatDetails.maxHitpoints, hrid);
+            else assert.ok(js.combatDetails.maxManapoints < js.combatDetails.maxHitpoints, hrid);
+            assert.equal(js.combatDetails.currentManapoints, js.combatDetails.maxManapoints);
+            assert.equal(rust.maxHitpoints, js.combatDetails.maxHitpoints);
+            assert.equal(rust.currentManapoints, rust.maxManapoints);
+            if (name === 'frostfire_dragon' && tier === 1) {
+                assert.equal(rust.maxHitpoints, 31650); assert.equal(rust.maxManapoints, 26475);
+            }
             assert.equal(rust.maxManapoints, js.combatDetails.maxManapoints);
         }
     }
