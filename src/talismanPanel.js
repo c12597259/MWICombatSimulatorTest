@@ -89,17 +89,21 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                     select.add(option);
                 }
                 select.value = modifier?.hrid ?? '';
-                const grade = element('select', 'form-select'); grade.style.width = '4rem';
+                const grade = element('input', 'form-control'); grade.style.width = '4rem';
                 grade.id = `selectTalismanGrade_${stone.slotIndex}_${index}`;
                 grade.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1} 品级`, `Talisman ${stone.slotIndex} modifier ${index + 1} grade`));
-                for (let value = 1; value <= 6; value++) grade.add(new Option(String(value), value));
-                grade.value = modifier.grade;
+                Object.assign(grade, { type: 'number', min: 1, max: 6, step: 1, required: true, value: modifier.grade });
                 const setModifier = () => {
                     stone.editorRows = editorRows.map((entry, position) => position === index
                         ? { hrid: select.value, grade: Number(grade.value) } : { ...entry });
                     changed();
                 };
-                select.addEventListener('change', setModifier); grade.addEventListener('change', setModifier);
+                select.addEventListener('change', setModifier);
+                grade.addEventListener('change', () => {
+                    const keepFocus = document.activeElement === grade;
+                    setModifier();
+                    if (keepFocus) container.querySelector(`#${grade.id}`)?.focus();
+                });
                 const value = element('span', 'position-absolute top-50 translate-middle-y text-end pe-none',
                     formatTalismanValue(modifier.hrid, modifier.grade, belt.power));
                 value.classList.add('talisman-modifier-value');
