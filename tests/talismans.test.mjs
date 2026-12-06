@@ -189,3 +189,23 @@ test('in-page profile switching keeps the current team and edits in both modes a
     assert.equal(enabled, true); assert.equal(team.players[1], 'production-edited');
     assert.equal(clears, 3); assert.equal(refreshes, 5);
 });
+
+test('empty editor grades and row positions survive normalization without unlocking effects', () => {
+    const draft = { belt: {}, slots: [{ slotIndex: 1, editorRows: [
+        { hrid: '', grade: 6 }, { hrid: '/talisman_modifiers/smite', grade: 4 },
+        { hrid: '/talisman_modifiers/smite', grade: 3 }, { hrid: '', grade: 2 },
+    ] }] };
+    const saved = normalizeTalismans(draft);
+    assert.deepEqual(saved.slots[0].modifiers, [{ hrid: '/talisman_modifiers/smite', grade: 4 }]);
+    assert.equal(saved.slots[0].editorRows[0].grade, 6);
+    assert.equal(saved.slots[0].editorRows[1].hrid, '/talisman_modifiers/smite');
+    assert.equal(saved.slots[0].editorRows[2].hrid, '');
+    assert.deepEqual(normalizeTalismans(JSON.parse(JSON.stringify(saved))), saved);
+    assert.deepEqual(calculateTalismanStats(saved), {});
+    saved.belt.hrid = '/items/small_talisman_belt';
+    close(calculateTalismanStats(saved).smite, 0.05 * 1.1);
+    assert.equal(saved.slots[0].editorRows[0].grade, 6);
+    const profession = normalizeTalismans({ ...draft, slots: [{ ...draft.slots[0], talismanTypeHrid: '/talisman_types/skilling' }] });
+    assert.deepEqual(normalizeTalismans(profession), profession);
+    assert.deepEqual(profession.slots[0].modifiers, []);
+});

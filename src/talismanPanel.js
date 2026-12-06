@@ -15,12 +15,12 @@ const chinese = {
     smite: '重击', stamina_experience: '耐力经验', tenacity: '韧性', thorns: '荆棘', threat: '威胁',
 };
 const descriptions = {
-    smite: ['按敌方最大生命增伤，最大生命达到 10,000 时获得全额加成。', 'Damage scales with enemy max HP, reaching the full bonus at 10,000 HP.'],
+    smite: ['按敌方最大生命增伤，达到 10,000 生命时获得全额加成；也作用于荆棘和反击。', 'Damage scales with enemy max HP, reaching the full bonus at 10,000 HP; also applies to thorns and retaliation.'],
     shatter: ['暴击获得额外护甲与元素抗性穿透。', 'Critical hits gain additional armor and resistance penetration.'],
     overkill: ['击杀时储存超额伤害的一部分，附加到下一次直接攻击的首个命中目标。', 'Store a share of excess killing damage for the first hit of the next direct attack.'],
-    echo: ['施放技能时概率额外造成一次半强度伤害或治疗。', 'Ability casts can repeat their damage or healing at half strength.'],
-    fortify: ['被命中后获得护甲和抗性，持续 5 秒，最多 4 层。', 'On hit, gain armor and resistances for 5 seconds, up to 4 stacks.'],
-    consistency: ['提高普通攻击伤害的最低掷值。', 'Raise the minimum auto-attack damage roll.'],
+    echo: ['施放技能时，按该概率额外重复一次 50% 强度的直接伤害或治疗，不重复增益、持续伤害或控制。', 'Ability casts have this chance to repeat direct damage or healing at 50% strength, without buffs, damage over time, or control.'],
+    fortify: ['被命中后，每层按该比例提高基础护甲和三种元素抗性，持续 5 秒，最多 4 层；再次受击刷新持续时间。', 'When hit, each stack raises base armor and all three elemental resistances by this amount for 5 seconds, up to 4 stacks. Further hits refresh the duration.'],
+    consistency: ['将普通攻击的最低伤害提高至最大伤害的该比例。', 'Raise the minimum auto-attack damage roll to this share of its maximum.'],
 };
 
 export function getTalismanModifierLabel(hrid, language = document.documentElement.lang || 'zh') {
@@ -39,6 +39,8 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
     function render() {
         language = getLanguage();
         const enabled = isEnabled(), belt = talismanBeltDetails(config);
+        const existingSlots = [...container.querySelectorAll('details')];
+        const openSlots = new Set(existingSlots.filter(details => details.open).map(details => Number(details.dataset.slotIndex)));
         container.replaceChildren();
         const title = element('div', 'fw-bold mb-1', text('战斗符石', 'Combat Talismans'));
         container.append(title, element('div', 'small text-secondary mb-2', enabled
@@ -61,22 +63,29 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
         beltRow.append(beltSelect, enhancement); fieldset.append(beltRow);
         fieldset.append(element('div', 'small text-secondary mb-2', text(`${belt.slots} 个槽位 · 强度 +${Number((belt.power * 100).toFixed(2))}%`, `${belt.slots} slots · Power +${Number((belt.power * 100).toFixed(2))}%`)));
         for (const stone of config.slots) {
-            const details = element('details', 'border rounded p-1 mb-1'); details.open = stone.slotIndex === 1 || stone.modifiers.length > 0;
+            const details = element('details', 'border rounded p-1 mb-1'); details.dataset.slotIndex = stone.slotIndex;
+            details.open = existingSlots.length ? openSlots.has(stone.slotIndex) : stone.slotIndex === 1 || stone.modifiers.length > 0;
             const locked = stone.slotIndex > belt.slots;
             details.append(element('summary', 'small fw-semibold', text(`符石 ${stone.slotIndex}${locked ? ' · 未解锁' : ''}`, `Talisman ${stone.slotIndex}${locked ? ' · Locked' : ''}`)));
-            const controls = element('fieldset'); controls.disabled = locked;
+            const controls = element('fieldset');
+            const editorRows = stone.editorRows ?? Array.from({ length: TALISMAN_DATA.maxModifierCount }, (_, index) => ({
+                hrid: stone.modifiers[index]?.hrid ?? '', grade: stone.modifiers[index]?.grade ?? 1,
+            }));
             for (let index = 0; index < TALISMAN_DATA.maxModifierCount; index++) {
-                const modifier = stone.modifiers[index];
+                const modifier = editorRows[index];
                 const row = element('div', 'mt-1');
-                const inputs = element('div', 'd-flex gap-1');
-                const select = element('select', 'form-select form-select-sm'); select.style.minWidth = '0';
+                const inputs = element('div', 'd-flex flex-wrap gap-1');
+                const selection = element('div', 'position-relative flex-grow-1');
+                Object.assign(selection.style, { minWidth: '0', flexBasis: '11rem' });
+                const select = element('select', 'form-select form-select-sm');
+                Object.assign(select.style, { minWidth: '0', paddingRight: '5.5rem', textOverflow: 'ellipsis' });
                 select.id = `selectTalismanModifier_${stone.slotIndex}_${index}`;
                 select.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1}`, `Talisman ${stone.slotIndex} modifier ${index + 1}`));
                 select.add(new Option(text('空词条', 'Empty'), ''));
                 for (const detail of Object.values(TALISMAN_DATA.modifiers).sort((a, b) => a.sortIndex - b.sortIndex)) {
                     const key = detail.hrid.split('/').pop();
                     const option = new Option(text(chinese[key] || detail.name, detail.name), detail.hrid);
-                    option.disabled = stone.modifiers.some((entry, position) => position !== index && entry.hrid === detail.hrid);
+                    option.disabled = editorRows.some((entry, position) => position !== index && entry.hrid === detail.hrid);
                     select.add(option);
                 }
                 select.value = modifier?.hrid ?? '';
@@ -84,21 +93,21 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                 grade.id = `selectTalismanGrade_${stone.slotIndex}_${index}`;
                 grade.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1} 品级`, `Talisman ${stone.slotIndex} modifier ${index + 1} grade`));
                 for (let value = 1; value <= 6; value++) grade.add(new Option(String(value), value));
-                grade.value = modifier?.grade ?? 1; grade.disabled = !modifier;
+                grade.value = modifier.grade;
                 const setModifier = () => {
-                    const entries = Array.from({ length: 4 }, (_, position) => position === index
-                        ? select.value ? { hrid: select.value, grade: Number(grade.value) } : null
-                        : stone.modifiers[position]);
-                    stone.modifiers = entries.filter(Boolean); changed();
+                    stone.editorRows = editorRows.map((entry, position) => position === index
+                        ? { hrid: select.value, grade: Number(grade.value) } : { ...entry });
+                    changed();
                 };
                 select.addEventListener('change', setModifier); grade.addEventListener('change', setModifier);
-                inputs.append(select, grade); row.append(inputs);
-                if (modifier) {
-                    const value = element('div', 'small text-end', formatTalismanValue(modifier.hrid, modifier.grade, belt.power));
-                    const description = descriptions[modifier.hrid.split('/').pop()];
-                    if (description) value.title = text(...description);
-                    row.append(value);
-                }
+                const value = element('span', 'small position-absolute top-50 translate-middle-y text-end pe-none',
+                    formatTalismanValue(modifier.hrid, modifier.grade, belt.power));
+                value.classList.add('talisman-modifier-value');
+                Object.assign(value.style, { right: '2.2rem', fontVariantNumeric: 'tabular-nums' });
+                grade.style.flexShrink = '0';
+                selection.append(select, value); inputs.append(selection, grade); row.append(inputs);
+                const description = descriptions[modifier.hrid.split('/').pop()];
+                if (description) row.append(element('div', 'small text-secondary mt-1 talisman-modifier-description', text(...description)));
                 controls.append(row);
             }
             details.append(controls); fieldset.append(details);

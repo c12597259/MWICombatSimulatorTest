@@ -22,16 +22,26 @@ export function normalizeTalismans(raw = {}) {
     const slots = Array.from({ length: data.maxSlotCount }, (_, index) => {
         const stone = source.find(value => Number(value?.slotIndex) === index + 1) ?? {};
         const modifiers = [], seen = new Set();
-        if (!stone.talismanTypeHrid || stone.talismanTypeHrid === '/talisman_types/combat') {
-            for (const entry of Array.isArray(stone.modifiers) ? stone.modifiers : []) {
+        // Editor rows preserve empty grades and gaps; combat still reads only
+        // validated, selected modifiers and unlocked belt slots.
+        const combatStone = !stone.talismanTypeHrid || stone.talismanTypeHrid === '/talisman_types/combat';
+        const editorRows = combatStone && Array.isArray(stone.editorRows) ? Array.from({ length: data.maxModifierCount }, (_, index) => ({
+            hrid: data.modifiers[stone.editorRows[index]?.hrid] ? stone.editorRows[index].hrid : '',
+            grade: integer(stone.editorRows[index]?.grade ?? 1, 1, data.maxGrade),
+        })) : null;
+        if (combatStone) {
+            for (const entry of editorRows ?? (Array.isArray(stone.modifiers) ? stone.modifiers : [])) {
                 const hrid = entry?.hrid ?? entry?.modifierHrid;
-                if (!data.modifiers[hrid] || seen.has(hrid)) continue;
+                if (!data.modifiers[hrid] || seen.has(hrid)) {
+                    if (editorRows) entry.hrid = '';
+                    continue;
+                }
                 seen.add(hrid);
                 modifiers.push({ hrid, grade: integer(entry.grade, 1, data.maxGrade) });
                 if (modifiers.length === data.maxModifierCount) break;
             }
         }
-        return { slotIndex: index + 1, talismanTypeHrid: '/talisman_types/combat', modifiers };
+        return { slotIndex: index + 1, talismanTypeHrid: '/talisman_types/combat', modifiers, ...(editorRows ? { editorRows } : {}) };
     });
     return { belt: { hrid: data.belts[hrid] ? hrid : '', enhancementLevel: integer(belt.enhancementLevel, 0, 20) }, slots };
 }
