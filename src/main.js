@@ -2541,7 +2541,7 @@ function updateSimulationHistoryCount() {
 async function saveCompletedSimulationHistory(simResult) {
     const context = pendingSimulationHistoryContext;
     pendingSimulationHistoryContext = null;
-    if (!context) {
+    if (!context || !document.getElementById("saveSimulationResultsToggle").checked) {
         return;
     }
 
@@ -3857,6 +3857,12 @@ function compareSelectedSimulationHistoryRecords() {
 }
 
 function initSimulationHistory() {
+    const saveToggle = document.getElementById('saveSimulationResultsToggle');
+    const storageKey = 'mwiCombatSimulatorSaveResults';
+    try { saveToggle.checked = localStorage.getItem(storageKey) !== 'false'; } catch { /* Keep the default when storage is unavailable. */ }
+    saveToggle.addEventListener('change', () => {
+        try { localStorage.setItem(storageKey, String(saveToggle.checked)); } catch { /* The switch still works for this page. */ }
+    });
     for (const id of ['selectSimulationHistoryBaseline', 'selectSimulationHistoryComparison']) {
         document.getElementById(id).addEventListener('change', event => updateHistorySelectionTier(event.target));
     }

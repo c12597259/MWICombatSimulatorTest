@@ -92,6 +92,7 @@
         "defaultBadge": "default"
     },
     "simulationHistory": {
+        "saveResults": "Save simulation results",
         "ictimeCharacter": "ICTime character",
         "ictimeExport": "Export ICTime JSON",
         "ictimeCopy": "Copy JSON",

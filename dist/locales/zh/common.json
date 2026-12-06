@@ -92,6 +92,7 @@
         "defaultBadge": "默认"
     },
     "simulationHistory": {
+        "saveResults": "保存模拟结果",
         "ictimeCharacter": "ICTime 导出角色",
         "ictimeExport": "导出 ICTime JSON",
         "ictimeCopy": "复制 JSON",

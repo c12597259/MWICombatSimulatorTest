@@ -501,7 +501,9 @@
 <body class="p-3">
     <button id="testServerToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-i18n="common:testServer.button" title="测试服数据 · WASM 核心 / Test server data · WASM engine" hidden>测试服</button>
     <div class="container-fluid">
-        <ul class="nav nav-tabs" id="playerTab" role="tablist">
+        <div class="row g-0 align-items-center border-bottom">
+        <div class="col-md-7">
+        <ul class="nav nav-tabs border-bottom-0" id="playerTab" role="tablist">
             <li class="nav-item">
                 <a contenteditable="true" class="nav-link active" id="player1-tab" data-bs-toggle="tab" href="#player1" role="tab" aria-controls="player1" aria-selected="true">Player 1</a>
             </li>
@@ -518,6 +520,14 @@
                 <a contenteditable="true" class="nav-link" id="player5-tab" data-bs-toggle="tab" href="#player5" role="tab" aria-controls="player5" aria-selected="false">Player 5</a>
             </li>
         </ul>
+        </div>
+        <div class="col-md-5 py-2">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="saveSimulationResultsToggle" checked />
+                <label class="form-check-label" for="saveSimulationResultsToggle" data-i18n="common:simulationHistory.saveResults">保存模拟结果</label>
+            </div>
+        </div>
+        </div>
         <div class="row pt-3">
             <div class="col-md-5">
                 <div class="row mb-3">
