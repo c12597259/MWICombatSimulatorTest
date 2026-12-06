@@ -77,7 +77,7 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                 const inputs = element('div', 'd-flex flex-wrap gap-1');
                 const selection = element('div', 'position-relative flex-grow-1');
                 Object.assign(selection.style, { minWidth: '0', flexBasis: '11rem' });
-                const select = element('select', 'form-select form-select-sm');
+                const select = element('select', 'form-select');
                 Object.assign(select.style, { minWidth: '0', paddingRight: '5.5rem', textOverflow: 'ellipsis' });
                 select.id = `selectTalismanModifier_${stone.slotIndex}_${index}`;
                 select.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1}`, `Talisman ${stone.slotIndex} modifier ${index + 1}`));
@@ -89,7 +89,7 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                     select.add(option);
                 }
                 select.value = modifier?.hrid ?? '';
-                const grade = element('select', 'form-select form-select-sm'); grade.style.width = '4rem';
+                const grade = element('select', 'form-select'); grade.style.width = '4rem';
                 grade.id = `selectTalismanGrade_${stone.slotIndex}_${index}`;
                 grade.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1} 品级`, `Talisman ${stone.slotIndex} modifier ${index + 1} grade`));
                 for (let value = 1; value <= 6; value++) grade.add(new Option(String(value), value));
@@ -100,14 +100,14 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                     changed();
                 };
                 select.addEventListener('change', setModifier); grade.addEventListener('change', setModifier);
-                const value = element('span', 'small position-absolute top-50 translate-middle-y text-end pe-none',
+                const value = element('span', 'position-absolute top-50 translate-middle-y text-end pe-none',
                     formatTalismanValue(modifier.hrid, modifier.grade, belt.power));
                 value.classList.add('talisman-modifier-value');
                 Object.assign(value.style, { right: '2.2rem', fontVariantNumeric: 'tabular-nums' });
                 grade.style.flexShrink = '0';
                 selection.append(select, value); inputs.append(selection, grade); row.append(inputs);
                 const description = descriptions[modifier.hrid.split('/').pop()];
-                if (description) row.append(element('div', 'small text-secondary mt-1 talisman-modifier-description', text(...description)));
+                if (description) row.append(element('div', 'small mt-1 talisman-modifier-description', text(...description)));
                 controls.append(row);
             }
             details.append(controls); fieldset.append(details);
