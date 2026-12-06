@@ -1,0 +1,74 @@
+{
+    "source": {
+        "site": "https://test.milkywayidle.com",
+        "englishBundle": "https://test.milkywayidle.com/static/js/main.de604fc1.chunk.js",
+        "chineseBundle": "https://test.milkywayidle.com/static/js/10.c0991d49.chunk.js",
+        "capturedDate": "2026-12-06",
+        "englishSha256": "bc112f95d3b335299fc229e5cb1ae52ad66a1f0411d773f7f75c2e8cb1d99d08",
+        "chineseSha256": "fa162b035067963d2c251897d97660da5b6a5a66288669d207161ae6dd96b4de",
+        "nameKey": "combatStats.<stat>",
+        "descriptionKey": "equipmentStatsText.<stat>"
+    },
+    "modifiers": {
+        "smite": {
+            "zh": {
+                "name": "制裁",
+                "description": "制裁: 对敌人造成的伤害按其最大HP成比例提高，对最大HP不低于{{maxHitpoints}}的敌人最多提高{{value}}。"
+            },
+            "en": {
+                "name": "Smite",
+                "description": "Smite: Deals more damage proportional to enemy max HP, up to {{value}} against enemies with {{maxHitpoints}} or more max HP."
+            }
+        },
+        "shatter": {
+            "zh": {
+                "name": "破甲",
+                "description": "破甲: 暴击时获得{{value}}护甲和抗性穿透。"
+            },
+            "en": {
+                "name": "Shatter",
+                "description": "Shatter: Critical hits gain {{value}} armor and resistance penetration."
+            }
+        },
+        "overkill": {
+            "zh": {
+                "name": "过量伤害",
+                "description": "过量伤害: 击杀时储存{{value}}的溢出伤害，作为真实伤害附加到你下一次命中的直接攻击的首个目标。"
+            },
+            "en": {
+                "name": "Overkill",
+                "description": "Overkill: On a killing blow, stores {{value}} of the excess damage and adds it as true damage to the first target of your next successful direct attack."
+            }
+        },
+        "echo": {
+            "zh": {
+                "name": "回响",
+                "description": "回响: 施放技能时，{{value}}几率以一半的强度重复该技能的伤害或治疗。"
+            },
+            "en": {
+                "name": "Echo",
+                "description": "Echo: On ability cast, {{value}} chance to repeat the ability's damage or healing at half strength."
+            }
+        },
+        "fortify": {
+            "zh": {
+                "name": "坚守",
+                "description": "坚守: 被命中时，获得{{value}}护甲和抗性，持续5秒，最多叠加4次。"
+            },
+            "en": {
+                "name": "Fortify",
+                "description": "Fortify: When hit, gain {{value}} armor and resistances for 5s, stacking up to 4 times."
+            }
+        },
+        "consistency": {
+            "zh": {
+                "name": "稳定",
+                "description": "稳定: 自动攻击伤害至少为最大伤害的{{value}}。"
+            },
+            "en": {
+                "name": "Consistency",
+                "description": "Consistency: Auto attacks roll at least {{value}} of their maximum damage."
+            }
+        }
+    }
+}

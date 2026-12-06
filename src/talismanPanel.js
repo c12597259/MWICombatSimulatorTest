@@ -1,31 +1,36 @@
+import talismanText from './combatsimulator/testdata/talismanText.json';
 import { TALISMAN_DATA, normalizeTalismans, talismanBeltDetails, formatTalismanValue } from './talismans.js';
 
 const chinese = {
     ability_damage: '技能伤害', ability_haste: '技能急速', armor: '护甲', armor_penetration: '护甲穿透',
     attack_experience: '攻击经验', attack_speed: '攻击速度', auto_attack_damage: '普攻伤害', cast_speed: '施法速度',
-    combat_drop_rate: '战斗掉落率', combat_experience: '战斗经验', combat_rare_find: '稀有发现', consistency: '稳定',
+    combat_drop_rate: '战斗掉落率', combat_experience: '战斗经验', combat_rare_find: '稀有发现',
     critical_damage: '暴击伤害', critical_rate: '暴击率', damage_taken: '承伤降低', defense_experience: '防御经验',
-    defensive_damage: '防御伤害', echo: '回响', elemental_amplify: '元素增幅', elemental_penetration: '元素穿透',
-    elemental_resistance: '元素抗性', fortify: '坚守', healing_amplify: '治疗增幅', hp_regen: '生命恢复',
+    defensive_damage: '防御伤害', elemental_amplify: '元素增幅', elemental_penetration: '元素穿透',
+    elemental_resistance: '元素抗性', healing_amplify: '治疗增幅', hp_regen: '生命恢复',
     intelligence_experience: '智力经验', magic_accuracy: '魔法精准度', magic_damage: '魔法伤害',
     magic_evasion: '魔法闪避', magic_experience: '魔法经验', max_hitpoints: '最大生命', max_manapoints: '最大法力',
     melee_accuracy: '近战精准度', melee_damage: '近战伤害', melee_evasion: '近战闪避', melee_experience: '近战经验',
-    mp_regen: '法力恢复', overkill: '过量斩杀', physical_amplify: '物理增幅', ranged_accuracy: '远程精准度',
-    ranged_damage: '远程伤害', ranged_evasion: '远程闪避', ranged_experience: '远程经验', shatter: '破碎',
-    smite: '重击', stamina_experience: '耐力经验', tenacity: '韧性', thorns: '荆棘', threat: '威胁',
+    mp_regen: '法力恢复', physical_amplify: '物理增幅', ranged_accuracy: '远程精准度',
+    ranged_damage: '远程伤害', ranged_evasion: '远程闪避', ranged_experience: '远程经验',
+    stamina_experience: '耐力经验', tenacity: '韧性', thorns: '荆棘', threat: '威胁',
 };
-const descriptions = {
-    smite: ['按敌方最大生命增伤，达到 10,000 生命时获得全额加成；也作用于荆棘和反击。', 'Damage scales with enemy max HP, reaching the full bonus at 10,000 HP; also applies to thorns and retaliation.'],
-    shatter: ['暴击获得额外护甲与元素抗性穿透。', 'Critical hits gain additional armor and resistance penetration.'],
-    overkill: ['击杀时储存超额伤害的一部分，附加到下一次直接攻击的首个命中目标。', 'Store a share of excess killing damage for the first hit of the next direct attack.'],
-    echo: ['施放技能时，按该概率额外重复一次 50% 强度的直接伤害或治疗，不重复增益、持续伤害或控制。', 'Ability casts have this chance to repeat direct damage or healing at 50% strength, without buffs, damage over time, or control.'],
-    fortify: ['被命中后，每层按该比例提高基础护甲和三种元素抗性，持续 5 秒，最多 4 层；再次受击刷新持续时间。', 'When hit, each stack raises base armor and all three elemental resistances by this amount for 5 seconds, up to 4 stacks. Further hits refresh the duration.'],
-    consistency: ['将普通攻击的最低伤害提高至最大伤害的该比例。', 'Raise the minimum auto-attack damage roll to this share of its maximum.'],
-};
-
 export function getTalismanModifierLabel(hrid, language = document.documentElement.lang || 'zh') {
     const key = hrid.split('/').pop();
-    return language.startsWith('zh') ? chinese[key] || TALISMAN_DATA.modifiers[hrid]?.name || key : TALISMAN_DATA.modifiers[hrid]?.name || key;
+    const locale = language.startsWith('zh') ? 'zh' : 'en';
+    const detail = TALISMAN_DATA.modifiers[hrid];
+    const name = talismanText.modifiers[key]?.[locale].name
+        ?? (locale === 'zh' ? chinese[key] || detail?.name || key : detail?.name || key);
+    return detail?.groupHrid === '/talisman_modifier_groups/special' ? `✦ ${name}` : name;
+}
+
+export function getTalismanModifierDescription(hrid, grade, power = 0, language = document.documentElement.lang || 'zh') {
+    const key = hrid.split('/').pop();
+    const locale = language.startsWith('zh') ? 'zh' : 'en';
+    const template = talismanText.modifiers[key]?.[locale].description;
+    if (!template) return '';
+    const value = formatTalismanValue(hrid, grade, power).replace(/^\+/, '');
+    return template.replaceAll('{{value}}', value).replaceAll('{{maxHitpoints}}', '10,000');
 }
 
 export function createTalismanPanel(container, { onChange, isEnabled, getLanguage }) {
@@ -83,8 +88,7 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                 select.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1}`, `Talisman ${stone.slotIndex} modifier ${index + 1}`));
                 select.add(new Option(text('空词条', 'Empty'), ''));
                 for (const detail of Object.values(TALISMAN_DATA.modifiers).sort((a, b) => a.sortIndex - b.sortIndex)) {
-                    const key = detail.hrid.split('/').pop();
-                    const option = new Option(text(chinese[key] || detail.name, detail.name), detail.hrid);
+                    const option = new Option(getTalismanModifierLabel(detail.hrid, language), detail.hrid);
                     option.disabled = editorRows.some((entry, position) => position !== index && entry.hrid === detail.hrid);
                     select.add(option);
                 }
@@ -110,8 +114,8 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
                 Object.assign(value.style, { right: '2.2rem', fontVariantNumeric: 'tabular-nums' });
                 grade.style.flexShrink = '0';
                 selection.append(select, value); inputs.append(selection, grade); row.append(inputs);
-                const description = descriptions[modifier.hrid.split('/').pop()];
-                if (description) row.append(element('div', 'small mt-1 talisman-modifier-description', text(...description)));
+                const description = getTalismanModifierDescription(modifier.hrid, modifier.grade, belt.power, language);
+                if (description) row.append(element('div', 'small mt-1 talisman-modifier-description', description));
                 controls.append(row);
             }
             details.append(controls); fieldset.append(details);

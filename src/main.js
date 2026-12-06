@@ -9210,6 +9210,7 @@ talismanPanel = createTalismanPanel(document.getElementById("talismanPanel"), {
     isEnabled: isTestServerMode,
     getLanguage: () => String(i18next.language || "zh"),
 });
+i18next.on("languageChanged", () => talismanPanel.updateLanguage());
 initEquipmentSection();
 initHouseRoomsModal();
 initGuildCombatBuffLevels();
