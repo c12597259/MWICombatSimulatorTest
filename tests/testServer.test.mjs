@@ -87,6 +87,28 @@ test('Dragonbreath uses attack and defense with overall and coffee resistance', 
     assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 300);
 });
 
+test('Dragonbreath rolls from 50% to 100% of its maximum before mitigation', () => {
+    setCombatDataProfile(true);
+    const source = new Monster('/monsters/frostfire_dragon'); source.reset();
+    const target = new Player(); target.reset();
+    source.combatDetails.dragonbreathMaxDamage = 1000;
+    source.combatDetails.combatStats.criticalRate = 0;
+    target.combatDetails.dragonbreathEvasionRating = 0;
+    target.combatDetails.totalArmor = 0;
+    target.combatDetails.totalWaterResistance = 0;
+    target.combatDetails.totalNatureResistance = 0;
+    target.combatDetails.totalFireResistance = 0;
+    const effect = { ...new Ability('/abilities/dragonbreath').abilityEffects[0],
+        damageRatio: 2, damageFlat: 100, armorDamageRatio: 0, overallResistanceDamageRatio: 0, powerMultiplier: 1 };
+    for (const [roll, expected] of [[0, 1050], [0.999999, 2100]]) {
+        const draws = [0.5, 0.5, roll, 0];
+        Math.random = () => { assert.ok(draws.length > 0); return draws.shift(); };
+        target.combatDetails.currentHitpoints = 1e6;
+        assert.equal(CombatUtilities.processAttack(source, target, effect).damageDone, expected);
+        assert.equal(draws.length, 0);
+    }
+});
+
 test('charged skills use five seconds and expose charging status until completion', () => {
     setCombatDataProfile(true);
     const source = new Monster('/monsters/frostfire_dragon'); source.reset();

@@ -252,6 +252,9 @@ pub(crate) fn attack_with_power(
     });
     let mut min = multiplier * (1.0 + flat + armor);
     let mut max = multiplier * (ratio * max_damage + flat + armor);
+    if test_server && style == CombatStyle::Dragonbreath {
+        min = max * 0.5;
+    }
     if test_server && effect.is_none() {
         min = min.max(max * stats.consistency.min(1.0));
     }

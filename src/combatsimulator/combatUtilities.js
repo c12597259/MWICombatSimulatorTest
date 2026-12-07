@@ -197,6 +197,9 @@ class CombatUtilities {
         let sourceMinDamage = sourceDamageMultiplier * (1 + baseDamageFlat + armorDamageRatioFlat);
         let sourceMaxDamage = sourceDamageMultiplier * (baseDamageRatio * sourceAutoAttackMaxDamage + baseDamageFlat + armorDamageRatioFlat);
 
+        if (isTestServerMode() && combatStyle === "/combat_styles/dragonbreath") {
+            sourceMinDamage = sourceMaxDamage * 0.5;
+        }
         if (!abilityEffect && isTestServerMode()) {
             sourceMinDamage = Math.max(sourceMinDamage, sourceMaxDamage * Math.min(1, source.combatDetails.combatStats.consistency ?? 0));
         }
