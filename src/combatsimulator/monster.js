@@ -28,6 +28,7 @@ class Monster extends CombatUnit {
         }
 
         this.isBoss = gameMonster.isBoss === true;
+        this.isTaskMonster = gameMonster.isTaskMonster === true;
         this.enrageTime = gameMonster.enrageTime;
 
         let labyrinthScaleFactor = this.roomLevel / this.LabyrinthMonsterBaseRoomLevel;

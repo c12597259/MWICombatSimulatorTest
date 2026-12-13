@@ -22,10 +22,9 @@ pub struct RuntimeUnit {
     pub player: bool,
     pub test_server: bool,
     pub boss: bool,
+    pub task_monster: bool,
     pub charging_until: Option<f64>,
-    pub attack_token: u64,
     pub overkill_damage: f64,
-    pub overkill_origin: Option<u64>,
     pub fortify_stacks: u32,
     pub fortify_until: f64,
     pub has_consumables: bool,
@@ -129,6 +128,14 @@ impl RuntimeUnit {
             hrid,
             player,
             test_server: data.test_server(),
+            task_monster: match &case.input {
+                UnitInput::Monster(input) => {
+                    definition(data, "combatMonsterDetailMap", &input.hrid)?["isTaskMonster"]
+                        .as_bool()
+                        .unwrap_or(false)
+                }
+                _ => false,
+            },
             boss: match &case.input {
                 UnitInput::Monster(input) => {
                     definition(data, "combatMonsterDetailMap", &input.hrid)?["isBoss"]
@@ -138,9 +145,7 @@ impl RuntimeUnit {
                 _ => false,
             },
             charging_until: None,
-            attack_token: 0,
             overkill_damage: 0.0,
-            overkill_origin: None,
             fortify_stacks: 0,
             fortify_until: 0.0,
             tier,
@@ -191,7 +196,6 @@ impl RuntimeUnit {
     ) -> Result<(), String> {
         self.clear_cc();
         self.overkill_damage = 0.0;
-        self.overkill_origin = None;
         self.fortify_stacks = 0;
         self.fortify_until = 0.0;
         if first && self.player {
@@ -363,6 +367,7 @@ pub struct MonsterTemplate {
     tier: f64,
     test_server: bool,
     boss: bool,
+    task_monster: bool,
     enrage_time: f64,
     abilities: Vec<Option<Ability>>,
 }
@@ -376,6 +381,7 @@ impl MonsterTemplate {
             tier: u.tier,
             test_server: u.test_server,
             boss: u.boss,
+            task_monster: u.task_monster,
             enrage_time: u.enrage_time,
             abilities: u.abilities,
         })
@@ -389,10 +395,9 @@ impl MonsterTemplate {
             player: false,
             test_server: self.test_server,
             boss: self.boss,
+            task_monster: self.task_monster,
             charging_until: None,
-            attack_token: 0,
             overkill_damage: 0.0,
-            overkill_origin: None,
             fortify_stacks: 0,
             fortify_until: 0.0,
             has_consumables: false,

@@ -50,6 +50,7 @@ fn resistance_ratio(resistance: f64) -> f64 {
 #[serde(rename_all = "camelCase")]
 pub struct AttackResult {
     pub damage_done: f64,
+    pub overkill_damage_done: f64,
     pub did_hit: bool,
     pub thorn_damage_done: f64,
     pub thorn_type: ThornKind,
@@ -102,8 +103,8 @@ fn reflected_roll(
     owner: &crate::stats::CombatDetails,
     target_bonus: f64,
     kind: DamageType,
-    mut min: f64,
-    mut max: f64,
+    (mut min, mut max): (f64, f64),
+    is_thorns: bool,
     test_server: bool,
     rng: &mut CombatRng,
 ) -> (f64, bool) {
@@ -120,7 +121,9 @@ fn reflected_roll(
             _ => 0.0,
         };
     let multiplier = amplify * target_bonus;
-    min *= multiplier;
+    if !is_thorns {
+        min *= multiplier;
+    }
     max *= multiplier;
     let critical = rng.next_f64() < stats.critical_rate;
     if critical {
@@ -130,19 +133,29 @@ fn reflected_roll(
     (random_int(min, max, rng), critical)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AttackMode {
+    Normal,
+    Secondary,
+    Counter,
+    Echo,
+    Blaze,
+}
+
 pub fn attack(
     source: &mut RuntimeUnit,
     target: &mut RuntimeUnit,
     effect: Option<&AbilityEffect>,
     rng: &mut CombatRng,
 ) -> Result<AttackResult, String> {
-    attack_with_power(source, target, effect, rng, js_pow_1p4)
+    attack_with_power(source, target, effect, AttackMode::Normal, rng, js_pow_1p4)
 }
 
 pub(crate) fn attack_with_power(
     source: &mut RuntimeUnit,
     target: &mut RuntimeUnit,
     effect: Option<&AbilityEffect>,
+    mode: AttackMode,
     rng: &mut CombatRng,
     mut power: impl FnMut(f64) -> f64,
 ) -> Result<AttackResult, String> {
@@ -247,7 +260,7 @@ pub(crate) fn attack_with_power(
     if let Some(effect) = effect {
         accuracy *= 1.0 + effect.bonus_accuracy;
     }
-    if source.weakened {
+    if style != CombatStyle::Dragonbreath && source.weakened {
         accuracy = accuracy - source.weaken_percentage * accuracy;
     }
     let attack_power = power(accuracy);
@@ -277,17 +290,19 @@ pub(crate) fn attack_with_power(
         min = max;
     }
     let mut roll = random_int(min, max, rng);
-    roll *= 1.0 + stats.task_damage;
+    if target.task_monster {
+        roll *= 1.0 + stats.task_damage;
+    }
     roll *= 1.0 + target_stats.damage_taken;
     if effect.is_none() {
         roll += roll * stats.auto_attack_damage;
-    } else {
+    } else if mode != AttackMode::Blaze {
         roll *= 1.0 + stats.ability_damage;
     }
     if test_server {
         roll *= target_multiplier(stats, t, 0.0);
     }
-    roll *= effect.map_or(1.0, |value| value.power_multiplier);
+    let mut overkill_damage_done = 0.0;
     let penetration = penetration
         + if test_server && is_crit {
             stats.shatter
@@ -301,30 +316,38 @@ pub(crate) fn attack_with_power(
         } else {
             target_resistance
         };
-        let mut mitigated = (resistance_ratio(resistance) * roll).ceil();
-        if test_server {
-            if source.overkill_damage > 0.0 && source.overkill_origin != Some(source.attack_token) {
-                mitigated += source.overkill_damage;
-                source.overkill_damage = 0.0;
-            }
-            if mitigated >= t.current_hitpoints {
-                source.overkill_damage +=
-                    (mitigated - t.current_hitpoints).max(0.0) * stats.overkill;
-                source.overkill_origin = Some(source.attack_token);
-            }
+        let mitigated = (resistance_ratio(resistance) * roll).ceil();
+        if test_server
+            && matches!(mode, AttackMode::Normal | AttackMode::Counter)
+            && source.overkill_damage > 0.0
+        {
+            overkill_damage_done = source.overkill_damage.ceil().min(t.current_hitpoints);
+            source.overkill_damage = 0.0;
         }
-        mitigated.min(t.current_hitpoints)
+        let direct = mitigated.min(t.current_hitpoints - overkill_damage_done);
+        if test_server && mitigated > direct {
+            source.overkill_damage += (mitigated - direct) * stats.overkill;
+        }
+        direct + overkill_damage_done
     } else {
         0.0
     };
+    let reflected_task = if source.task_monster {
+        1.0 + target_stats.task_damage
+    } else {
+        1.0
+    };
     let thorn_damage = if thorns > 0.0 && target_resistance > -99.0 {
-        let multiplier = (1.0 + target_stats.task_damage) * (1.0 + stats.damage_taken);
+        let multiplier = reflected_task * (1.0 + stats.damage_taken);
         let (reflected, critical) = reflected_roll(
             t,
             target_multiplier(target_stats, s, 0.0),
             damage_type,
-            1.0,
-            multiplier * t.defensive_max_damage * (1.0 + target_resistance / 100.0) * thorns,
+            (
+                1.0,
+                multiplier * t.defensive_max_damage * (1.0 + target_resistance / 100.0) * thorns,
+            ),
+            true,
             test_server,
             rng,
         );
@@ -344,7 +367,7 @@ pub(crate) fn attack_with_power(
         let retaliation_power = power(t.smash_accuracy_rating);
         let chance = retaliation_power / (retaliation_power + power(s.smash_evasion_rating));
         if chance > rng.next_f64() {
-            let multiplier = (1.0 + target_stats.task_damage) * (1.0 + stats.damage_taken);
+            let multiplier = reflected_task * (1.0 + stats.damage_taken);
             let damage = roll.min(t.defensive_max_damage * 5.0);
             let min = multiplier * target_stats.retaliation * damage;
             let max = multiplier * target_stats.retaliation * (t.defensive_max_damage + damage);
@@ -353,8 +376,8 @@ pub(crate) fn attack_with_power(
                 t,
                 target_multiplier(target_stats, s, thorn_damage),
                 DamageType::Physical,
-                min,
-                max,
+                (min, max),
+                false,
                 test_server,
                 rng,
             );
@@ -388,7 +411,8 @@ pub(crate) fn attack_with_power(
     };
     let hp_drain = if let Some(effect) = effect {
         if did_hit && effect.hp_drain_ratio > 0.0 {
-            source.add_hp((effect.hp_drain_ratio * damage * healing).floor())
+            source
+                .add_hp((effect.hp_drain_ratio * (damage - overkill_damage_done) * healing).floor())
         } else {
             0.0
         }
@@ -396,12 +420,13 @@ pub(crate) fn attack_with_power(
         0.0
     };
     let mana_leech_mana = if effect.is_none() && did_hit && mana_leech > 0.0 {
-        source.add_mp((mana_leech * damage).floor())
+        source.add_mp((mana_leech * (damage - overkill_damage_done)).floor())
     } else {
         0.0
     };
     Ok(AttackResult {
         damage_done: damage,
+        overkill_damage_done,
         did_hit,
         thorn_damage_done: thorn_damage,
         thorn_type,
@@ -415,18 +440,21 @@ pub(crate) fn attack_with_power(
 pub fn heal_roll(
     source: &RuntimeUnit,
     effect: &AbilityEffect,
+    revive: bool,
     rng: &mut CombatRng,
 ) -> Result<f64, String> {
     if effect.style != CombatStyle::Magic {
         return Err("Unsupported heal combat style".into());
     }
     let multiplier = 1.0 + source.attributes.details.combat_stats.healing_amplify;
+    let max = multiplier
+        * (effect.damage_ratio * source.attributes.details.magic_max_damage + effect.damage_flat);
+    if revive {
+        return Ok(max);
+    }
     Ok(random_int(
-        multiplier * (1.0 + effect.damage_flat) * effect.power_multiplier,
-        multiplier
-            * (effect.damage_ratio * source.attributes.details.magic_max_damage
-                + effect.damage_flat)
-            * effect.power_multiplier,
+        multiplier * (1.0 + effect.damage_flat),
+        max,
         rng,
     ))
 }

@@ -89,7 +89,10 @@ test('a promoted labyrinth pawn keeps the fixed opening cooldown and JS random s
         const expected = await simulator.simulate(req.simulationTimeLimit);
         assert.ok(promotions > 0);
         assert.equal(output.randomCalls, random.count());
-        assert.deepEqual(output.result, JSON.parse(JSON.stringify(expected)));
+        // The production WASM result omits the UI's false profile flag.
+        assert.equal(expected.testServer, false);
+        const { testServer, ...combatResult } = expected;
+        assert.deepEqual(output.result, JSON.parse(JSON.stringify(combatResult)));
     } finally {
         Math.random = originalRandom;
     }

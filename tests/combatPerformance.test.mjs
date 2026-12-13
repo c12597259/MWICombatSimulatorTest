@@ -18,7 +18,7 @@ globalThis.CustomEvent ??= class CustomEvent extends Event {
     constructor(type, options) { super(type); this.detail = options.detail; }
 };
 
-test('promotion replaces only the casting pawn and transfers its HP fraction to each piece', () => {
+test('promotion keeps position and HP/MP fractions after paying mana for each piece', () => {
     const random = Math.random;
     try {
         for (const [index, name] of ['rook', 'knight', 'bishop'].entries()) {
@@ -34,6 +34,9 @@ test('promotion replaces only the casting pawn and transfers its HP fraction to 
             pawn.reset(0);
             const fraction = [0.125, 0.375, 1][index];
             pawn.combatDetails.currentHitpoints = pawn.combatDetails.maxHitpoints * fraction;
+            const mana = pawn.combatDetails.maxManapoints * 0.75;
+            pawn.combatDetails.currentManapoints = mana;
+            const manaFraction = (mana - pawn.abilities[0].manaCost) / pawn.combatDetails.maxManapoints;
             sim.simResult.updateTimeSpentAlive(pawn.hrid, true, 0);
             Math.random = () => (index + 0.5) / 3;
             assert.equal(sim.tryUseAbility(pawn, pawn.abilities[0]), true);
@@ -43,6 +46,7 @@ test('promotion replaces only the casting pawn and transfers its HP fraction to 
             assert.equal(piece.difficultyTier, pawn.difficultyTier);
             assert.ok(piece.combatDetails.maxHitpoints > 0);
             assert.equal(piece.combatDetails.currentHitpoints, fraction * piece.combatDetails.maxHitpoints);
+            assert.equal(piece.combatDetails.currentManapoints, manaFraction * piece.combatDetails.maxManapoints);
             assert.equal(sim.simResult.deaths[pawn.hrid], undefined);
             assert.ok(sim.simResult.timeSpentAlive.find(row => row.name === piece.hrid)?.alive);
             assert.ok(sim.eventQueue.getMatching(event => event.source === piece));

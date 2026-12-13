@@ -235,37 +235,26 @@ class CombatUnit {
             )
         );
 
-        let accuracyRatioBoostFromFury = this.getBuffBoost("/buff_types/fury_accuracy").ratioBoost;
-        let damageRatioBoostFromFury = this.getBuffBoost("/buff_types/fury_damage").ratioBoost;
-        // if (accuracyRatioBoostFromFury > 0) {
-        //     console.log("Fury Boost: " + accuracyRatioBoostFromFury);
-        // }
-
         let accuracyRatioBoost = this.getBuffBoost("/buff_types/accuracy").ratioBoost;
         let damageRatioBoost = this.getBuffBoost("/buff_types/damage").ratioBoost;
 
         const evasionBoosts = this.getBuffBoosts("/buff_types/evasion");
         if (isTestServerMode()) {
-            this.combatDetails.dragonbreathAccuracyRating = (10 + this.combatDetails.attackLevel)
-                * (1 + accuracyRatioBoost) * (1 + accuracyRatioBoostFromFury);
-            this.combatDetails.dragonbreathMaxDamage = (10 + this.combatDetails.attackLevel)
-                * (1 + damageRatioBoost) * (1 + damageRatioBoostFromFury);
-            const base = 10 + this.combatDetails.defenseLevel;
-            this.combatDetails.dragonbreathEvasionRating = base;
-            for (const boost of evasionBoosts) this.combatDetails.dragonbreathEvasionRating += boost.flatBoost + base * boost.ratioBoost;
+            // Dragonbreath uses raw levels, without the generic accuracy, damage or evasion buffs.
+            this.combatDetails.dragonbreathAccuracyRating = 10 + this.combatDetails.attackLevel;
+            this.combatDetails.dragonbreathMaxDamage = 10 + this.combatDetails.attackLevel;
+            this.combatDetails.dragonbreathEvasionRating = 10 + this.combatDetails.defenseLevel;
         }
 
         for (const field of MELEE_FIELDS) {
             this.combatDetails[field.accuracyRating] =
                 (10 + this.combatDetails.attackLevel) *
                 (1 + this.combatDetails.combatStats[field.accuracy]) *
-                (1 + accuracyRatioBoost) *
-                (1 + accuracyRatioBoostFromFury);
+                (1 + accuracyRatioBoost);
             this.combatDetails[field.maxDamage] =
                 (10 + this.combatDetails.meleeLevel) *
                 (1 + this.combatDetails.combatStats[field.damage]) *
-                (1 + damageRatioBoost) *
-                (1 + damageRatioBoostFromFury);
+                (1 + damageRatioBoost);
             let baseEvasion = (10 + this.combatDetails.defenseLevel) * (1 + this.combatDetails.combatStats[field.evasion]);
             this.combatDetails[field.evasionRating] = baseEvasion;
             for (const boost of evasionBoosts) {
@@ -277,8 +266,7 @@ class CombatUnit {
         this.combatDetails.defensiveMaxDamage = 
             (10 + this.combatDetails.defenseLevel) * 
             (1 + this.combatDetails.combatStats.defensiveDamage) *
-            (1 + damageRatioBoost) *
-            (1 + damageRatioBoostFromFury);
+            (1 + damageRatioBoost);
 
         // when equiped bulwark
         if (this.equipment?.['/equipment_types/two_hand']?.hrid.includes("bulwark")) {
@@ -288,13 +276,11 @@ class CombatUnit {
         this.combatDetails.rangedAccuracyRating =
             (10 + this.combatDetails.attackLevel) *
             (1 + this.combatDetails.combatStats.rangedAccuracy) *
-            (1 + accuracyRatioBoost) *
-            (1 + accuracyRatioBoostFromFury);
+            (1 + accuracyRatioBoost);
         this.combatDetails.rangedMaxDamage =
             (10 + this.combatDetails.rangedLevel) *
             (1 + this.combatDetails.combatStats.rangedDamage) *
-            (1 + damageRatioBoost) *
-            (1 + damageRatioBoostFromFury);
+            (1 + damageRatioBoost);
 
         let baseRangedEvasion = (10 + this.combatDetails.defenseLevel) * (1 + this.combatDetails.combatStats.rangedEvasion);
         this.combatDetails.rangedEvasionRating = baseRangedEvasion;
@@ -311,13 +297,11 @@ class CombatUnit {
         this.combatDetails.magicAccuracyRating =
             (10 + this.combatDetails.attackLevel) *
             (1 + this.combatDetails.combatStats.magicAccuracy) *
-            (1 + accuracyRatioBoost) *
-            (1 + accuracyRatioBoostFromFury);
+            (1 + accuracyRatioBoost);
         this.combatDetails.magicMaxDamage =
             (10 + this.combatDetails.magicLevel) *
             (1 + this.combatDetails.combatStats.magicDamage) *
-            (1 + damageRatioBoost) *
-            (1 + damageRatioBoostFromFury);
+            (1 + damageRatioBoost);
 
         let baseMagicEvasion = (10 + this.combatDetails.defenseLevel) * (1 + this.combatDetails.combatStats.magicEvasion);
         this.combatDetails.magicEvasionRating = baseMagicEvasion;
@@ -339,7 +323,7 @@ class CombatUnit {
         let attackIntervalBoosts = this.getBuffBoosts("/buff_types/attack_speed");
         let attackIntervalRatioBoost = 0;
         for (const boost of attackIntervalBoosts) attackIntervalRatioBoost += boost.ratioBoost;
-        this.combatDetails.combatStats.attackInterval /= (1 + attackIntervalRatioBoost);
+        this.combatDetails.combatStats.attackInterval = Math.max(5e8, this.combatDetails.combatStats.attackInterval / (1 + attackIntervalRatioBoost));
 
         let baseArmor = 0.2 * this.combatDetails.defenseLevel + this.combatDetails.combatStats.armor;
         this.combatDetails.totalArmor = baseArmor;
@@ -415,14 +399,9 @@ class CombatUnit {
         this.combatDetails.combatStats.combatDropQuantity += combatDropQuantityBoosts.flatBoost;
 
         let baseThreat = 100 + this.combatDetails.combatStats.threat;
-        this.combatDetails.totalThreat = baseThreat;
-        let threatBoosts = this.getBuffBoost("/buff_types/threat");
-        if (threatBoosts.ratioBoost !== 0) {
-            this.combatDetails.combatStats.threat += baseThreat * threatBoosts.ratioBoost;
-        } else {
-            this.combatDetails.combatStats.threat = baseThreat;
-        }
-        this.combatDetails.combatStats.threat += threatBoosts.flatBoost;
+        const threatBoosts = this.getBuffBoost("/buff_types/threat");
+        this.combatDetails.totalThreat = baseThreat * (1 + threatBoosts.ratioBoost) + threatBoosts.flatBoost;
+        this.combatDetails.combatStats.threat = this.combatDetails.totalThreat;
 
         this.combatDetails.combatStats.retaliation += this.getBuffBoost("/buff_types/retaliation").flatBoost;
         this.combatDetails.combatStats.tenacity += this.getBuffBoost("/buff_types/tenacity").flatBoost;
@@ -442,6 +421,29 @@ class CombatUnit {
         if (needUpdate) {
             this.updateCombatDetails();
         }
+    }
+
+    // Keep each caster's timer separate. Only the winning effect enters the stat index.
+    addAura(source, buff, currentTime) {
+        this.auraSources ??= new Map();
+        const sources = this.auraSources.get(buff.uniqueHrid) ?? new Map();
+        this.auraSources.set(buff.uniqueHrid, sources);
+        sources.set(source, { ...buff, startTime: currentTime });
+        const strongest = this.strongestAura(sources, currentTime);
+        if (strongest) this.addBuff(strongest, strongest.startTime);
+    }
+
+    strongestAura(sources, currentTime) {
+        let strongest;
+        for (const [caster, buff] of sources) {
+            if (buff.startTime + buff.duration <= currentTime) {
+                sources.delete(caster);
+            } else if (!strongest || Math.abs(buff.flatBoost) + Math.abs(buff.ratioBoost)
+                > Math.abs(strongest.flatBoost) + Math.abs(strongest.ratioBoost)) {
+                strongest = buff;
+            }
+        }
+        return strongest;
     }
 
     addBuff(buff, currentTime) {
@@ -534,13 +536,24 @@ class CombatUnit {
             (buff) => buff.startTime + buff.duration <= currentTime
         );
         expiredBuffs.forEach((buff) => {
-            delete this.combatBuffs[buff.uniqueHrid];
+            if (!this.auraSources?.has(buff.uniqueHrid)) delete this.combatBuffs[buff.uniqueHrid];
         });
+        if (this.auraSources) {
+            for (const [key, sources] of this.auraSources) {
+                const strongest = this.strongestAura(sources, currentTime);
+                if (strongest) this.combatBuffs[key] = strongest;
+                else {
+                    this.auraSources.delete(key);
+                    delete this.combatBuffs[key];
+                }
+            }
+        }
 
         this.updateCombatDetails();
     }
 
     clearBuffs() {
+        this.auraSources?.clear();
         this.combatBuffs = structuredClone(this.permanentBuffs);
         this.updateCombatDetails();
     }
@@ -588,7 +601,6 @@ class CombatUnit {
 
     reset(currentTime = 0, fixedOpeningCooldown = false) {
         this.overkillDamage = 0;
-        this.overkillAttackToken = null;
         this.clearCCs();
         
         // 只有玩家在地下城团灭重开时保留buff和CD，敌人始终完全重置

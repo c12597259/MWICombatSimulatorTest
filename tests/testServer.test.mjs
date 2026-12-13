@@ -21,6 +21,60 @@ globalThis.CustomEvent ??= class CustomEvent extends Event {
 const originalRandom = Math.random;
 afterEach(() => { setCombatDataProfile(false); Math.random = originalRandom; });
 
+test('party parry tries each eligible living unit in order and stops at the first success', () => {
+    const players = Array.from({length: 5}, () => new Player());
+    players.forEach((p, i) => {
+        p.reset();
+        p.combatDetails.combatStats.parry = [1, 0, 0.2, 0.2, 1][i];
+    });
+    players[0].combatDetails.currentHitpoints = 0;
+    const sim = new CombatSimulator(players, null, null);
+    const rolls = [0.5, 0.15];
+    Math.random = () => rolls.shift();
+    assert.equal(sim.checkParry(players), players[3]);
+    assert.equal(rolls.length, 0);
+});
+
+test('same-name auras upgrade, never stack and fall back without extending the weaker timer', () => {
+    for (const profile of [false, true]) {
+        setCombatDataProfile(profile);
+        for (const name of ['fierce', 'guardian', 'critical', 'mystic', 'speed']) {
+            const players = [100, 250].map(level => {
+                const p = new Player();
+                for (const skill of ['attack', 'melee', 'defense', 'magic', 'ranged']) p[skill + 'Level'] = level;
+                p.reset();
+                return p;
+            });
+            const [weak, strong] = players;
+            const sim = new CombatSimulator(players, null, null);
+            const aura = new Ability('/abilities/' + name + '_aura');
+            const effect = aura.abilityEffects[0];
+            const cast = (p, time) => {
+                sim.simulationTime = time;
+                sim.processAbilityBuffEffect(p, aura, effect);
+            };
+            cast(weak, 0);
+            assert.ok(aura.shouldTrigger(1, strong, null, players, []));
+            cast(strong, 1e9);
+            assert.ok(!aura.shouldTrigger(2e9, weak, null, players, []));
+            cast(weak, 2e9);
+            const check = caster => {
+                for (const p of players) for (const b of effect.buffs) {
+                    const expected = aura.allyBuff(b, caster);
+                    assert.deepEqual(p.getBuffBoost(b.typeHrid), { flatBoost: expected.flatBoost, ratioBoost: expected.ratioBoost });
+                }
+            };
+            check(strong);
+            for (const p of players) p.removeExpiredBuffs(effect.buffs[0].duration + 1e9);
+            check(weak);
+            for (const p of players) {
+                p.removeExpiredBuffs(effect.buffs[0].duration + 2e9);
+                assert.ok(effect.buffs.every(b => !p.combatBuffs[b.uniqueHrid]));
+            }
+        }
+    }
+});
+
 test('profiles switch all maps and restore production without mutating base data', () => {
     const baseline = JSON.stringify(actionDetailMap);
     assert.equal(getSelectableCombatZones(actionDetailMap).length, 11);
@@ -158,20 +212,95 @@ test('Dragonbreath rolls from 50% to 100% of its maximum before mitigation', () 
     }
 });
 
-test('charged skills use five seconds and expose charging status until completion', () => {
+test('charge time uses cast speed while the full cooldown runs from the start', () => {
     setCombatDataProfile(true);
-    const source = new Monster('/monsters/frostfire_dragon'); source.reset();
+    const source = new Monster('/monsters/elder_dragon', 5); source.reset();
     const player = new Player(); player.reset();
     const breath = new Ability('/abilities/dragonbreath'); source.abilities = [breath];
     const sim = new CombatSimulator([player], null, null); sim.enemies = [source]; sim.reset();
     sim.addNextAttackEvent(source);
     const queued = sim.eventQueue.getMatching(e => e.ability === breath);
-    assert.equal(queued.time, 5e9);
+    assert.equal(source.combatDetails.combatStats.castSpeed, 0.5175);
+    assert.equal(queued.time, 5e9 / 1.5175);
+    assert.equal(breath.lastUsed, sim.simulationTime);
+    assert.equal(breath.lastUsed + breath.cooldownDuration, 20e9);
     const trigger = new Trigger('/combat_trigger_dependencies/targeted_enemy', '/combat_trigger_conditions/charging_status', '/combat_trigger_comparators/is_active');
     assert.equal(trigger.isActive(player, source, [player], [source], 1e9), true);
-    assert.equal(trigger.isActive(player, source, [player], [source], 5e9), false);
+    assert.equal(trigger.isActive(player, source, [player], [source], queued.time), false);
+    sim.simulationTime = queued.time;
+    sim.processAbilityDamageEffect = () => 0;
+    sim.tryUseAbility(source, breath);
+    assert.equal(breath.lastUsed, 0);
     source.clearCCs();
     assert.equal(trigger.isActive(player, source, [player], [source], 1e9), false);
+    const meteor = new Ability("/abilities/meteor_shower", 1, []);
+    source.abilities = [meteor];
+    sim.eventQueue.clear();
+    sim.addNextAttackEvent(source);
+    assert.equal(sim.eventQueue.getMatching(e => e.ability === meteor).time, sim.simulationTime + 5e9 / 1.5175);
+    assert.equal(meteor.lastUsed, sim.simulationTime);
+});
+
+test('threat includes base, zero-CD spells are last and regular cooldown starts at completion', () => {
+    for (const profile of [false, true]) {
+        setCombatDataProfile(profile);
+        const p = new Player(); p.intelligenceLevel = 200; p.reset();
+        const target = new Monster('/monsters/crab'); target.reset();
+        const sim = new CombatSimulator([p], null, null); sim.reset(); sim.enemies = [target];
+        const taunt = new Ability('/abilities/taunt', 1, []);
+        p.abilities = [new Ability('/abilities/fireball', 1, []), taunt];
+        sim.addNextAttackEvent(p);
+        const event = sim.eventQueue.getMatching(e => e.ability === taunt);
+        assert.equal(event.time, taunt.castDuration / (1 + p.combatDetails.combatStats.castSpeed));
+        assert.ok(taunt.lastUsed < 0);
+        sim.simulationTime = event.time;
+        sim.tryUseAbility(p, taunt);
+        assert.equal(taunt.lastUsed, event.time);
+        assert.equal(p.combatDetails.combatStats.threat, 350);
+        assert.equal(p.combatDetails.totalThreat, 350);
+        if (profile) {
+            p.clearBuffs();
+            p.addBuff(new Ability('/abilities/provoke').abilityEffects[0].buffs[0], 0);
+            assert.equal(p.combatDetails.totalThreat, 600);
+        }
+    }
+});
+
+test('Revive restores its maximum without a roll, and respawn expires only elapsed buffs', () => {
+    const p = new Player(); p.hrid = 'player1'; p.reset();
+    const ally = new Player(); ally.hrid = 'player2'; ally.staminaLevel = 100; ally.reset();
+    p.combatDetails.magicMaxDamage = 200;
+    ally.combatDetails.currentHitpoints = 0;
+    Math.random = () => { throw Error('revive must not roll'); };
+    assert.equal(CombatUtilities.processRevive(p, new Ability('/abilities/revive').abilityEffects[0], ally), 300);
+    const sim = new CombatSimulator([p, ally], null, null);
+    sim.simulationTime = 5e9;
+    for (const duration of [4e9, 6e9]) ally.addBuff({ typeHrid: '/buff_types/damage',
+        uniqueHrid: 'boost' + duration, ratioBoost: 0.1, flatBoost: 0, duration }, 0);
+    sim.processPlayerRespawnEvent({ hrid: ally.hrid });
+    assert.equal(ally.getBuffBoost('/buff_types/damage').ratioBoost, 0.1);
+});
+
+test('Fury adds to ordinary damage and accuracy while attack speed stops at 0.5s', () => {
+    setCombatDataProfile(true);
+    Math.random = () => 0.01;
+    const player = new Player(); player.hrid = 'player1'; player.reset();
+    const enemy = new Monster('/monsters/fly'); enemy.reset();
+    const sim = new CombatSimulator([player], null, null); sim.reset(); sim.enemies = [enemy];
+    const buff = (key, ratioBoost) => ({ typeHrid: '/buff_types/' + key, uniqueHrid: key, flatBoost: 0, ratioBoost, duration: 30e9 });
+    const base = player.combatDetails.smashMaxDamage;
+    const accuracy = player.combatDetails.smashAccuracyRating;
+    player.addBuffs([buff('attack_speed', 10), buff('damage', 0.2), buff('accuracy', 0.2)], 0);
+    assert.equal(player.combatDetails.combatStats.attackInterval, 5e8);
+    player.combatDetails.combatStats.fury = 0.1;
+    sim.processAutoAttackEvent({ source: player });
+    assert.equal(player.combatDetails.smashMaxDamage, base * 1.3);
+    assert.equal(player.combatDetails.smashAccuracyRating, accuracy * 1.3);
+    const dragon = new Monster('/monsters/elder_dragon', 5); dragon.reset();
+    dragon.addBuffs([buff('damage', 0.2), buff('accuracy', 0.2), buff('evasion', 0.2)], 0);
+    assert.equal(dragon.combatDetails.dragonbreathMaxDamage, 1045);
+    assert.equal(dragon.combatDetails.dragonbreathAccuracyRating, 1045);
+    assert.equal(dragon.combatDetails.dragonbreathEvasionRating, 640);
 });
 
 test('Shield Bash grants damage-scaled armor and resistances for ten seconds', () => {

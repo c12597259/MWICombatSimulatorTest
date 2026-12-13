@@ -196,7 +196,7 @@ buff_kinds! {
     AttackLevel => "attack_level", MeleeLevel => "melee_level",
     DefenseLevel => "defense_level", RangedLevel => "ranged_level", MagicLevel => "magic_level",
     MaxHitpoints => "max_hitpoints", MaxManapoints => "max_manapoints",
-    Accuracy => "accuracy", Damage => "damage", FuryAccuracy => "fury_accuracy", FuryDamage => "fury_damage",
+    Accuracy => "accuracy", Damage => "damage",
     Evasion => "evasion", DamageTaken => "damage_taken",
     PhysicalAmplify => "physical_amplify", WaterAmplify => "water_amplify", NatureAmplify => "nature_amplify",
     FireAmplify => "fire_amplify", HealingAmplify => "healing_amplify", AttackSpeed => "attack_speed",
@@ -304,6 +304,8 @@ pub struct AttributeUnit {
     pub details: CombatDetails,
     pub experience: f64,
     buffs: Vec<BuffEntry>,
+    // Hidden, weaker aura instances keep their original timers.
+    aura_sources: Vec<(usize, CombatBuff)>,
     permanent: Vec<BuffEntry>,
     initialized: bool,
     exact_mask: u64,
@@ -324,6 +326,29 @@ fn lookup<'a>(data: &'a DefinitionSet, table: &str, key: &str) -> Result<&'a Val
         .get(key)
         .ok_or_else(|| format!("Unknown {table} entry: {key}"))
 }
+impl CombatBuff {
+    pub(crate) fn strength(&self) -> f64 {
+        self.ratio_boost.abs() + self.flat_boost.abs()
+    }
+}
+
+fn strongest_aura<'a>(
+    sources: &'a [(usize, CombatBuff)],
+    key: &str,
+    time: f64,
+) -> Option<&'a CombatBuff> {
+    let mut best: Option<&CombatBuff> = None;
+    for (_, buff) in sources {
+        if buff.unique_hrid.as_ref() == key
+            && buff.start_time.unwrap_or_default() + buff.duration > time
+            && best.is_none_or(|old| buff.strength() > old.strength())
+        {
+            best = Some(buff);
+        }
+    }
+    best
+}
+
 pub fn buff_definition(value: &Value, level: f64) -> Result<CombatBuff, String> {
     Ok(CombatBuff {
         instance: None,
@@ -411,6 +436,31 @@ impl AttributeUnit {
                 entry.key_id == self.strings.intern(key)
             }
         })
+    }
+    pub(crate) fn add_aura(
+        &mut self,
+        caster: usize,
+        mut buff: CombatBuff,
+        time: f64,
+        data: &DefinitionSet,
+    ) -> Result<(), String> {
+        buff.start_time = Some(time);
+        buff.instance = None;
+        let key = buff.unique_hrid.clone();
+        if let Some((_, current)) = self
+            .aura_sources
+            .iter_mut()
+            .find(|(id, b)| *id == caster && b.unique_hrid == key)
+        {
+            *current = buff;
+        } else {
+            self.aura_sources.push((caster, buff));
+        }
+        if let Some(best) = strongest_aura(&self.aura_sources, &key, time).cloned() {
+            let start = best.start_time;
+            self.add_buffs(&[best], start, data)?;
+        }
+        Ok(())
     }
     pub fn add_buffs(
         &mut self,
@@ -521,6 +571,7 @@ impl AttributeUnit {
             details: CombatDetails::default(),
             experience: 0.0,
             buffs: Vec::new(),
+            aura_sources: Vec::new(),
             permanent: Vec::new(),
             initialized: true,
             exact_mask: 0,
@@ -790,18 +841,10 @@ impl AttributeUnit {
             .floor();
         let accuracy = buffs.total(Accuracy).0;
         let damage = buffs.total(Damage).0;
-        let fury_accuracy = buffs.total(FuryAccuracy).0;
-        let fury_damage = buffs.total(FuryDamage).0;
         if data.test_server() {
-            details.dragonbreath_accuracy_rating =
-                (10.0 + levels[2]) * (1.0 + accuracy) * (1.0 + fury_accuracy);
-            details.dragonbreath_max_damage =
-                (10.0 + levels[2]) * (1.0 + damage) * (1.0 + fury_damage);
-            let base = 10.0 + levels[4];
-            details.dragonbreath_evasion_rating = base;
-            for (ratio, flat) in buffs.get(Evasion) {
-                details.dragonbreath_evasion_rating += flat + base * ratio;
-            }
+            details.dragonbreath_accuracy_rating = 10.0 + levels[2];
+            details.dragonbreath_max_damage = 10.0 + levels[2];
+            details.dragonbreath_evasion_rating = 10.0 + levels[4];
         }
         let mut ratings = [(0.0, 0.0, 0.0); 5];
         for (index, (base_accuracy, base_damage, base_evasion)) in [
@@ -835,12 +878,8 @@ impl AttributeUnit {
             } else {
                 levels[index + 2]
             };
-            let accuracy = (10.0 + levels[2])
-                * (1.0 + base_accuracy)
-                * (1.0 + accuracy)
-                * (1.0 + fury_accuracy);
-            let damage =
-                (10.0 + damage_level) * (1.0 + base_damage) * (1.0 + damage) * (1.0 + fury_damage);
+            let accuracy = (10.0 + levels[2]) * (1.0 + base_accuracy) * (1.0 + accuracy);
+            let damage = (10.0 + damage_level) * (1.0 + base_damage) * (1.0 + damage);
             let base = (10.0 + levels[4]) * (1.0 + base_evasion);
             let mut evasion = base;
             for (ratio, flat) in buffs.get(Evasion) {
@@ -849,10 +888,8 @@ impl AttributeUnit {
             }
             ratings[index] = (accuracy, damage, evasion);
         }
-        details.defensive_max_damage = (10.0 + levels[4])
-            * (1.0 + stats.defensive_damage)
-            * (1.0 + damage)
-            * (1.0 + fury_damage);
+        details.defensive_max_damage =
+            (10.0 + levels[4]) * (1.0 + stats.defensive_damage) * (1.0 + damage);
         if stats.is_bulwark {
             ratings[2].1 += details.defensive_max_damage;
         }
@@ -892,7 +929,7 @@ impl AttributeUnit {
         for (ratio, _) in buffs.get(AttackSpeed) {
             attack_speed += ratio;
         }
-        stats.attack_interval /= 1.0 + attack_speed;
+        stats.attack_interval = (stats.attack_interval / (1.0 + attack_speed)).max(5e8);
         let mut resistances = [0.0; 4];
         for (index, (value, kind)) in [
             (stats.armor, Armor),
@@ -946,14 +983,9 @@ impl AttributeUnit {
             *value += flat;
         }
         let base_threat = 100.0 + stats.threat;
-        details.total_threat = base_threat;
         let (ratio, flat) = buffs.total(Threat);
-        if ratio != 0.0 {
-            stats.threat += base_threat * ratio;
-        } else {
-            stats.threat = base_threat;
-        }
-        stats.threat += flat;
+        stats.threat = base_threat * (1.0 + ratio) + flat;
+        details.total_threat = stats.threat;
         details.combat_stats.numeric = stats.numeric;
         if !Rc::ptr_eq(&details.combat_stats.metadata, &stats.metadata) {
             details.combat_stats.metadata = stats.metadata;
@@ -1125,14 +1157,27 @@ impl AttributeUnit {
         guarded: bool,
     ) -> Result<(), String> {
         let before = self.buffs.len();
-        self.buffs.retain(|entry| {
-            !entry
+        self.aura_sources
+            .retain(|(_, b)| b.start_time.unwrap_or_default() + b.duration > time);
+        let mut replaced = false;
+        self.buffs.retain_mut(|entry| {
+            if !entry
                 .buff
                 .start_time
                 .is_some_and(|start| start + entry.buff.duration <= time)
+            {
+                return true;
+            }
+            if let Some(next) = strongest_aura(&self.aura_sources, &entry.key, time) {
+                entry.buff = next.clone();
+                replaced = true;
+                return true;
+            }
+            false
         });
         self.sync_buff_masks();
         if guarded
+            && !replaced
             && before == self.buffs.len()
             && self.stats_synced
             && self.synced_definition == data.source_hash()
@@ -1151,12 +1196,14 @@ impl AttributeUnit {
             AttributeStep::Update => self.update(data)?,
             AttributeStep::Start => {
                 self.generate_permanent(case, data)?;
+                self.aura_sources.clear();
                 self.buffs = self.permanent.clone();
                 self.update(data)?;
                 self.details.current_hitpoints = self.details.max_hitpoints;
                 self.details.current_manapoints = self.details.max_manapoints;
             }
             AttributeStep::Clear => {
+                self.aura_sources.clear();
                 self.buffs = self.permanent.clone();
                 self.update(data)?;
             }
@@ -1164,6 +1211,8 @@ impl AttributeUnit {
                 self.add_buffs(buffs, Some(*time), data)?;
             }
             AttributeStep::Remove { keys } => {
+                self.aura_sources
+                    .retain(|(_, b)| !keys.iter().any(|key| key == b.unique_hrid.as_ref()));
                 let before = self.buffs.len();
                 self.buffs
                     .retain(|entry| !keys.iter().any(|k| k == entry.key.as_ref()));
@@ -1174,6 +1223,7 @@ impl AttributeUnit {
             AttributeStep::Expire { time } => self.expire(*time, data)?,
             AttributeStep::Reset { time } => {
                 if *time == 0.0 || matches!(self.input.as_ref(), UnitInput::Monster(_)) {
+                    self.aura_sources.clear();
                     self.buffs = self.permanent.clone();
                     self.update(data)?;
                 } else {
@@ -1307,6 +1357,24 @@ mod tests {
             start_time: None,
         }
     }
+    #[test]
+    fn aura_falls_back_to_unexpired_caster_and_does_not_extend_their_timer() {
+        let d = definitions("first", 10.0);
+        let mut unit = monster(&d);
+        let key = "/buff_uniques/guardian_aura_armor";
+        let base = unit.details.total_armor;
+        let aura = |amount| buff(key, "/buff_types/armor", amount, 10.0);
+        unit.add_aura(1, aura(10.0), 0.0, &d).unwrap();
+        unit.add_aura(2, aura(20.0), 1.0, &d).unwrap();
+        unit.add_aura(1, aura(10.0), 2.0, &d).unwrap();
+        assert_eq!(unit.details.total_armor, base + 20.0);
+        unit.expire_runtime(11.0, &d).unwrap();
+        assert_eq!(unit.details.total_armor, base + 10.0);
+        unit.expire_runtime(12.0, &d).unwrap();
+        assert_eq!(unit.details.total_armor, base);
+        assert!(!unit.has_buff(key, false));
+    }
+
     #[test]
     fn expire_guard_matches_full_update_after_type_replace_constructor_and_version_change() {
         let d = definitions("first", 10.0);

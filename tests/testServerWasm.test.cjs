@@ -187,6 +187,48 @@ test('all four dragons use the client HP and MP tier growth in both engines', as
     }
 });
 
+test('WASM event traces preserve party parry, aura upgrades and pawn resources', async () => {
+    await ready;
+    const player = { kind: 'player', inputVersion: 1, hrid: 'player1', levels: [9999,100,100,100,100,100,100],
+        equipment: [], houseRooms: [], achievements: {}, shrines: [0,0,0,0,0], guildBuffs: [], food: [], drinks: [],
+        abilities: [], debuffOnLevelGap: 0 };
+    const dragon = { kind: 'monster', hrid: '/monsters/elder_dragon', difficultyTier: 5 };
+    const trace = (engine, players, enemy, setup, maxEvents) => JSON.parse(engine.encounter_trace(JSON.stringify([{
+        players: players.map(input => ({ input })), enemies: [{ input: enemy }], setup, seed: 17, maxEvents, timeLimit: 55e9,
+    }])))[0];
+    const charged = trace(experimental, [player], dragon, [], 30);
+    const charge = charged.find(f => f.heap.some(e => e.ability === '/abilities/dragonbreath'));
+    const release = charged.find(f => f.event.ability === '/abilities/dragonbreath');
+    assert.ok(Math.abs(release.time - charge.time - 5e9 / 1.5175) < 1e-4);
+    for (const frame of [charge, release]) {
+        assert.equal(frame.units[1].state.abilities.find(a => a.hrid === '/abilities/dragonbreath').lastUsed, charge.time);
+    }
+    const spells = ['fireball', 'taunt'].map(name => ({ hrid: '/abilities/' + name, level: 1, triggers: [] }));
+    const priority = trace(experimental, [{ ...player, abilities: spells }], dragon, [], 2);
+    assert.equal(priority[1].event.ability, '/abilities/taunt');
+    assert.equal(priority[1].units[0].state.attributes.combatDetails.combatStats.threat, 350);
+    const parry = trace(experimental, [player, { ...player, hrid: 'player2' }], dragon,
+        [0.00001, 1].map((chance, unit) => ({ unit, combatDetails: { combatStats: { parry: chance } } })), 2);
+    assert.ok(parry[1].operations.some(([op, source, target, type]) =>
+        op === 'attack' && source === 1 && target === 2 && type === 'parry'));
+
+    const weak = { ...player, abilities: [{ hrid: '/abilities/fierce_aura', level: 1 }] };
+    const strong = { ...weak, hrid: 'player2', levels: [9999,100,100,250,100,100,100] };
+    const frames = trace(experimental, [weak, strong], dragon, [{ unit: 1, lastUsed: [[0, -119e9]] }], 8);
+    const casts = frames.filter(f => f.event.ability === '/abilities/fierce_aura');
+    assert.deepEqual(casts.map(f => f.units[0].state.attributes.combatDetails.combatStats.physicalAmplify), [0.06, 0.09]);
+
+    for (const engine of [production, experimental]) {
+        const promotion = trace(engine, [player], { kind: 'monster', hrid: '/monsters/enchanted_pawn', difficultyTier: 2 },
+            [{ unit: 1, combatDetails: { currentHitpoints: 10963, currentManapoints: 14430 }, lastUsed: [[0, -1e12]] }], 10)
+            .find(f => f.event.ability === '/abilities/promote');
+        const [, pawn, piece] = promotion.units.map(u => u.state.attributes.combatDetails);
+        assert.equal(pawn.currentManapoints, 14330);
+        assert.equal(piece.currentManapoints, pawn.currentManapoints / pawn.maxManapoints * piece.maxManapoints);
+        assert.equal(piece.currentHitpoints, pawn.currentHitpoints / pawn.maxHitpoints * piece.maxHitpoints);
+    }
+});
+
 test('profile engines release their resources', async () => {
     await ready; production.free(); experimental.free();
     assert.equal(wasm.live_engines(), 0); assert.equal(wasm.live_simulations(), 0);

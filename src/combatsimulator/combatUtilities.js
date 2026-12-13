@@ -52,7 +52,7 @@ class CombatUtilities {
         return victim.currentHitpoints < victim.maxHitpoints * 0.5 ? smite * (1 + (stats.finisher ?? 0)) : smite;
     }
 
-    static rollReflectedDamage(owner, damageType, min, max, victim = null) {
+    static rollReflectedDamage(owner, damageType, min, max, victim = null, isThorns = false) {
         if (!isTestServerMode()) return CombatUtilities.randomInt(min, max);
         const stats = owner.combatDetails.combatStats;
         const amplifyKey = {
@@ -61,7 +61,7 @@ class CombatUtilities {
         }[damageType];
         const amplify = 1 + (stats[amplifyKey] ?? 0);
         const multiplier = amplify * (victim ? CombatUtilities.targetMultiplier(stats, victim.combatDetails) : 1);
-        min *= multiplier;
+        if (!isThorns) min *= multiplier;
         max *= multiplier;
         owner.lastReflectionCritical = false;
         if (Math.random() < stats.criticalRate) {
@@ -72,7 +72,7 @@ class CombatUtilities {
         return CombatUtilities.randomInt(min, max);
     }
 
-    static processAttack(source, target, abilityEffect = null) {
+    static processAttack(source, target, abilityEffect = null, mode = "normal") {
         let combatStyle = abilityEffect
             ? abilityEffect.combatStyleHrid
             : source.combatDetails.combatStats.combatStyleHrid;
@@ -179,7 +179,7 @@ class CombatUtilities {
             sourceAccuracyRating *= (1 + abilityEffect.bonusAccuracyRatio);
         }
 
-        if (source.isWeakened) {
+        if (combatStyle !== "/combat_styles/dragonbreath" && source.isWeakened) {
             sourceAccuracyRating = sourceAccuracyRating - (source.weakenPercentage * sourceAccuracyRating);
         }
 
@@ -215,11 +215,11 @@ class CombatUtilities {
         }
 
         let damageRoll = CombatUtilities.randomInt(sourceMinDamage, sourceMaxDamage);
-        damageRoll *= (1 + source.combatDetails.combatStats.taskDamage);
+        if (target.isTaskMonster) damageRoll *= 1 + source.combatDetails.combatStats.taskDamage;
         damageRoll *= (1 + target.combatDetails.combatStats.damageTaken);
         if (!abilityEffect) {
             damageRoll += damageRoll * source.combatDetails.combatStats.autoAttackDamage;
-        } else {
+        } else if (mode !== "blaze") {
             damageRoll *= (1 + source.combatDetails.combatStats.abilityDamage);
         }
 
@@ -227,7 +227,7 @@ class CombatUtilities {
             damageRoll *= CombatUtilities.targetMultiplier(source.combatDetails.combatStats, target.combatDetails);
             if (isCrit) sourcePenetration += source.combatDetails.combatStats.shatter ?? 0;
         }
-        damageRoll *= abilityEffect?.powerMultiplier ?? 1;
+        let overkillDamageDone = 0;
         let damageDone = 0;
         let thornDamageDone = 0;
 
@@ -245,20 +245,18 @@ class CombatUtilities {
                 targetDamageTakenRatio = (100 - penetratedTargetResistance) / 100;
             }
 
-            let mitigatedDamage = Math.ceil(targetDamageTakenRatio * damageRoll);
-            if (isTestServerMode()) {
-                const token = source.currentAttackToken ?? {};
-                if (source.overkillDamage > 0 && source.overkillAttackToken !== token) {
-                    mitigatedDamage += source.overkillDamage;
-                    source.overkillDamage = 0;
-                }
-                if (mitigatedDamage >= target.combatDetails.currentHitpoints) {
-                    source.overkillDamage = (source.overkillDamage ?? 0)
-                        + Math.max(0, mitigatedDamage - target.combatDetails.currentHitpoints) * (source.combatDetails.combatStats.overkill ?? 0);
-                    source.overkillAttackToken = token;
-                }
+            const mitigatedDamage = Math.ceil(targetDamageTakenRatio * damageRoll);
+            const hp = target.combatDetails.currentHitpoints;
+            if (isTestServerMode() && (mode === "normal" || mode === "counter") && source.overkillDamage > 0) {
+                overkillDamageDone = Math.min(Math.ceil(source.overkillDamage), hp);
+                source.overkillDamage = 0;
             }
-            damageDone = Math.min(mitigatedDamage, target.combatDetails.currentHitpoints);
+            const direct = Math.min(mitigatedDamage, hp - overkillDamageDone);
+            if (isTestServerMode() && mitigatedDamage > direct) {
+                source.overkillDamage = (source.overkillDamage ?? 0)
+                    + (mitigatedDamage - direct) * (source.combatDetails.combatStats.overkill ?? 0);
+            }
+            damageDone = direct + overkillDamageDone;
             target.combatDetails.currentHitpoints -= damageDone;
         }
 
@@ -274,7 +272,7 @@ class CombatUtilities {
                 sourceDamageTakenRatio = (100 - penetratedSourceResistance) / 100;
             }
 
-            let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
+            const targetTaskDamageMultiplier = source.isTaskMonster ? 1 + target.combatDetails.combatStats.taskDamage : 1;
             let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
             let targetDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
 
@@ -282,7 +280,7 @@ class CombatUtilities {
                 targetDamageMultiplier
                 * target.combatDetails.defensiveMaxDamage
                 * (1.0 + targetResistance / 100.0)
-                * targetThornPower, source);
+                * targetThornPower, source, true);
 
             if (isTestServerMode() && target.lastReflectionCritical && sourceResistance > 0) {
                 sourceDamageTakenRatio = 100 / (100 + sourceResistance / (1 + targetPenetration + (target.combatDetails.combatStats.shatter ?? 0)));
@@ -310,7 +308,7 @@ class CombatUtilities {
                     sourceDamageTakenRatio = (100.0 - sourceEffectiveArmor) / 100.0;
                 }
 
-                let targetTaskDamageMultiplier = 1.0 + target.combatDetails.combatStats.taskDamage;
+                const targetTaskDamageMultiplier = source.isTaskMonster ? 1 + target.combatDetails.combatStats.taskDamage : 1;
                 let sourceDamageTakenMultiplier = 1.0 + source.combatDetails.combatStats.damageTaken;
                 let retaliationDamageMultiplier = targetTaskDamageMultiplier * sourceDamageTakenMultiplier;
 
@@ -338,15 +336,15 @@ class CombatUtilities {
         let hpDrain = 0;
         if (abilityEffect && didHit && abilityEffect.hpDrainRatio > 0) {
             let healingAmplify = 1 + source.combatDetails.combatStats.healingAmplify;
-            hpDrain = source.addHitpoints(Math.floor(abilityEffect.hpDrainRatio * damageDone * healingAmplify));
+            hpDrain = source.addHitpoints(Math.floor(abilityEffect.hpDrainRatio * (damageDone - overkillDamageDone) * healingAmplify));
         }
 
         let manaLeechMana = 0;
         if (!abilityEffect && didHit && source.combatDetails.combatStats.manaLeech > 0) {
-            manaLeechMana = source.addManapoints(Math.floor(source.combatDetails.combatStats.manaLeech * damageDone));
+            manaLeechMana = source.addManapoints(Math.floor(source.combatDetails.combatStats.manaLeech * (damageDone - overkillDamageDone)));
         }
 
-        return { damageDone, didHit, thornDamageDone, thornType, retaliationDamageDone, lifeStealHeal, hpDrain, manaLeechMana, isCrit};
+        return { damageDone, overkillDamageDone, didHit, thornDamageDone, thornType, retaliationDamageDone, lifeStealHeal, hpDrain, manaLeechMana, isCrit};
     }
 
     static processHeal(source, abilityEffect, target) {
@@ -363,7 +361,7 @@ class CombatUtilities {
         let minHeal = healingAmplify * (1 + baseHealFlat);
         let maxHeal = healingAmplify * (baseHealRatio * magicMaxDamage + baseHealFlat);
 
-        let heal = this.randomInt(minHeal * (abilityEffect.powerMultiplier ?? 1), maxHeal * (abilityEffect.powerMultiplier ?? 1));
+        let heal = this.randomInt(minHeal, maxHeal);
         let amountHealed = target.addHitpoints(heal);
 
         return amountHealed;
@@ -380,11 +378,9 @@ class CombatUtilities {
         let baseHealFlat = abilityEffect.damageFlat;
         let baseHealRatio = abilityEffect.damageRatio;
 
-        let minHeal = healingAmplify * (1 + baseHealFlat);
         let maxHeal = healingAmplify * (baseHealRatio * magicMaxDamage + baseHealFlat);
 
-        let heal = this.randomInt(minHeal, maxHeal);
-        let amountHealed = target.addHitpoints(heal);
+        const amountHealed = target.addHitpoints(maxHeal);
         target.combatDetails.currentManapoints = target.combatDetails.maxManapoints;
         target.clearCCs();
 

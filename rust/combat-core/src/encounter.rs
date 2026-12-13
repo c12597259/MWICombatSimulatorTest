@@ -4,7 +4,7 @@ use crate::{
         Ability, AbilityEffect, Trigger, TriggerComparator, TriggerCondition, TriggerDependency,
     },
     attributes::{AttributeCase, AttributeStep, CombatBuff, MonsterInput, UnitInput},
-    combat_math::{self, AttackResult},
+    combat_math::{self, AttackMode, AttackResult},
     data::DefinitionSet,
     identity::{UnitArena, UnitId},
     queue::{CompatEventQueue, TimedEvent},
@@ -899,11 +899,12 @@ impl EncounterRun {
                     .copied()
                     .find(|id| Some(self.unit(*id).hid) == event.hrid())
                     .ok_or("Unknown respawning player")?;
+                self.unit_mut(id).clear_cc();
+                self.step(id, &AttributeStep::Expire { time: self.time })?;
                 let unit = self.unit_mut(id);
                 unit.attributes.details.current_hitpoints = unit.attributes.details.max_hitpoints;
                 unit.attributes.details.current_manapoints = unit.attributes.details.max_manapoints;
-                self.step(id, &AttributeStep::Clear)?;
-                self.unit_mut(id).clear_cc();
+
                 if self.all_players_dead {
                     self.all_players_dead = false;
                     self.start_attacks()?;
@@ -1032,6 +1033,7 @@ impl EncounterRun {
             triggers,
             ability,
             triggers.iter().all(|t| t.guaranteed_infallible),
+            None,
         )
     }
     fn should_trigger_ready(
@@ -1041,6 +1043,7 @@ impl EncounterRun {
         triggers: &[Trigger],
         ability: bool,
         infallible: bool,
+        cast: Option<&Ability>,
     ) -> Result<bool, String> {
         let unit = self.unit(id);
         if unit.stunned || (ability && unit.silenced) || ready_at > self.time {
@@ -1055,6 +1058,9 @@ impl EncounterRun {
         // The original loop evaluates all trigger conditions even after one fails.
         for trigger in triggers {
             if !self.trigger(trigger, id, target, allies, enemies)? {
+                if cast.is_some_and(|a| self.can_upgrade_aura(id, a, trigger)) {
+                    continue;
+                }
                 active = false;
                 if infallible {
                     return Ok(false);
@@ -1078,13 +1084,14 @@ impl EncounterRun {
         if self.queue.has_pending_attack(id.slot()) {
             return Ok(());
         }
-        let count = self.unit(id).abilities.len();
-        let mut skip = false;
-        let mut used = false;
-        for index in 0..count {
-            if used || skip {
-                continue;
-            }
+        let unit = self.unit(id);
+        let mut slots: SmallVec<[usize; 8]> = (0..unit.abilities.len())
+            .filter(|&i| unit.abilities[i].is_some())
+            .collect();
+        if unit.player {
+            slots.sort_by_key(|&i| unit.abilities[i].as_ref().unwrap().cooldown <= 0.0);
+        }
+        for index in slots {
             // Trigger evaluation only reads state. Copy the scalars needed by
             // scheduling rather than cloning every ability, effect and trigger.
             let (triggered, mana_cost, cast, charged) = {
@@ -1105,6 +1112,7 @@ impl EncounterRun {
                         &ability.triggers,
                         true,
                         ability.triggers_infallible,
+                        Some(ability),
                     )?,
                     ability.mana_cost,
                     ability.cast,
@@ -1113,26 +1121,21 @@ impl EncounterRun {
             };
             if triggered {
                 if !self.can_use(id, mana_cost) {
-                    skip = true;
-                } else {
-                    let cast = if charged {
-                        cast
-                    } else {
-                        cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed)
-                    };
-                    if charged {
-                        self.unit_mut(id).charging_until = Some(self.time + cast);
-                    }
-                    let mut event = CombatEvent::new(EventKind::Cast, self.time + cast, Some(id));
-                    event.set_ability(Some(index));
-                    self.push(event)?;
-                    used = true;
+                    break;
                 }
+                let cast = cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed);
+                if charged {
+                    let start = self.time;
+                    let unit = self.unit_mut(id);
+                    unit.abilities[index].as_mut().unwrap().last_used = start;
+                    unit.charging_until = Some(start + cast);
+                }
+                let mut event = CombatEvent::new(EventKind::Cast, self.time + cast, Some(id));
+                event.set_ability(Some(index));
+                self.push(event)?;
+                self.unit_mut(id).out_of_mana = false;
+                return Ok(());
             }
-        }
-        if used {
-            self.unit_mut(id).out_of_mana = false;
-            return Ok(());
         }
         if self.side_refs(id).1.is_none() {
             return Ok(());
@@ -1228,6 +1231,7 @@ impl EncounterRun {
                 &item.triggers,
                 false,
                 item.triggers_infallible,
+                None,
             )? {
                 return Ok(Some(index));
             }
@@ -1424,8 +1428,6 @@ impl EncounterRun {
                 _ => unreachable!("Unknown runtime buff"),
             })),
             type_hrid: self.strings.text(self.strings.intern(match kind {
-                "fury_accuracy" => "/buff_types/fury_accuracy",
-                "fury_damage" => "/buff_types/fury_damage",
                 "damage_taken" => "/buff_types/damage_taken",
                 "damage" => "/buff_types/damage",
                 "accuracy" => "/buff_types/accuracy",
@@ -1576,20 +1578,14 @@ impl EncounterRun {
         Ok(ended)
     }
     pub(crate) fn parry(&mut self, targets: &[UnitId]) -> Option<UnitId> {
-        let values: SmallVec<[UnitId; 8]> = self
-            .live(targets)
-            .into_iter()
-            .filter(|id| self.unit(*id).attributes.details.combat_stats.parry > 0.0)
-            .collect();
-        if values.is_empty() {
-            return None;
+        for &id in targets {
+            let unit = self.unit(id);
+            let chance = unit.attributes.details.combat_stats.parry;
+            if unit.alive() && chance > 0.0 && self.rng.next_f64() < chance {
+                return Some(id);
+            }
         }
-        let id = values[(self.rng.next_f64() * values.len() as f64).floor() as usize];
-        if self.unit(id).attributes.details.combat_stats.parry > self.rng.next_f64() {
-            Some(id)
-        } else {
-            None
-        }
+        None
     }
     pub(crate) fn threat_target(&mut self, targets: &[UnitId]) -> Result<UnitId, String> {
         let total: f64 = targets
@@ -1612,17 +1608,18 @@ impl EncounterRun {
         source: UnitId,
         target: UnitId,
         effect: Option<&AbilityEffect>,
+        mode: AttackMode,
     ) -> Result<AttackResult, String> {
         let result = {
             let (source, target) = self
                 .units
                 .pair_mut(source, target)
                 .ok_or("Invalid attack identities")?;
-            combat_math::attack_with_power(source, target, effect, &mut self.rng, |v| {
+            combat_math::attack_with_power(source, target, effect, mode, &mut self.rng, |v| {
                 self.rating_powers.power(v)
             })?
         };
-        if self.data.test_server() {
+        if self.data.test_server() && !matches!(mode, AttackMode::Counter | AttackMode::Echo) {
             self.test_hit_buffs(source, target, &result)?;
         }
         Ok(result)
@@ -1871,18 +1868,12 @@ impl EncounterRun {
                     &[
                         self.make_buff(
                             "fury_accuracy",
-                            "fury_accuracy",
+                            "accuracy",
                             amount * fury,
                             0.0,
                             STACK_DURATION,
                         ),
-                        self.make_buff(
-                            "fury_damage",
-                            "fury_damage",
-                            amount * fury,
-                            0.0,
-                            STACK_DURATION,
-                        ),
+                        self.make_buff("fury_damage", "damage", amount * fury, 0.0, STACK_DURATION),
                     ],
                     Some(self.time),
                 )?;
@@ -1932,7 +1923,6 @@ impl EncounterRun {
         Ok(())
     }
     pub(crate) fn auto_attack(&mut self, original: UnitId) -> Result<(), String> {
-        self.unit_mut(original).attack_token = self.unit(original).attack_token.wrapping_add(1);
         let (_, targets) = self.sides(original);
         let Some(targets) = targets else {
             return Ok(());
@@ -1949,7 +1939,14 @@ impl EncounterRun {
                 target = source;
                 source = value;
             }
-            let result = self.attack(source, target, None)?;
+            let mode = if parry.is_some() {
+                AttackMode::Counter
+            } else if index == 0 {
+                AttackMode::Normal
+            } else {
+                AttackMode::Secondary
+            };
+            let result = self.attack(source, target, None, mode)?;
             if self.unit(target).player && result.did_hit && result.damage_done > 0.0 {
                 self.full_log(
                     Some(source),
@@ -1961,7 +1958,9 @@ impl EncounterRun {
             }
             let mayhem =
                 self.unit(source).attributes.details.combat_stats.mayhem > self.rng.next_f64();
-            self.stacks(source, target, &result, false)?;
+            if parry.is_none() {
+                self.stacks(source, target, &result, false)?;
+            }
             if !mayhem || result.did_hit || index == alive.len() - 1 {
                 self.record_attack(source, target, if parry.is_some() { 1 } else { 0 }, &result);
             }
@@ -2015,14 +2014,18 @@ impl EncounterRun {
             }
         }
         unit.attributes.details.current_manapoints -= ability.mana_cost;
-        unit.abilities[index].as_mut().unwrap().last_used = time;
+        if !ability.charged {
+            unit.abilities[index].as_mut().unwrap().last_used = time;
+        }
         let stats = &unit.attributes.details.combat_stats;
         let (blaze, bloom) = (stats.blaze, stats.bloom);
         // Both rolls precede the first effect, which may itself consume RNG.
         let blaze = (blaze > 0.0 && self.rng.next_f64() < blaze).then(|| self.blaze.clone());
         let bloom = (bloom > 0.0 && self.rng.next_f64() < bloom).then(|| self.bloom.clone());
+        let echo = self.unit(source).attributes.details.combat_stats.echo;
+        let echoed = self.data.test_server() && echo > 0.0 && self.rng.next_f64() < echo;
         let cast_ability = ability.clone();
-        self.unit_mut(source).attack_token = self.unit(source).attack_token.wrapping_add(1);
+
         for ability in [Some(ability), blaze, bloom].into_iter().flatten() {
             let mut damage_dealt = 0.0;
             for effect in &ability.effects {
@@ -2031,7 +2034,12 @@ impl EncounterRun {
                         self.ability_buff(source, &ability, effect, damage_dealt)?
                     }
                     EffectKind::Damage => {
-                        damage_dealt += self.ability_damage(source, &ability, effect)?;
+                        let mode = if ability.hrid == "blaze" {
+                            AttackMode::Blaze
+                        } else {
+                            AttackMode::Normal
+                        };
+                        damage_dealt = self.ability_damage(source, &ability, effect, mode)?;
                     }
                     EffectKind::Heal => self.ability_heal(source, &ability, effect, false)?,
                     EffectKind::Revive => self.ability_heal(source, &ability, effect, true)?,
@@ -2061,6 +2069,11 @@ impl EncounterRun {
                         let room_level = input.room_level;
                         let hp = &pawn.attributes.details;
                         let hp_fraction = hp.current_hitpoints / hp.max_hitpoints;
+                        let mp_fraction = if hp.max_manapoints > 0.0 {
+                            hp.current_manapoints / hp.max_manapoints
+                        } else {
+                            0.0
+                        };
                         let types = [
                             "/monsters/enchanted_rook",
                             "/monsters/enchanted_knight",
@@ -2085,6 +2098,8 @@ impl EncounterRun {
                         piece.reset(time, false, &self.data, &mut self.rng, in_labyrinth)?;
                         piece.attributes.details.current_hitpoints =
                             hp_fraction * piece.attributes.details.max_hitpoints;
+                        piece.attributes.details.current_manapoints =
+                            mp_fraction * piece.attributes.details.max_manapoints;
                         self.clear_unit(source);
                         if let Some(full) = &mut self.full {
                             full.result
@@ -2099,16 +2114,13 @@ impl EncounterRun {
                 }
             }
         }
-        let echo = self.unit(source).attributes.details.combat_stats.echo;
-        if self.data.test_server()
-            && echo > 0.0
-            && self.unit(source).alive()
-            && self.rng.next_f64() < echo
-        {
-            self.unit_mut(source).attack_token = self.unit(source).attack_token.wrapping_add(1);
+        if echoed {
             for original in &cast_ability.effects {
                 let mut effect = original.clone();
-                effect.power_multiplier = 0.5;
+                effect.damage_flat *= 0.5;
+                effect.damage_ratio *= 0.5;
+                effect.armor_damage_ratio *= 0.5;
+                effect.overall_resistance_damage_ratio *= 0.5;
                 effect.buffs = None;
                 effect.dot_ratio = 0.0;
                 effect.stun = 0.0;
@@ -2117,7 +2129,7 @@ impl EncounterRun {
                 effect.pierce = 0.0;
                 match effect.kind {
                     EffectKind::Damage => {
-                        self.ability_damage(source, &cast_ability, &effect)?;
+                        self.ability_damage(source, &cast_ability, &effect, AttackMode::Echo)?;
                     }
                     EffectKind::Heal => self.ability_heal(source, &cast_ability, &effect, false)?,
                     _ => {}
@@ -2141,6 +2153,48 @@ impl EncounterRun {
         self.check_end()?;
         Ok(true)
     }
+    fn ally_buff(
+        &self,
+        source: UnitId,
+        ability: &Ability,
+        value: &crate::actions::EffectBuff,
+    ) -> CombatBuff {
+        let mut buff = ability.bound_buff(value);
+        if ability.special && !value.skill.is_empty() && value.multiplier > 0.0 {
+            let level = self
+                .unit(source)
+                .attributes
+                .details
+                .skill_level(&value.skill);
+            let multiplier = 1.0 + level * value.multiplier;
+            buff.flat_boost *= multiplier;
+            buff.ratio_boost *= multiplier;
+            buff.instance = None;
+        }
+        buff
+    }
+
+    fn can_upgrade_aura(&self, source: UnitId, ability: &Ability, trigger: &Trigger) -> bool {
+        if !ability.hrid.ends_with("_aura")
+            || trigger.dependency != TriggerDependency::SelfUnit
+            || trigger.comparator != TriggerComparator::Inactive
+            || trigger.condition_hrid.rsplit('/').next() != ability.hrid.rsplit('/').next()
+        {
+            return false;
+        }
+        let attributes = &self.unit(source).attributes;
+        ability
+            .effects
+            .iter()
+            .flat_map(|effect| effect.buffs.iter().flatten())
+            .any(|value| {
+                let next = self.ally_buff(source, ability, value);
+                attributes
+                    .combat_buff(&next.unique_hrid)
+                    .is_none_or(|current| next.strength() > current.strength())
+            })
+    }
+
     pub(crate) fn ability_buff(
         &mut self,
         source: UnitId,
@@ -2155,28 +2209,28 @@ impl EncounterRun {
         };
         for target in targets {
             for value in effect.buffs.as_deref().unwrap_or_default() {
-                let mut buff = ability.bound_buff(value);
+                let mut buff = if effect.target == EffectTarget::AllAllies {
+                    self.ally_buff(source, ability, value)
+                } else {
+                    ability.bound_buff(value)
+                };
                 if value.per_damage {
+                    if damage_dealt == 0.0 {
+                        continue;
+                    }
                     buff.flat_boost *= damage_dealt;
-                    buff.ratio_boost *= damage_dealt;
                     buff.instance = None;
                 }
-                if effect.target == EffectTarget::AllAllies
-                    && ability.special
-                    && !value.skill.is_empty()
-                    && value.multiplier > 0.0
-                {
-                    let level = self
-                        .unit(source)
-                        .attributes
-                        .details
-                        .skill_level(&value.skill);
-                    let multiplier = 1.0 + level * value.multiplier;
-                    buff.flat_boost *= multiplier;
-                    buff.ratio_boost *= multiplier;
-                    buff.instance = None;
+                if effect.target == EffectTarget::AllAllies && ability.hrid.ends_with("_aura") {
+                    self.units.get_mut(target).unwrap().attributes.add_aura(
+                        source.index(),
+                        buff,
+                        self.time,
+                        &self.data,
+                    )?;
+                } else {
+                    self.buff(target, &[buff], Some(self.time))?;
                 }
-                self.buff(target, &[buff], Some(self.time))?;
                 self.at(
                     EventKind::BuffExpire,
                     self.time + value.buff.duration,
@@ -2191,6 +2245,7 @@ impl EncounterRun {
         source: UnitId,
         ability: &Ability,
         effect: &AbilityEffect,
+        mode: AttackMode,
     ) -> Result<f64, String> {
         let mut damage_dealt = 0.0;
         if effect.target != EffectTarget::Enemy && effect.target != EffectTarget::AllEnemies {
@@ -2202,13 +2257,13 @@ impl EncounterRun {
         let initial = self.live(&targets);
         let mut avoid: SmallVec<[u32; 8]> = SmallVec::new();
         for (index, initial_target) in initial.iter().enumerate() {
-            let parry = if index == 0 {
+            let parry = if index == 0 && mode == AttackMode::Normal {
                 self.parry(&targets)
             } else {
                 None
             };
             if let Some(parry) = parry {
-                let result = self.attack(parry, source, None)?;
+                let result = self.attack(parry, source, None, AttackMode::Counter)?;
                 self.record_attack(parry, source, 1, &result);
                 self.record_returns(parry, source, &result, true, false);
                 self.death_if_zero(source);
@@ -2231,8 +2286,13 @@ impl EncounterRun {
             if targets.is_empty() {
                 break;
             }
-            let result = self.attack(source, target, Some(effect))?;
-            damage_dealt += result.damage_done;
+            let hit_mode = if index > 0 && mode == AttackMode::Normal {
+                AttackMode::Secondary
+            } else {
+                mode
+            };
+            let result = self.attack(source, target, Some(effect), hit_mode)?;
+            damage_dealt = result.damage_done - result.overkill_damage_done;
             if self.unit(target).player && result.did_hit && result.damage_done > 0.0 {
                 self.full_log(
                     Some(source),
@@ -2289,7 +2349,9 @@ impl EncounterRun {
                     }
                 }
             }
-            self.stacks(source, target, &result, true)?;
+            if mode != AttackMode::Echo {
+                self.stacks(source, target, &result, true)?;
+            }
             self.record_attack(source, target, ability.hid, &result);
             self.record_returns(source, target, &result, false, true);
             self.death_if_zero(target);
@@ -2399,6 +2461,7 @@ impl EncounterRun {
             let value = combat_math::heal_roll(
                 self.units.get(source).expect("valid heal source"),
                 effect,
+                revive,
                 &mut self.rng,
             )?;
             let healed = self.unit_mut(target).add_hp(value);
@@ -2704,7 +2767,9 @@ pub(crate) mod tests {
             details.ranged_evasion_rating = 1e20;
             details.magic_evasion_rating = 1e20;
             details.combat_stats.fortify = 0.04;
-            let result = run.attack(source, target, None).unwrap();
+            let result = run
+                .attack(source, target, None, AttackMode::Normal)
+                .unwrap();
             assert!(!result.did_hit);
             run.test_hit_buffs(source, target, &result).unwrap();
         }

@@ -123,20 +123,93 @@ test('Shatter increases penetration only on critical hits', () => {
 test('Overkill is stored through a miss and consumed by the next direct attack, not another AoE target', () => {
     const { source, target } = fighters();
     source.combatDetails.combatStats.overkill = 0.5;
-    source.currentAttackToken = {};
     target.combatDetails.currentHitpoints = 50;
     CombatUtilities.processAttack(source, target);
     assert.equal(source.overkillDamage, 25);
     target.combatDetails.currentHitpoints = 1000;
-    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 100);
+    assert.equal(CombatUtilities.processAttack(source, target, null, 'secondary').damageDone, 100);
     assert.equal(source.overkillDamage, 25);
-    source.currentAttackToken = {};
     target.combatDetails.smashEvasionRating = 1e9;
     assert.equal(CombatUtilities.processAttack(source, target).didHit, false);
     assert.equal(source.overkillDamage, 25);
     target.combatDetails.smashEvasionRating = 1;
     assert.equal(CombatUtilities.processAttack(source, target).damageDone, 125);
     assert.equal(source.overkillDamage, 0);
+});
+
+test('overkill rounds up once, counts toward life steal, and stays banked on extra hits', () => {
+    const { source, target } = fighters();
+    source.combatDetails.combatStats.lifeSteal = 0.5;
+    source.combatDetails.currentHitpoints = 1;
+    source.overkillDamage = 25.1;
+    for (const mode of ['secondary', 'echo', 'blaze']) {
+        assert.equal(CombatUtilities.processAttack(source, target, null, mode).overkillDamageDone, 0);
+        assert.equal(source.overkillDamage, 25.1);
+    }
+    source.combatDetails.currentHitpoints = 1;
+    const hit = CombatUtilities.processAttack(source, target);
+    assert.equal(hit.damageDone, 126);
+    assert.equal(hit.overkillDamageDone, 26);
+    assert.equal(hit.lifeStealHeal, 63);
+    assert.equal(source.overkillDamage, 0);
+});
+
+test('task damage requires a task target and Blaze ignores the ability damage stat', () => {
+    const { source, target } = fighters();
+    source.combatDetails.combatStats.taskDamage = 0.25;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 100);
+    target.isTaskMonster = true;
+    assert.equal(CombatUtilities.processAttack(source, target).damageDone, 125);
+    target.isTaskMonster = false;
+    source.combatDetails.magicAccuracyRating = 1e6;
+    source.combatDetails.magicMaxDamage = 100;
+    const effect = new Ability('blaze').abilityEffects[0];
+    const baseline = CombatUtilities.processAttack(source, target, effect, 'blaze').damageDone;
+    assert.ok(baseline > 0);
+    source.combatDetails.combatStats.abilityDamage = 1;
+    assert.equal(CombatUtilities.processAttack(source, target, effect, 'blaze').damageDone, baseline);
+    assert.ok(CombatUtilities.processAttack(source, target, effect).damageDone > baseline);
+});
+
+test('first target miss preserves stored overkill even when an AoE hits another target', () => {
+    const { source, target } = fighters();
+    const other = new Monster('/monsters/crab'); other.reset();
+    source.combatDetails.magicAccuracyRating = 1e4;
+    target.combatDetails.magicEvasionRating = 1e8;
+    other.combatDetails.magicEvasionRating = 1;
+    const sim = new CombatSimulator([source], null, null); sim.reset(); sim.enemies = [target, other];
+    source.overkillDamage = 50;
+    const spell = new Ability('/abilities/fireball');
+    const before = other.combatDetails.currentHitpoints;
+    sim.processAbilityDamageEffect(source, spell, { ...spell.abilityEffects[0], targetType: 'allEnemies' });
+    assert.equal(target.combatDetails.currentHitpoints, 10000);
+    assert.ok(other.combatDetails.currentHitpoints < before);
+    assert.equal(source.overkillDamage, 50);
+});
+
+test('only the primary spell can be parried, Echo and counterattacks skip stack effects', () => {
+    const { source, target } = fighters();
+    const sim = new CombatSimulator([source], null, null); sim.reset(); sim.enemies = [target];
+    source.combatDetails.currentManapoints = 1000;
+    Object.assign(source.combatDetails.combatStats, { echo: 1, blaze: 1, fury: 0.05 });
+    const modes = [];
+    const attack = sim.processAttack.bind(sim);
+    sim.processAttack = (...args) => { modes.push(args[3]); return attack(...args); };
+    let checks = 0;
+    sim.checkParry = () => { checks++; };
+    sim.tryUseAbility(source, new Ability('/abilities/fireball'));
+    assert.equal(checks, 1);
+    assert.deepEqual(modes, ['normal', 'blaze', 'echo']);
+    const counter = fighters();
+    const combat = new CombatSimulator([counter.source], null, null);
+    combat.reset(); combat.enemies = [counter.target];
+    Object.assign(counter.target.combatDetails.combatStats, { parry: 1, fury: 0.1, curse: 0.1 });
+    Object.assign(counter.source.combatDetails.combatStats, { weaken: 0.1, fortify: 0.1 });
+    combat.processAutoAttackEvent({ source: counter.source });
+    assert.equal(counter.target.combatBuffs['/buff_uniques/fury_damage'], undefined);
+    assert.equal(counter.target.combatBuffs['/buff_uniques/weaken'], undefined);
+    assert.equal(counter.source.combatBuffs['/buff_uniques/talisman_fortify_armor'], undefined);
+    assert.equal(counter.source.combatBuffs['/buff_uniques/curse'], undefined);
 });
 
 test('Fortify stacks on enemy misses, caps at three, refreshes and expires after five seconds', () => {

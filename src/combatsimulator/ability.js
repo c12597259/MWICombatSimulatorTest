@@ -175,6 +175,25 @@ class Ability {
         this.lastUsed = Number.MIN_SAFE_INTEGER;
     }
 
+    allyBuff(buff, source) {
+        if (!this.isSpecialAbility || !buff.multiplierForSkillHrid || !(buff.multiplierPerSkillLevel > 0)) return buff;
+        const level = source.combatDetails[buff.multiplierForSkillHrid.split("/")[2] + "Level"];
+        const multiplier = 1 + level * buff.multiplierPerSkillLevel;
+        return { ...buff, flatBoost: buff.flatBoost * multiplier, ratioBoost: buff.ratioBoost * multiplier };
+    }
+
+    canUpgradeAura(trigger, source) {
+        if (!this.hrid.endsWith("_aura") || trigger.dependencyHrid !== "/combat_trigger_dependencies/self"
+            || trigger.comparatorHrid !== "/combat_trigger_comparators/is_inactive"
+            || trigger.conditionHrid !== this.hrid.replace("/abilities/", "/combat_trigger_conditions/")) return false;
+        return this.abilityEffects.some(effect => effect.buffs?.some(buff => {
+            const applied = source.combatBuffs[buff.uniqueHrid];
+            const next = this.allyBuff(buff, source);
+            return !applied || Math.abs(next.flatBoost) + Math.abs(next.ratioBoost)
+                > Math.abs(applied.flatBoost) + Math.abs(applied.ratioBoost);
+        }));
+    }
+
     static createFromDTO(dto) {
         let triggers = dto.triggers.map((trigger) => Trigger.createFromDTO(trigger));
         let ability = new Ability(dto.hrid, dto.level, triggers);
@@ -207,7 +226,7 @@ class Ability {
 
         let shouldTrigger = true;
         for (const trigger of this.triggers) {
-            if (!trigger.isActive(source, target, friendlies, enemies, currentTime)) {
+            if (!trigger.isActive(source, target, friendlies, enemies, currentTime) && !this.canUpgradeAura(trigger, source)) {
                 shouldTrigger = false;
             }
         }
