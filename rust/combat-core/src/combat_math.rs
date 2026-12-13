@@ -450,7 +450,7 @@ pub fn heal_roll(
     let max = multiplier
         * (effect.damage_ratio * source.attributes.details.magic_max_damage + effect.damage_flat);
     if revive {
-        return Ok(max);
+        return Ok(max.floor());
     }
     Ok(random_int(
         multiplier * (1.0 + effect.damage_flat),

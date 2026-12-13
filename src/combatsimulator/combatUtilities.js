@@ -380,7 +380,7 @@ class CombatUtilities {
 
         let maxHeal = healingAmplify * (baseHealRatio * magicMaxDamage + baseHealFlat);
 
-        const amountHealed = target.addHitpoints(maxHeal);
+        const amountHealed = target.addHitpoints(Math.floor(maxHeal));
         target.combatDetails.currentManapoints = target.combatDetails.maxManapoints;
         target.clearCCs();
 

@@ -355,13 +355,15 @@ test('threat includes base, zero-CD spells are last and regular cooldown starts 
     }
 });
 
-test('Revive restores its maximum without a roll, and respawn expires only elapsed buffs', () => {
+test('Revive floors its maximum after healing amplification without a roll, and respawn expires only elapsed buffs', () => {
     const p = new Player(); p.hrid = 'player1'; p.reset();
     const ally = new Player(); ally.hrid = 'player2'; ally.staminaLevel = 100; ally.reset();
-    p.combatDetails.magicMaxDamage = 200;
+    p.combatDetails.magicMaxDamage = 200.75;
+    p.combatDetails.combatStats.healingAmplify = 0.25;
     ally.combatDetails.currentHitpoints = 0;
     Math.random = () => { throw Error('revive must not roll'); };
-    assert.equal(CombatUtilities.processRevive(p, new Ability('/abilities/revive').abilityEffects[0], ally), 300);
+    assert.equal(CombatUtilities.processRevive(p, new Ability('/abilities/revive').abilityEffects[0], ally), 375);
+    assert.equal(ally.combatDetails.currentHitpoints, 375);
     const sim = new CombatSimulator([p, ally], null, null);
     sim.simulationTime = 5e9;
     for (const duration of [4e9, 6e9]) ally.addBuff({ typeHrid: '/buff_types/damage',
