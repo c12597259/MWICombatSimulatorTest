@@ -1058,7 +1058,7 @@ impl EncounterRun {
         // The original loop evaluates all trigger conditions even after one fails.
         for trigger in triggers {
             if !self.trigger(trigger, id, target, allies, enemies)? {
-                if cast.is_some_and(|a| self.can_upgrade_aura(id, a, trigger)) {
+                if cast.is_some_and(|a| self.can_upgrade_buff(id, target, a, trigger)) {
                     continue;
                 }
                 active = false;
@@ -1094,7 +1094,7 @@ impl EncounterRun {
         for index in slots {
             // Trigger evaluation only reads state. Copy the scalars needed by
             // scheduling rather than cloning every ability, effect and trigger.
-            let (triggered, mana_cost, cast, charged) = {
+            let (triggered, mana_cost, cast, charged, cooldown_on_start) = {
                 let unit = self.unit(id);
                 let Some(ability) = unit.abilities[index].as_ref() else {
                     continue;
@@ -1117,6 +1117,7 @@ impl EncounterRun {
                     ability.mana_cost,
                     ability.cast,
                     ability.charged,
+                    ability.cooldown_on_start(),
                 )
             };
             if triggered {
@@ -1124,11 +1125,14 @@ impl EncounterRun {
                     break;
                 }
                 let cast = cast / (1.0 + self.unit(id).attributes.details.combat_stats.cast_speed);
+                if cooldown_on_start {
+                    self.unit_mut(id).abilities[index]
+                        .as_mut()
+                        .unwrap()
+                        .last_used = self.time;
+                }
                 if charged {
-                    let start = self.time;
-                    let unit = self.unit_mut(id);
-                    unit.abilities[index].as_mut().unwrap().last_used = start;
-                    unit.charging_until = Some(start + cast);
+                    self.unit_mut(id).charging_until = Some(self.time + cast);
                 }
                 let mut event = CombatEvent::new(EventKind::Cast, self.time + cast, Some(id));
                 event.set_ability(Some(index));
@@ -1578,11 +1582,18 @@ impl EncounterRun {
         Ok(ended)
     }
     pub(crate) fn parry(&mut self, targets: &[UnitId]) -> Option<UnitId> {
+        let mut attempts = 0;
         for &id in targets {
             let unit = self.unit(id);
             let chance = unit.attributes.details.combat_stats.parry;
-            if unit.alive() && chance > 0.0 && self.rng.next_f64() < chance {
-                return Some(id);
+            if unit.alive() && chance > 0.0 {
+                if self.rng.next_f64() < chance {
+                    return Some(id);
+                }
+                attempts += 1;
+                if attempts == 5 {
+                    break;
+                }
             }
         }
         None
@@ -1714,7 +1725,9 @@ impl EncounterRun {
                 )
             })
             .collect();
-            self.buff(source, &buffs, Some(self.time))?;
+            for buff in buffs {
+                self.apply_ability_buff(target, source, buff)?;
+            }
             self.at(
                 EventKind::BuffExpire,
                 self.time + 6.0 * SECOND,
@@ -1801,6 +1814,36 @@ impl EncounterRun {
             });
         }
     }
+    fn stack_debuff(&mut self, unit: UnitId, kind: EventKind, per_hit: f64) -> Result<(), String> {
+        let key = match kind {
+            EventKind::CurseExpire => "/buff_uniques/curse",
+            EventKind::WeakenExpire => "/buff_uniques/weaken",
+            _ => unreachable!("unsupported stacking debuff"),
+        };
+        let current = self
+            .unit(unit)
+            .attributes
+            .combat_buff(key)
+            .filter(|b| {
+                b.start_time
+                    .is_some_and(|start| start + b.duration > self.time)
+            })
+            .map_or(0.0, CombatBuff::strength);
+        // Cap this source's contribution without reducing a stronger existing debuff.
+        let amount = current.max((current + per_hit).min(5.0 * per_hit));
+        let buff = if kind == EventKind::CurseExpire {
+            self.make_buff("curse", "damage_taken", 0.0, amount, STACK_DURATION)
+        } else {
+            self.make_buff("weaken", "damage", -amount, 0.0, STACK_DURATION)
+        };
+        self.queue
+            .clear_matching(|event| event.kind() == kind && event.source() == Some(unit));
+        self.buff(unit, &[buff], Some(self.time))?;
+        let mut event = CombatEvent::new(kind, self.time + STACK_DURATION, Some(unit));
+        event.set_amount(Some(amount));
+        self.push(event)
+    }
+
     pub(crate) fn stacks(
         &mut self,
         source: UnitId,
@@ -1810,31 +1853,7 @@ impl EncounterRun {
     ) -> Result<(), String> {
         let curse = self.unit(source).attributes.details.combat_stats.curse;
         if result.did_hit && curse > 0.0 {
-            let amount = self
-                .queue
-                .events()
-                .iter()
-                .find(|event| {
-                    event.kind() == EventKind::CurseExpire && event.source() == Some(target)
-                })
-                .and_then(|event| event.amount())
-                .unwrap_or(0.0);
-            self.queue.clear_matching(|event| {
-                event.kind() == EventKind::CurseExpire && event.source() == Some(target)
-            });
-            let amount = (amount + 1.0).min(5.0);
-            let mut event = CombatEvent::new(
-                EventKind::CurseExpire,
-                self.time + STACK_DURATION,
-                Some(target),
-            );
-            event.set_amount(Some(amount));
-            self.buff(
-                target,
-                &[self.make_buff("curse", "damage_taken", 0.0, curse * amount, STACK_DURATION)],
-                Some(self.time),
-            )?;
-            self.push(event)?;
+            self.stack_debuff(target, EventKind::CurseExpire, curse)?;
         }
         let fury = self.unit(source).attributes.details.combat_stats.fury;
         if fury > 0.0 {
@@ -1894,31 +1913,7 @@ impl EncounterRun {
             if skill {
                 self.unit_mut(source).weaken_expire = Some(self.time + STACK_DURATION);
             }
-            let amount = self
-                .queue
-                .events()
-                .iter()
-                .find(|event| {
-                    event.kind() == EventKind::WeakenExpire && event.source() == Some(source)
-                })
-                .and_then(|event| event.amount())
-                .unwrap_or(0.0);
-            self.queue.clear_matching(|event| {
-                event.kind() == EventKind::WeakenExpire && event.source() == Some(source)
-            });
-            let amount = (amount + 1.0).min(5.0);
-            let mut event = CombatEvent::new(
-                EventKind::WeakenExpire,
-                self.time + STACK_DURATION,
-                Some(source),
-            );
-            event.set_amount(Some(amount));
-            self.buff(
-                source,
-                &[self.make_buff("weaken", "damage", -weaken * amount, 0.0, STACK_DURATION)],
-                Some(self.time),
-            )?;
-            self.push(event)?;
+            self.stack_debuff(source, EventKind::WeakenExpire, weaken)?;
         }
         Ok(())
     }
@@ -1941,10 +1936,8 @@ impl EncounterRun {
             }
             let mode = if parry.is_some() {
                 AttackMode::Counter
-            } else if index == 0 {
-                AttackMode::Normal
             } else {
-                AttackMode::Secondary
+                AttackMode::Normal
             };
             let result = self.attack(source, target, None, mode)?;
             if self.unit(target).player && result.did_hit && result.damage_done > 0.0 {
@@ -2014,7 +2007,7 @@ impl EncounterRun {
             }
         }
         unit.attributes.details.current_manapoints -= ability.mana_cost;
-        if !ability.charged {
+        if !ability.cooldown_on_start() {
             unit.abilities[index].as_mut().unwrap().last_used = time;
         }
         let stats = &unit.attributes.details.combat_stats;
@@ -2174,25 +2167,62 @@ impl EncounterRun {
         buff
     }
 
-    fn can_upgrade_aura(&self, source: UnitId, ability: &Ability, trigger: &Trigger) -> bool {
-        if !ability.hrid.ends_with("_aura")
-            || trigger.dependency != TriggerDependency::SelfUnit
-            || trigger.comparator != TriggerComparator::Inactive
-            || trigger.condition_hrid.rsplit('/').next() != ability.hrid.rsplit('/').next()
-        {
+    fn can_upgrade_buff(
+        &self,
+        source: UnitId,
+        target: Option<UnitId>,
+        ability: &Ability,
+        trigger: &Trigger,
+    ) -> bool {
+        let TriggerCondition::Buff { key, prefix } = trigger.condition else {
+            return false;
+        };
+        if trigger.comparator != TriggerComparator::Inactive {
             return false;
         }
-        let attributes = &self.unit(source).attributes;
-        ability
-            .effects
-            .iter()
-            .flat_map(|effect| effect.buffs.iter().flatten())
-            .any(|value| {
-                let next = self.ally_buff(source, ability, value);
-                attributes
-                    .combat_buff(&next.unique_hrid)
-                    .is_none_or(|current| next.strength() > current.strength())
+        let recipient = match (trigger.dependency, target) {
+            (TriggerDependency::SelfUnit, _) => source,
+            (TriggerDependency::Target, Some(id)) => id,
+            _ => return false,
+        };
+        let attributes = &self.unit(recipient).attributes;
+        ability.effects.iter().any(|effect| {
+            let friendly = matches!(
+                effect.target,
+                EffectTarget::AllAllies | EffectTarget::SelfUnit
+            );
+            if friendly != (recipient == source) {
+                return false;
+            }
+            effect.buffs.iter().flatten().any(|value| {
+                let unique = value.buff.unique_hrid.as_ref();
+                if value.per_damage || !(unique == key || (prefix && unique.starts_with(key))) {
+                    return false;
+                }
+                let Some(current) = attributes.combat_buff(unique) else {
+                    return false;
+                };
+                let strength = if effect.target == EffectTarget::AllAllies {
+                    self.ally_buff(source, ability, value).strength()
+                } else {
+                    value.buff.strength()
+                };
+                strength > current.strength()
             })
+        })
+    }
+
+    fn apply_ability_buff(
+        &mut self,
+        source: UnitId,
+        target: UnitId,
+        buff: CombatBuff,
+    ) -> Result<(), String> {
+        self.units
+            .get_mut(target)
+            .unwrap()
+            .attributes
+            .add_ability_buff(source.index(), buff, self.time, &self.data)
     }
 
     pub(crate) fn ability_buff(
@@ -2221,16 +2251,7 @@ impl EncounterRun {
                     buff.flat_boost *= damage_dealt;
                     buff.instance = None;
                 }
-                if effect.target == EffectTarget::AllAllies && ability.hrid.ends_with("_aura") {
-                    self.units.get_mut(target).unwrap().attributes.add_aura(
-                        source.index(),
-                        buff,
-                        self.time,
-                        &self.data,
-                    )?;
-                } else {
-                    self.buff(target, &[buff], Some(self.time))?;
-                }
+                self.apply_ability_buff(source, target, buff)?;
                 self.at(
                     EventKind::BuffExpire,
                     self.time + value.buff.duration,
@@ -2307,11 +2328,7 @@ impl EncounterRun {
             }
             if result.did_hit {
                 for buff in effect.buffs.as_deref().unwrap_or_default() {
-                    self.buff(
-                        target,
-                        std::slice::from_ref(&ability.bound_buff(buff)),
-                        Some(self.time),
-                    )?;
+                    self.apply_ability_buff(source, target, buff.buff.clone())?;
                     self.at(
                         EventKind::BuffExpire,
                         self.time + buff.buff.duration,
@@ -2750,6 +2767,39 @@ pub(crate) mod tests {
             data.clone(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn mixed_debuff_strengths_do_not_rescale_previous_hits() {
+        for (kind, key) in [
+            (EventKind::CurseExpire, "/buff_uniques/curse"),
+            (EventKind::WeakenExpire, "/buff_uniques/weaken"),
+        ] {
+            let mut run = test_run();
+            let id = run.players[0];
+            for (seconds, per_hit, expected) in [
+                (0.0, 0.06, 0.06),
+                (1.0, 0.04, 0.10),
+                (2.0, 0.10, 0.20),
+                (3.0, 0.10, 0.30),
+                (14.0, 0.04, 0.30),
+                (29.0, 0.04, 0.04),
+            ] {
+                run.time = seconds * SECOND;
+                run.stack_debuff(id, kind, per_hit).unwrap();
+                let buff = run.unit(id).attributes.combat_buff(key).unwrap();
+                assert!((buff.strength() - expected).abs() < 1e-12);
+                assert_eq!(buff.start_time, Some(run.time));
+                assert_eq!(
+                    run.queue
+                        .events()
+                        .iter()
+                        .filter(|e| e.kind() == kind)
+                        .count(),
+                    1
+                );
+            }
+        }
     }
 
     #[test]

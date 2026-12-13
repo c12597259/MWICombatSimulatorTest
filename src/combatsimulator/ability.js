@@ -175,6 +175,10 @@ class Ability {
         this.lastUsed = Number.MIN_SAFE_INTEGER;
     }
 
+    get cooldownOnStart() {
+        return this.hrid === "/abilities/dragonbreath";
+    }
+
     allyBuff(buff, source) {
         if (!this.isSpecialAbility || !buff.multiplierForSkillHrid || !(buff.multiplierPerSkillLevel > 0)) return buff;
         const level = source.combatDetails[buff.multiplierForSkillHrid.split("/")[2] + "Level"];
@@ -182,16 +186,23 @@ class Ability {
         return { ...buff, flatBoost: buff.flatBoost * multiplier, ratioBoost: buff.ratioBoost * multiplier };
     }
 
-    canUpgradeAura(trigger, source) {
-        if (!this.hrid.endsWith("_aura") || trigger.dependencyHrid !== "/combat_trigger_dependencies/self"
-            || trigger.comparatorHrid !== "/combat_trigger_comparators/is_inactive"
-            || trigger.conditionHrid !== this.hrid.replace("/abilities/", "/combat_trigger_conditions/")) return false;
-        return this.abilityEffects.some(effect => effect.buffs?.some(buff => {
-            const applied = source.combatBuffs[buff.uniqueHrid];
-            const next = this.allyBuff(buff, source);
-            return !applied || Math.abs(next.flatBoost) + Math.abs(next.ratioBoost)
-                > Math.abs(applied.flatBoost) + Math.abs(applied.ratioBoost);
-        }));
+    canUpgradeBuff(trigger, source, target) {
+        if (trigger.comparatorHrid !== "/combat_trigger_comparators/is_inactive") return false;
+        const self = trigger.dependencyHrid === "/combat_trigger_dependencies/self";
+        const recipient = self ? source : trigger.dependencyHrid === "/combat_trigger_dependencies/targeted_enemy" ? target : null;
+        if (!recipient) return false;
+        const key = trigger.conditionHrid.replace("/combat_trigger_conditions/", "/buff_uniques/");
+        return this.abilityEffects.some(effect => {
+            const friendly = effect.targetType === "self" || effect.targetType === "allAllies";
+            if (friendly !== self) return false;
+            return effect.buffs?.some(buff => {
+                if (buff.isPerDamageDealt || (buff.uniqueHrid !== key && !buff.uniqueHrid.startsWith(key + "_"))) return false;
+                const applied = recipient.combatBuffs[buff.uniqueHrid];
+                const next = effect.targetType === "allAllies" ? this.allyBuff(buff, source) : buff;
+                return applied && Math.abs(next.flatBoost) + Math.abs(next.ratioBoost)
+                    > Math.abs(applied.flatBoost) + Math.abs(applied.ratioBoost);
+            });
+        });
     }
 
     static createFromDTO(dto) {
@@ -226,7 +237,7 @@ class Ability {
 
         let shouldTrigger = true;
         for (const trigger of this.triggers) {
-            if (!trigger.isActive(source, target, friendlies, enemies, currentTime) && !this.canUpgradeAura(trigger, source)) {
+            if (!trigger.isActive(source, target, friendlies, enemies, currentTime) && !this.canUpgradeBuff(trigger, source, target)) {
                 shouldTrigger = false;
             }
         }

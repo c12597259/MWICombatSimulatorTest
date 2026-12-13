@@ -515,6 +515,10 @@ impl Deref for Ability {
 }
 
 impl Ability {
+    pub(crate) fn cooldown_on_start(&self) -> bool {
+        self.hrid == "/abilities/dragonbreath"
+    }
+
     fn from_definition(mut definition: AbilityDefinition) -> Self {
         let mut ordinal = 0;
         for effect in &mut definition.effects {

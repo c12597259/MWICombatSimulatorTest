@@ -424,16 +424,18 @@ class CombatUnit {
     }
 
     // Keep each caster's timer separate. Only the winning effect enters the stat index.
-    addAura(source, buff, currentTime) {
-        this.auraSources ??= new Map();
-        const sources = this.auraSources.get(buff.uniqueHrid) ?? new Map();
-        this.auraSources.set(buff.uniqueHrid, sources);
-        sources.set(source, { ...buff, startTime: currentTime });
-        const strongest = this.strongestAura(sources, currentTime);
+    addAbilityBuff(source, buff, currentTime) {
+        this.abilityBuffSources ??= new Map();
+        const sources = this.abilityBuffSources.get(buff.uniqueHrid) ?? new Map();
+        this.abilityBuffSources.set(buff.uniqueHrid, sources);
+        // A token distinguishes duplicate monsters without retaining their whole combat state.
+        source.buffSourceId ??= {};
+        sources.set(source.buffSourceId, { ...buff, startTime: currentTime });
+        const strongest = this.strongestAbilityBuff(sources, currentTime);
         if (strongest) this.addBuff(strongest, strongest.startTime);
     }
 
-    strongestAura(sources, currentTime) {
+    strongestAbilityBuff(sources, currentTime) {
         let strongest;
         for (const [caster, buff] of sources) {
             if (buff.startTime + buff.duration <= currentTime) {
@@ -467,6 +469,7 @@ class CombatUnit {
             if (!this.combatBuffs[buff.uniqueHrid]) {
                 return;
             }
+            this.abilityBuffSources?.delete(buff.uniqueHrid);
             delete this.combatBuffs[buff.uniqueHrid];
             needUpdate = true;
         })
@@ -481,6 +484,7 @@ class CombatUnit {
         if (!this.combatBuffs[buff.uniqueHrid]) {
             return;
         }
+        this.abilityBuffSources?.delete(buff.uniqueHrid);
         delete this.combatBuffs[buff.uniqueHrid];
 
         this.updateCombatDetails();
@@ -536,14 +540,14 @@ class CombatUnit {
             (buff) => buff.startTime + buff.duration <= currentTime
         );
         expiredBuffs.forEach((buff) => {
-            if (!this.auraSources?.has(buff.uniqueHrid)) delete this.combatBuffs[buff.uniqueHrid];
+            if (!this.abilityBuffSources?.has(buff.uniqueHrid)) delete this.combatBuffs[buff.uniqueHrid];
         });
-        if (this.auraSources) {
-            for (const [key, sources] of this.auraSources) {
-                const strongest = this.strongestAura(sources, currentTime);
+        if (this.abilityBuffSources) {
+            for (const [key, sources] of this.abilityBuffSources) {
+                const strongest = this.strongestAbilityBuff(sources, currentTime);
                 if (strongest) this.combatBuffs[key] = strongest;
                 else {
-                    this.auraSources.delete(key);
+                    this.abilityBuffSources.delete(key);
                     delete this.combatBuffs[key];
                 }
             }
@@ -553,7 +557,7 @@ class CombatUnit {
     }
 
     clearBuffs() {
-        this.auraSources?.clear();
+        this.abilityBuffSources?.clear();
         this.combatBuffs = structuredClone(this.permanentBuffs);
         this.updateCombatDetails();
     }

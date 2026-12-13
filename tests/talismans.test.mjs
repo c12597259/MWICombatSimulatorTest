@@ -120,7 +120,7 @@ test('Shatter increases penetration only on critical hits', () => {
     assert.equal(CombatUtilities.processAttack(source, target).damageDone, 67);
 });
 
-test('Overkill is stored through a miss and consumed by the next direct attack, not another AoE target', () => {
+test('Overkill survives misses and subsequent AoE targets', () => {
     const { source, target } = fighters();
     source.combatDetails.combatStats.overkill = 0.5;
     target.combatDetails.currentHitpoints = 50;
@@ -169,6 +169,22 @@ test('task damage requires a task target and Blaze ignores the ability damage st
     source.combatDetails.combatStats.abilityDamage = 1;
     assert.equal(CombatUtilities.processAttack(source, target, effect, 'blaze').damageDone, baseline);
     assert.ok(CombatUtilities.processAttack(source, target, effect).damageDone > baseline);
+});
+
+test('piercing auto attacks spend the previous hit’s overkill on the next enemy', () => {
+    const { source, target } = fighters();
+    source.hrid = 'player1';
+    target.combatDetails.currentHitpoints = 50;
+    const next = new Monster('/monsters/crab'); next.reset();
+    next.combatDetails.currentHitpoints = 1000;
+    next.combatDetails.totalArmor = 0;
+    next.combatDetails.smashEvasionRating = 1;
+    Object.assign(source.combatDetails.combatStats, { pierce: 1, overkill: 0.5 });
+    const sim = new CombatSimulator([source], null, null); sim.reset(); sim.enemies = [target, next];
+    sim.simResult.updateTimeSpentAlive(target.hrid, true, 0);
+    sim.processAutoAttackEvent({ source });
+    assert.equal(next.combatDetails.currentHitpoints, 875);
+    assert.equal(source.overkillDamage, 0);
 });
 
 test('first target miss preserves stored overkill even when an AoE hits another target', () => {

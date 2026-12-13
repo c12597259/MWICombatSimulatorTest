@@ -304,8 +304,8 @@ pub struct AttributeUnit {
     pub details: CombatDetails,
     pub experience: f64,
     buffs: Vec<BuffEntry>,
-    // Hidden, weaker aura instances keep their original timers.
-    aura_sources: Vec<(usize, CombatBuff)>,
+    // Hidden, weaker skill effects keep their original timers.
+    ability_buff_sources: Vec<(usize, CombatBuff)>,
     permanent: Vec<BuffEntry>,
     initialized: bool,
     exact_mask: u64,
@@ -332,7 +332,7 @@ impl CombatBuff {
     }
 }
 
-fn strongest_aura<'a>(
+fn strongest_ability_buff<'a>(
     sources: &'a [(usize, CombatBuff)],
     key: &str,
     time: f64,
@@ -437,7 +437,7 @@ impl AttributeUnit {
             }
         })
     }
-    pub(crate) fn add_aura(
+    pub(crate) fn add_ability_buff(
         &mut self,
         caster: usize,
         mut buff: CombatBuff,
@@ -448,15 +448,16 @@ impl AttributeUnit {
         buff.instance = None;
         let key = buff.unique_hrid.clone();
         if let Some((_, current)) = self
-            .aura_sources
+            .ability_buff_sources
             .iter_mut()
             .find(|(id, b)| *id == caster && b.unique_hrid == key)
         {
             *current = buff;
         } else {
-            self.aura_sources.push((caster, buff));
+            self.ability_buff_sources.push((caster, buff));
         }
-        if let Some(best) = strongest_aura(&self.aura_sources, &key, time).cloned() {
+        if let Some(best) = strongest_ability_buff(&self.ability_buff_sources, &key, time).cloned()
+        {
             let start = best.start_time;
             self.add_buffs(&[best], start, data)?;
         }
@@ -571,7 +572,7 @@ impl AttributeUnit {
             details: CombatDetails::default(),
             experience: 0.0,
             buffs: Vec::new(),
-            aura_sources: Vec::new(),
+            ability_buff_sources: Vec::new(),
             permanent: Vec::new(),
             initialized: true,
             exact_mask: 0,
@@ -1157,7 +1158,7 @@ impl AttributeUnit {
         guarded: bool,
     ) -> Result<(), String> {
         let before = self.buffs.len();
-        self.aura_sources
+        self.ability_buff_sources
             .retain(|(_, b)| b.start_time.unwrap_or_default() + b.duration > time);
         let mut replaced = false;
         self.buffs.retain_mut(|entry| {
@@ -1168,7 +1169,8 @@ impl AttributeUnit {
             {
                 return true;
             }
-            if let Some(next) = strongest_aura(&self.aura_sources, &entry.key, time) {
+            if let Some(next) = strongest_ability_buff(&self.ability_buff_sources, &entry.key, time)
+            {
                 entry.buff = next.clone();
                 replaced = true;
                 return true;
@@ -1196,14 +1198,14 @@ impl AttributeUnit {
             AttributeStep::Update => self.update(data)?,
             AttributeStep::Start => {
                 self.generate_permanent(case, data)?;
-                self.aura_sources.clear();
+                self.ability_buff_sources.clear();
                 self.buffs = self.permanent.clone();
                 self.update(data)?;
                 self.details.current_hitpoints = self.details.max_hitpoints;
                 self.details.current_manapoints = self.details.max_manapoints;
             }
             AttributeStep::Clear => {
-                self.aura_sources.clear();
+                self.ability_buff_sources.clear();
                 self.buffs = self.permanent.clone();
                 self.update(data)?;
             }
@@ -1211,7 +1213,7 @@ impl AttributeUnit {
                 self.add_buffs(buffs, Some(*time), data)?;
             }
             AttributeStep::Remove { keys } => {
-                self.aura_sources
+                self.ability_buff_sources
                     .retain(|(_, b)| !keys.iter().any(|key| key == b.unique_hrid.as_ref()));
                 let before = self.buffs.len();
                 self.buffs
@@ -1223,7 +1225,7 @@ impl AttributeUnit {
             AttributeStep::Expire { time } => self.expire(*time, data)?,
             AttributeStep::Reset { time } => {
                 if *time == 0.0 || matches!(self.input.as_ref(), UnitInput::Monster(_)) {
-                    self.aura_sources.clear();
+                    self.ability_buff_sources.clear();
                     self.buffs = self.permanent.clone();
                     self.update(data)?;
                 } else {
@@ -1364,9 +1366,9 @@ mod tests {
         let key = "/buff_uniques/guardian_aura_armor";
         let base = unit.details.total_armor;
         let aura = |amount| buff(key, "/buff_types/armor", amount, 10.0);
-        unit.add_aura(1, aura(10.0), 0.0, &d).unwrap();
-        unit.add_aura(2, aura(20.0), 1.0, &d).unwrap();
-        unit.add_aura(1, aura(10.0), 2.0, &d).unwrap();
+        unit.add_ability_buff(1, aura(10.0), 0.0, &d).unwrap();
+        unit.add_ability_buff(2, aura(20.0), 1.0, &d).unwrap();
+        unit.add_ability_buff(1, aura(10.0), 2.0, &d).unwrap();
         assert_eq!(unit.details.total_armor, base + 20.0);
         unit.expire_runtime(11.0, &d).unwrap();
         assert_eq!(unit.details.total_armor, base + 10.0);

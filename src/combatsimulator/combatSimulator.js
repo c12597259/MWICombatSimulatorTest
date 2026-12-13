@@ -450,10 +450,13 @@ class CombatSimulator extends EventTarget {
     }
 
     checkParry(targets) {
+        let attempts = 0;
         for (const unit of targets) {
             if (!unit || unit.combatDetails.currentHitpoints <= 0) continue;
             const chance = unit.combatDetails.combatStats.parry;
-            if (chance > 0 && Math.random() < chance) return unit;
+            if (!(chance > 0)) continue;
+            if (Math.random() < chance) return unit;
+            if (++attempts === 5) break;
         }
         return undefined;
     }
@@ -495,7 +498,7 @@ class CombatSimulator extends EventTarget {
                 source = parryTarget;
             }
 
-            const mode = parryTarget ? "counter" : i === 0 ? "normal" : "secondary";
+            const mode = parryTarget ? "counter" : "normal";
             const attackResult = this.processAttack(source, target, null, mode);
             if (this.zone?.isDungeon && target.isPlayer && attackResult.didHit && attackResult.damageDone > 0) {
                 const log = this.generateCombatLog(source, "autoAttack", target, attackResult);
@@ -505,25 +508,7 @@ class CombatSimulator extends EventTarget {
             let mayhem = source.combatDetails.combatStats.mayhem > Math.random();
 
             if (!parryTarget && attackResult.didHit && source.combatDetails.combatStats.curse > 0) {
-                const curseExpireTime = 15000000000;
-                let currentCurseEvent = this.eventQueue.getMatching((event) => event.type == CurseExpirationEvent.type && event.source == target);
-                let currentCurseAmount = 0;
-                if (currentCurseEvent) currentCurseAmount = currentCurseEvent.curseAmount;
-                this.eventQueue.clearMatching((event) => event.type == CurseExpirationEvent.type && event.source == target);
-
-                let curseExpirationEvent = new CurseExpirationEvent(this.simulationTime + curseExpireTime, currentCurseAmount, target);
-                const curseBuff = {
-                    "uniqueHrid": "/buff_uniques/curse",
-                    "typeHrid": "/buff_types/damage_taken",
-                    "ratioBoost": 0,
-                    "ratioBoostLevelBonus": 0,
-                    "flatBoost": source.combatDetails.combatStats.curse * curseExpirationEvent.curseAmount,
-                    "flatBoostLevelBonus": 0,
-                    "startTime": "0001-01-01T00:00:00Z",
-                    "duration": curseExpireTime
-                };
-                target.addBuff(curseBuff, this.simulationTime);
-                this.eventQueue.addEvent(curseExpirationEvent);
+                this.applyStackingDebuff(target, CurseExpirationEvent, source.combatDetails.combatStats.curse);
             }
 
             if (!parryTarget && source.combatDetails.combatStats.fury > 0) {
@@ -579,25 +564,7 @@ class CombatSimulator extends EventTarget {
             }
 
             if (!parryTarget && target.combatDetails.combatStats.weaken > 0) {
-                const weakenExpireTime = 15000000000;
-                let currentWeakenEvent = this.eventQueue.getMatching((event) => event.type == WeakenExpirationEvent.type && event.source == source);
-                let weakenAmount = 0;
-                if (currentWeakenEvent)
-                    weakenAmount = currentWeakenEvent.weakenAmount;
-                this.eventQueue.clearMatching((event) => event.type == WeakenExpirationEvent.type && event.source == source);
-                let weakenExpirationEvent = new WeakenExpirationEvent(this.simulationTime + 15000000000, weakenAmount, source);
-                const weakenBuff = {
-                    "uniqueHrid": "/buff_uniques/weaken",
-                    "typeHrid": "/buff_types/damage",
-                    "ratioBoost": -1 * target.combatDetails.combatStats.weaken * weakenExpirationEvent.weakenAmount,
-                    "ratioBoostLevelBonus": 0,
-                    "flatBoost": 0,
-                    "flatBoostLevelBonus": 0,
-                    "startTime": "0001-01-01T00:00:00Z",
-                    "duration": weakenExpireTime
-                };
-                source.addBuff(weakenBuff, this.simulationTime);
-                this.eventQueue.addEvent(weakenExpirationEvent);
+                this.applyStackingDebuff(source, WeakenExpirationEvent, target.combatDetails.combatStats.weaken);
             }
 
             if (!mayhem || (mayhem && attackResult.didHit) || (mayhem && i == (aliveTargets.length - 1))) {
@@ -808,7 +775,7 @@ class CombatSimulator extends EventTarget {
 
             const duration = ability.castDuration / (1 + source.combatDetails.combatStats.castSpeed);
             const endTime = this.simulationTime + duration;
-            if (ability.isCharged) ability.lastUsed = this.simulationTime;
+            if (ability.cooldownOnStart) ability.lastUsed = this.simulationTime;
             source.isCharging = ability.isCharged;
             source.chargingUntil = ability.isCharged ? endTime : 0;
             this.eventQueue.addEvent(new AbilityCastEndEvent(endTime, source, ability));
@@ -971,6 +938,21 @@ class CombatSimulator extends EventTarget {
 
     processSilenceExpirationEvent(event) {
         event.source.isSilenced = false;
+    }
+
+    applyStackingDebuff(unit, ExpirationEvent, perHit) {
+        const curse = ExpirationEvent === CurseExpirationEvent;
+        const uniqueHrid = curse ? "/buff_uniques/curse" : "/buff_uniques/weaken";
+        const active = unit.combatBuffs[uniqueHrid];
+        const current = active && active.startTime + active.duration > this.simulationTime
+            ? (curse ? active.flatBoost : -active.ratioBoost) : 0;
+        // The incoming source caps its own contribution, never the accumulated effect.
+        const amount = Math.max(current, Math.min(current + perHit, perHit * 5));
+        const duration = 15e9;
+        this.eventQueue.clearMatching(event => event.type === ExpirationEvent.type && event.source === unit);
+        unit.addBuff({ uniqueHrid, duration, typeHrid: curse ? "/buff_types/damage_taken" : "/buff_types/damage",
+            ratioBoost: curse ? 0 : -amount, flatBoost: curse ? amount : 0 }, this.simulationTime);
+        this.eventQueue.addEvent(new ExpirationEvent(this.simulationTime + duration, amount, unit));
     }
 
     processCurseExpirationEvent(event) {
@@ -1190,7 +1172,7 @@ class CombatSimulator extends EventTarget {
 
         source.combatDetails.currentManapoints -= ability.manaCost;
 
-        if (!ability.isCharged) ability.lastUsed = this.simulationTime;
+        if (!ability.cooldownOnStart) ability.lastUsed = this.simulationTime;
 
         let todoAbilities = [ability];
 
@@ -1293,7 +1275,7 @@ class CombatSimulator extends EventTarget {
                 for (const stat of ["armor", "water_resistance", "nature_resistance", "fire_resistance"]) {
                     const buff = { uniqueHrid: `/buff_uniques/provoke_exposed_${stat}`,
                         typeHrid: `/buff_types/${stat}`, ratioBoost: -ratio, flatBoost: 0, duration: 6e9 };
-                    source.addBuff(buff, this.simulationTime);
+                    source.addAbilityBuff(target, buff, this.simulationTime);
                 }
                 this.eventQueue.addEvent(new CheckBuffExpirationEvent(this.simulationTime + 6e9, source));
             }
@@ -1307,11 +1289,7 @@ class CombatSimulator extends EventTarget {
             for (const target of targets.filter((unit) => unit && unit.combatDetails.currentHitpoints > 0)) {
                 for (const buff of abilityEffect.buffs) {
                     const scaled = ability.allyBuff(buff, source);
-                    if (ability.hrid.endsWith("_aura")) {
-                        target.addAura(source, scaled, this.simulationTime);
-                    } else {
-                        target.addBuff(scaled, this.simulationTime);
-                    }
+                    target.addAbilityBuff(source, scaled, this.simulationTime);
                     let checkBuffExpirationEvent = new CheckBuffExpirationEvent(this.simulationTime + buff.duration, target);
                     this.eventQueue.addEvent(checkBuffExpirationEvent);
                 }
@@ -1326,7 +1304,7 @@ class CombatSimulator extends EventTarget {
         for (const buff of abilityEffect.buffs) {
             if (buff.isPerDamageDealt && damageDealt === 0) continue;
             const appliedBuff = buff.isPerDamageDealt ? { ...buff, flatBoost: buff.flatBoost * damageDealt } : buff;
-            source.addBuff(appliedBuff, this.simulationTime);
+            source.addAbilityBuff(source, appliedBuff, this.simulationTime);
             // console.log("Added buff:", abilityEffect.buff);
             let checkBuffExpirationEvent = new CheckBuffExpirationEvent(this.simulationTime + buff.duration, source);
             this.eventQueue.addEvent(checkBuffExpirationEvent);
@@ -1448,7 +1426,7 @@ class CombatSimulator extends EventTarget {
 
                 if (attackResult.didHit && abilityEffect.buffs) {
                     for (const buff of abilityEffect.buffs) {
-                        target.addBuff(buff, this.simulationTime);
+                        target.addAbilityBuff(source, buff, this.simulationTime);
                         let checkBuffExpirationEvent = new CheckBuffExpirationEvent(
                             this.simulationTime + buff.duration,
                             target
@@ -1506,25 +1484,7 @@ class CombatSimulator extends EventTarget {
                 }
 
                 if (!isEcho && attackResult.didHit && source.combatDetails.combatStats.curse > 0) {
-                    const curseExpireTime = 15000000000;
-                    let currentCurseEvent = this.eventQueue.getMatching((event) => event.type == CurseExpirationEvent.type && event.source == target);
-                    let currentCurseAmount = 0;
-                    if (currentCurseEvent) currentCurseAmount = currentCurseEvent.curseAmount;
-                    this.eventQueue.clearMatching((event) => event.type == CurseExpirationEvent.type && event.source == target);
-
-                    let curseExpirationEvent = new CurseExpirationEvent(this.simulationTime + curseExpireTime, currentCurseAmount, target);
-                    const curseBuff = {
-                        "uniqueHrid": "/buff_uniques/curse",
-                        "typeHrid": "/buff_types/damage_taken",
-                        "ratioBoost": 0,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": source.combatDetails.combatStats.curse * curseExpirationEvent.curseAmount,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": curseExpireTime
-                    };
-                    target.addBuff(curseBuff, this.simulationTime);
-                    this.eventQueue.addEvent(curseExpirationEvent);
+                    this.applyStackingDebuff(target, CurseExpirationEvent, source.combatDetails.combatStats.curse);
                 }
 
                 if (!isEcho && source.combatDetails.combatStats.fury > 0) {
@@ -1580,26 +1540,8 @@ class CombatSimulator extends EventTarget {
                 }
 
                 if (!isEcho && target.combatDetails.combatStats.weaken > 0) {
-                    const weakenExpireTime = 15000000000;
-                    source.weakenExpireTime = this.simulationTime + weakenExpireTime;
-                    let currentWeakenEvent = this.eventQueue.getMatching((event) => event.type == WeakenExpirationEvent.type && event.source == source);
-                    let weakenAmount = 0;
-                    if (currentWeakenEvent)
-                        weakenAmount = currentWeakenEvent.weakenAmount;
-                    this.eventQueue.clearMatching((event) => event.type == WeakenExpirationEvent.type && event.source == source);
-                    let weakenExpirationEvent = new WeakenExpirationEvent(this.simulationTime + weakenExpireTime, weakenAmount, source);
-                    const weakenBuff = {
-                        "uniqueHrid": "/buff_uniques/weaken",
-                        "typeHrid": "/buff_types/damage",
-                        "ratioBoost": -1 * target.combatDetails.combatStats.weaken * weakenExpirationEvent.weakenAmount,
-                        "ratioBoostLevelBonus": 0,
-                        "flatBoost": 0,
-                        "flatBoostLevelBonus": 0,
-                        "startTime": "0001-01-01T00:00:00Z",
-                        "duration": weakenExpireTime
-                    };
-                    source.addBuff(weakenBuff, this.simulationTime);
-                    this.eventQueue.addEvent(weakenExpirationEvent);
+                    source.weakenExpireTime = this.simulationTime + 15e9;
+                    this.applyStackingDebuff(source, WeakenExpirationEvent, target.combatDetails.combatStats.weaken);
                 }
 
                 this.simResult.addAttack(
