@@ -3,6 +3,18 @@
 
 <head>
     <style>
+        #pageMessage {
+            position: fixed;
+            z-index: 1100;
+            top: max(12px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            width: max-content;
+            max-width: min(32rem, calc(100% - 24px));
+            overflow-wrap: anywhere;
+            pointer-events: none;
+        }
+        #pageMessage:empty { padding: 0; border: 0; }
         .ability-selection { display: flex; gap: 6px; align-items: center; min-width: 0; }
         .ability-selection > select { flex: 1; min-width: 0; width: 0; }
         .ability-picker-button { flex: 0 0 calc(2.25rem + 2px); width: calc(2.25rem + 2px); height: calc(2.25rem + 2px); border: 1px solid #888; border-radius: 5px; padding: 3px; background: #2e2f46; color: white; font-size: 20px; }
@@ -499,6 +511,7 @@
 </head>
 
 <body class="p-3">
+    <div id="pageMessage" role="status" aria-live="polite" aria-atomic="true"></div>
     <button id="testServerToggle" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false" data-i18n="common:testServer.button" title="测试服数据 · WASM 核心 / Test server data · WASM engine" hidden>测试服</button>
     <div class="container-fluid">
         <div class="row g-0 align-items-center border-bottom">
@@ -1974,7 +1987,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" id="buttonStartSimulation" data-bs-dismiss="modal" data-i18n="common:controls.startSimulation">Start Simulation</button>
+                    <button type="button" class="btn btn-primary" id="buttonStartSimulation" data-i18n="common:controls.startSimulation">Start Simulation</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
                 </div>
             </div>

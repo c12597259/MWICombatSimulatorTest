@@ -1,4 +1,14 @@
 {
+    "messages": {
+        "selectPlayer": "Select at least one player to start the simulation.",
+        "selectFile": "Choose a file to upload first.",
+        "invalidFile": "Check the JSON format. Each simulation needs both zone and players.",
+        "taskCreated": "Simulation task created.",
+        "groupCopied": "Team loadout copied to the clipboard.",
+        "soloCopied": "Player loadout copied to the clipboard.",
+        "copyFailed": "Copy failed. Check your browser’s clipboard permission.",
+        "saveFailed": "Could not save the current player’s loadout."
+    },
     "showAllCombatStats": "Show all attributes",
     "combatStatsTitle": "Combat Stats",
     "combatDropRate": "Combat Drop Rate",

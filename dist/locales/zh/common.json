@@ -1,4 +1,14 @@
 {
+    "messages": {
+        "selectPlayer": "请至少选择一名玩家再开始模拟。",
+        "selectFile": "请先选择要上传的文件。",
+        "invalidFile": "请检查 JSON 文件格式，每个模拟任务都需要包含 zone 和 players。",
+        "taskCreated": "已创建模拟任务。",
+        "groupCopied": "队伍配装已复制到剪贴板。",
+        "soloCopied": "个人配装已复制到剪贴板。",
+        "copyFailed": "复制失败，请检查浏览器的剪贴板权限。",
+        "saveFailed": "未能保存当前玩家的配装。"
+    },
     "showAllCombatStats": "显示全部属性",
     "combatStatsTitle": "战斗属性",
     "combatDropRate": "战斗掉落率",

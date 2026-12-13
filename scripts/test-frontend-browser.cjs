@@ -51,6 +51,10 @@ async function main() {
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(String(error)));
+        page.on('dialog', async dialog => {
+            errors.push(`Unexpected ${dialog.type()}: ${dialog.message()}`);
+            await dialog.dismiss();
+        });
         page.on('response', response => { if (/\.(wasm|json)(\?|$)/.test(response.url()) && response.url().includes('/assets/')) report.resources.push({url:response.url(),status:response.status()}); });
         await page.addInitScript(() => {
             const NativeWorker = window.Worker;
@@ -207,8 +211,17 @@ async function main() {
         // Exercise the real controls, renderer and history, not only Workers.
         await page.locator('#buttonSimulationSetup').click();
         await page.locator('#inputSimulationTime').fill('1');
+        const message = page.locator('#pageMessage');
+        await page.locator('#buttonStartSimulation').click();
+        assert.match(await message.innerText(), /at least one player|至少选择一名玩家/);
+        assert.ok(await page.locator('#startSimulationModal').isVisible());
+        assert.equal(await message.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+        assert.equal(await page.locator('#inputSimulationTime').inputValue(), '1');
         await page.locator('#player1').check();
         await page.locator('#buttonStartSimulation').click();
+        assert.equal(await message.textContent(), '');
+        assert.equal(await page.locator('#startSimulationModal').isVisible(), false);
+        report.checks.push({name:'missing player message keeps setup editable and clears on retry'});
         const switchedPlayer = await page.evaluate(() => window.testWorkers[0].lastRequest.players[0]);
         assert.equal(switchedPlayer.drinks[0].hrid, '/items/ultra_magic_coffee');
         assert.equal(switchedPlayer.equipment['/equipment_types/body'].hrid, '/items/anchorbound_plate_body_refined');
@@ -285,6 +298,24 @@ async function main() {
             await rootPage.close();
             report.checks.push({name:'root and GitHub Pages subpath load'});
         }
+        // Stub the clipboard so the test never touches the user's clipboard.
+        await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+            configurable: true, value: { writeText: async text => JSON.parse(text) }
+        }));
+        await page.locator('#buttonImportExport').click();
+        await page.locator('#buttonExportSet').click();
+        assert.match(await message.innerText(), /Team loadout copied|队伍配装已复制/);
+        await page.locator('#solo-tab').click();
+        await page.locator('#buttonExportSet').click();
+        assert.match(await message.innerText(), /Player loadout copied|个人配装已复制/);
+        await message.waitFor({state:'hidden', timeout:6000});
+        await page.evaluate(() => {
+            navigator.clipboard.writeText = async () => { throw new Error('denied'); };
+        });
+        await page.locator('#buttonExportSet').click();
+        assert.match(await message.innerText(), /Copy failed|复制失败/);
+        assert.ok(await page.locator('#importExportModal').isVisible());
+        report.checks.push({name:'loadout messages replace, expire, and handle clipboard rejection'});
         assert.deepEqual(errors,[],'No page runtime exceptions');
         report.bundleSha256=createHash('sha256').update(fs.readFileSync(path.join(dist,'bundle.js'))).digest('hex');
         report.wasmSha256=read(path.join(root,'.wasm-build/manifest.json')).artifacts['combat_wasm_bg.wasm'];

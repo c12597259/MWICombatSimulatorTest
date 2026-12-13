@@ -4585,10 +4585,10 @@ async function exportSimulationPlanPlayerConsumables(player, button, options) {
     } catch (error) {
         console.warn("Unable to copy simulation plan consumables.", error);
         button.disabled = false;
-        alert(getSimulationPlanText(
+        showMessage(getSimulationPlanText(
             "consumablesCopyFailed",
             "Consumables could not be copied. Check the browser clipboard permission.",
-        ));
+        ), "danger");
     }
 }
 
@@ -6731,9 +6731,11 @@ function initSimulationControls() {
         ).map(Number);
 
         if (selectedPlayers.length === 0) {
-            alert("You need to select at least one player to sim.");
+            showMessage(i18next.t("common:messages.selectPlayer"));
             return;
         }
+        clearMessage();
+        bootstrap.Modal.getInstance(document.getElementById("startSimulationModal"))?.hide();
         buttonStartSimulation.disabled = true;
         buttonStopSimulation.style.display = 'block';
         try {
@@ -6958,15 +6960,15 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
     let fileInput = document.getElementById("inputUploadJSONSimulation");
     let file = fileInput.files[0];
     if (!file) {
-        alert("Please select a file to upload.");
+        showMessage(i18next.t("common:messages.selectFile"));
         return;
     }
 
     let reader = new FileReader();
     reader.onload = function (event) {
         let fileContent = event.target.result;
-        const jsonDataList = JSON.parse(fileContent);
         try {
+            const jsonDataList = JSON.parse(fileContent);
             const simDataList = [];
             for (const key in jsonDataList) {
                 if (jsonDataList[key].cases) {
@@ -6976,12 +6978,12 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                     simDataList.push(jsonDataList[key]);
                 }
             }
+            if (!simDataList.length || simDataList.some(data => !data?.zone || !data.players)) {
+                showMessage(i18next.t("common:messages.invalidFile"), "danger");
+                return;
+            }
             for (const key in simDataList) {
                 const jsonData = simDataList[key];
-                if (!jsonData || !jsonData.zone || !jsonData.players) {
-                    alert("Invalid JSON file format. Please ensure it contains a 'simulationResult' property.");
-                    return;
-                }
                 const playersToSim = Object.values(jsonData.players).map(
                     (player, index) => parsePlayerJson(player, `player${index + 1}`)
                 );
@@ -7043,7 +7045,6 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                     const worker = new Worker(new URL("rustWorker.js", import.meta.url));
                     worker.onmessage = mainWorkerOnMessage;
                     worker.postMessage(workerMessage);
-                    customAlert("Simulation task Created", "info")
                     workerPool.push({
                         workerId: workerMessage.workerId,
                         worker: worker,
@@ -7062,16 +7063,16 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                     const worker = new Worker(new URL("rustWorker.js", import.meta.url));
                     worker.onmessage = mainWorkerOnMessage;
                     worker.postMessage(workerMessage);
-                    customAlert("Simulation task Created", "info")
                     workerPool.push({
                         workerId: workerMessage.workerId,
                         worker: worker,
                     });
                 }
             }
+            showMessage(i18next.t("common:messages.taskCreated"), "success");
         } catch (error) {
-            // alert("Error parsing JSON file: " + error.message);
-            customAlert("Error parsing JSON file: " + error.message, "danger");
+            console.warn("Unable to import simulation tasks.", error);
+            showMessage(i18next.t("common:messages.invalidFile"), "danger");
         }
     }
     reader.readAsText(file);
@@ -7614,6 +7615,23 @@ function loadEquipmentSetIntoUI(equipmentSet) {
 
 // #region Error Handling
 
+let messageTimer;
+
+function clearMessage() {
+    clearTimeout(messageTimer);
+    const message = document.getElementById("pageMessage");
+    message.textContent = "";
+    message.className = "";
+}
+
+function showMessage(text, type = "warning") {
+    clearMessage();
+    const message = document.getElementById("pageMessage");
+    message.className = `alert alert-${type} shadow-sm py-2 px-3`;
+    message.textContent = text;
+    messageTimer = setTimeout(clearMessage, type === "success" ? 2500 : 4500);
+}
+
 function initErrorHandling() {
     window.addEventListener("error", (event) => {
         showErrorModal(event.message);
@@ -7662,12 +7680,18 @@ function resetImportInputs() {
     document.getElementById('inputSetSolo').value = '';
 }
 
-function doGroupExport() {
+async function copyLoadout(data, successKey) {
     try {
-        navigator.clipboard.writeText(JSON.stringify(playerDataMap)).then(() => alert("Current Group has been copied to clipboard."));
+        await navigator.clipboard.writeText(JSON.stringify(data));
+        showMessage(i18next.t(successKey), "success");
     } catch (err) {
-        alert('Error copying to clipboard: ' + err);
+        console.warn("Unable to copy loadout.", err);
+        showMessage(i18next.t("common:messages.copyFailed"), "danger");
     }
+}
+
+function doGroupExport() {
+    return copyLoadout(playerDataMap, "common:messages.groupCopied");
 }
 
 function doSoloExport() {
@@ -7723,11 +7747,7 @@ function doSoloExport() {
         guildCombatBuffLevels: player.guildCombatBuffLevels,
         labyrinth: normalizeLabyrinthUpgrades(player.labyrinthUpgrades),
     };
-    try {
-        navigator.clipboard.writeText(JSON.stringify(state)).then(() => alert("Current set has been copied to clipboard."));
-    } catch (err) {
-        alert('Error copying to clipboard: ' + err);
-    }
+    return copyLoadout(state, "common:messages.soloCopied");
 }
 
 function getPlayerTabName(playerId) {
@@ -8003,7 +8023,8 @@ function savePreviousPlayer(playerId) {
     try {
         playerDataMap[playerId] = JSON.stringify(state);
     } catch (err) {
-        alert('Error copying to clipboard: ' + err);
+        console.warn("Unable to save player loadout.", err);
+        showMessage(i18next.t("common:messages.saveFailed"), "danger");
     }
 }
 
