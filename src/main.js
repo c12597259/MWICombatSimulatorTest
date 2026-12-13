@@ -82,6 +82,7 @@ import {
     SIMULATION_PLAN_SKILLS,
     SIMULATION_PLAN_STORAGE_KEY,
     SIMULATION_PLAN_TARGETS,
+    TEST_SERVER_PLAN_TARGETS,
     calculateSimulationPlan,
     calculateSimulationPlanStep,
     compareSimulationPlanMapKeys,
@@ -112,7 +113,7 @@ import { inferAbilityWeaponProfile, isAbilityRecommended } from './abilityRecomm
 import { createDropIcon, createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
 import { drinkQualityTarget, refinementTargets } from './itemQuickSwitch.js';
 
-const equipmentRefinementTargets = refinementTargets(itemDetailMap);
+let equipmentRefinementTargets = refinementTargets(itemDetailMap);
 
 function wrapQuickSwitchSelect(select) {
     const group = document.createElement('div');
@@ -283,6 +284,11 @@ function initEquipmentSelect(equipmentType) {
     }
     let selectElement = document.getElementById(selectId);
 
+    appendEquipmentOptions(selectElement, equipmentType);
+    initEquipmentControls(selectElement, selectId, equipmentType);
+}
+
+function appendEquipmentOptions(selectElement, equipmentType) {
     let gameEquipment = Object.values(itemDetailMap)
         .filter((item) => item.categoryHrid == "/item_categories/equipment")
         .filter((item) => item.equipmentDetail.type == "/equipment_types/" + equipmentType)
@@ -299,7 +305,9 @@ function initEquipmentSelect(equipmentType) {
         }
         selectElement.add(opt);
     }
+}
 
+function initEquipmentControls(selectElement, selectId, equipmentType) {
     selectElement.addEventListener("change", (event) => {
         equipmentSelectHandler(event, equipmentType);
     });
@@ -676,6 +684,7 @@ function updateCombatStatVisibility() {
     const bulwark = player.equipment?.['/equipment_types/two_hand']?.hrid.includes('bulwark');
     for (const { stat, row } of combatStatFields) {
         if (stat === "overallResistance") { row.classList.toggle("d-none", !isTestServerMode()); continue; }
+        if (stat === "finisher" && !isTestServerMode()) { row.classList.add("d-none"); continue; }
         const value = stat === 'maxHitpoints' || stat === 'maxManapoints' ? details[stat] : (stats[stat] ?? details[stat]);
         let relevant = value !== 0 && (stat !== 'focusTraining' || Boolean(stats.focusTraining));
         const attack = /^(stab|slash|smash|ranged|magic)(AccuracyRating|MaxDamage)$/.exec(stat);
@@ -826,6 +835,7 @@ function updateCombatStatsUI() {
         "ripple",
         "bloom",
         "blaze",
+        "finisher",
         "attackSpeed",
         "autoAttackDamage",
         "abilityDamage",
@@ -1450,9 +1460,26 @@ function captureCombatProfileTeam() {
     };
 }
 
+// Retain test-only equipment when visiting the live profile, without passing
+// unavailable items into its editor or engine. Explicit replacements take priority.
+const parkedTestEquipment = new Map();
 function restoreCombatProfileTeam(draft) {
     for (const slot of [1, 2, 3, 4, 5]) {
-        if (typeof draft.players[slot] !== "string" || !JSON.parse(draft.players[slot]).player) throw new Error("Invalid team draft");
+        const saved = JSON.parse(draft.players[slot]);
+        const gear = saved?.player?.equipment;
+        if (!Array.isArray(gear)) throw new Error("Invalid team draft");
+        if (!isTestServerMode()) {
+            parkedTestEquipment.set(slot, gear.filter(item => !itemDetailMap[item.itemHrid]));
+            saved.player.equipment = gear.filter(item => itemDetailMap[item.itemHrid]);
+        } else {
+            for (const item of parkedTestEquipment.get(slot) ?? []) {
+                const conflict = gear.some(other => other.itemLocationHrid === item.itemLocationHrid
+                    || (other.itemLocationHrid.endsWith('_hand') && item.itemLocationHrid.endsWith('_hand')
+                        && [other, item].some(entry => entry.itemLocationHrid.endsWith('/two_hand'))));
+                if (!conflict && itemDetailMap[item.itemHrid]) gear.push(item);
+            }
+        }
+        draft.players[slot] = JSON.stringify(saved);
     }
     playerDataMap = structuredClone(draft.players);
     for (const slot of [1, 2, 3, 4, 5]) document.getElementById(`player${slot}-tab`).textContent = draft.names?.[slot] || `Player ${slot}`;
@@ -1466,6 +1493,12 @@ function restoreCombatProfileTeam(draft) {
 }
 
 function refreshCombatProfileOptions() {
+    equipmentRefinementTargets = refinementTargets(itemDetailMap);
+    for (const [slot, types] of Object.entries({ weapon: ['main_hand', 'two_hand'], off_hand: ['off_hand'], hands: ['hands'] })) {
+        const select = document.getElementById('selectEquipment_' + slot);
+        select.replaceChildren(select.options[0]);
+        for (const type of types) appendEquipmentOptions(select, type);
+    }
     for (let slot = 0; slot < 3; slot++) {
         const select = document.getElementById(`selectDrink_${slot}`), previous = select.value;
         const empty = new Option("Empty", ""); empty.dataset.i18n = "characterSelectPage.slots.empty";
@@ -1484,6 +1517,7 @@ function refreshCombatProfileOptions() {
         const option = new Option(action.name, action.hrid); option.dataset.i18n = "actionNames." + action.hrid; dungeon.add(option);
     }
     if ([...dungeon.options].some(option => option.value === previous)) dungeon.value = previous;
+    updateTempleDetails();
 }
 
 function clearCombatProfileResults() {
@@ -1519,7 +1553,12 @@ function initTestServerToggle() {
         preferences: localStorage,
     });
     toggle.addEventListener("click", () => {
-        try { switchProfile(!isTestServerMode()); renderSimulationHistory(); }
+        try {
+            switchProfile(!isTestServerMode());
+            loadSimulationPlans();
+            renderSimulationPlanTargetSelector();
+            renderSimulationHistory();
+        }
         catch (error) { showErrorModal(String(error)); }
         finally { updateTestServerButton(); }
     });
@@ -1654,6 +1693,31 @@ function initDungeons() {
         let opt = new Option(dungeon.name, dungeon.hrid);
         opt.setAttribute("data-i18n", "actionNames." + dungeon.hrid);
         dungeonSelect.add(opt);
+    }
+    dungeonSelect.addEventListener('change', updateTempleDetails);
+    document.getElementById('startSimulationModal').addEventListener('show.bs.modal', updateTempleDetails);
+    i18next.on('languageChanged', updateTempleDetails);
+}
+
+function updateTempleDetails() {
+    const details = document.getElementById('templeDetails');
+    details.hidden = !isTestServerMode() || document.getElementById('selectDungeon').value !== '/actions/combat/constellation_temple';
+    if (details.hidden) return;
+    const recipes = document.getElementById('templeRecipes');
+    recipes.replaceChildren();
+    for (const recipe of ['crafting/constellation_entry_key', 'crafting/constellation_chest_key',
+        'cheesesmithing/taurus_slasher', 'crafting/orions_shield', 'tailoring/gemini_gloves',
+        'tailoring/orions_belt', 'crafting/expert_talisman_core']) {
+        const action = actionDetailMap['/actions/' + recipe];
+        if (!action) continue;
+        const inputs = action.inputItems.map(item => getSimulationHistoryItemName(item.itemHrid) + ' × ' + item.count.toLocaleString());
+        if (action.upgradeItemHrid) inputs.unshift(getSimulationHistoryItemName(action.upgradeItemHrid));
+        const row = document.createElement('div');
+        row.className = 'mt-1';
+        const label = document.createElement('strong');
+        label.textContent = getSimulationHistoryItemName(action.outputItems[0].itemHrid);
+        row.append(label, ' · ', inputs.join(' + '));
+        recipes.append(row);
     }
 }
 
@@ -2337,7 +2401,7 @@ function calcExpectedDropMap(simResult, playerToDisplay) {
         const drops = new Map();
         if (!dungeon || !simResult.dungeonsCompleted) return drops;
         const rewards = getDungeonChestExpectations(simResult.difficultyTier, simResult.numberOfPlayers,
-            simResult.combatDropQuantity?.[playerToDisplay] ?? 0);
+            simResult.combatDropQuantity?.[playerToDisplay] ?? 0, simResult.testServer);
         drops.set(dungeon.itemHrid, simResult.dungeonsCompleted * rewards.regularChestPerCompletion);
         if (rewards.refinementPerRegularChest) {
             drops.set(dungeon.refinementItemHrid, simResult.dungeonsCompleted * rewards.refinementChestPerCompletion);
@@ -2732,7 +2796,7 @@ function createHistoryDungeonChestCell(record) {
     const players = record.players;
     const daily = players.reduce((sum, player) => sum + dungeonHistoryChestRate(record, player, dungeon), 0)
         * SIMULATION_HISTORY_DROP_COMPARISON_HOURS / players.length;
-    const ratio = getDungeonChestExpectations(record.difficulty, players.length).refinementPerRegularChest;
+    const ratio = getDungeonChestExpectations(record.difficulty, players.length, 0, record.testServer).refinementPerRegularChest;
     cell.replaceChildren();
     const estimate = players.some(p => !Number.isFinite(p.combatDropQuantity) && !Number.isFinite(p.expectedDropsPerHour?.[dungeon.itemHrid]));
     if (estimate) {
@@ -2784,9 +2848,8 @@ function updateSimulationHistorySelection() {
 }
 
 function getICTimeExportRecords() {
-    return selectedSimulationHistoryIds.size
-        ? simulationHistoryRecords.filter(record => selectedSimulationHistoryIds.has(record.id))
-        : simulationHistoryRecords;
+    return simulationHistoryRecords.filter(record => Boolean(record.testServer) === isTestServerMode()
+        && (!selectedSimulationHistoryIds.size || selectedSimulationHistoryIds.has(record.id)));
 }
 
 function updateICTimeExportControls() {
@@ -4017,9 +4080,13 @@ function updateSimulationPlanStepCount() {
     }
 }
 
+function simulationPlanStorageKey() {
+    return (isTestServerMode() ? "test:" : "") + SIMULATION_PLAN_STORAGE_KEY;
+}
+
 function persistSimulationPlans() {
     try {
-        localStorage.setItem(SIMULATION_PLAN_STORAGE_KEY, JSON.stringify({
+        localStorage.setItem(simulationPlanStorageKey(), JSON.stringify({
             schemaVersion: SIMULATION_PLAN_SCHEMA_VERSION,
             activePlanId: activeSimulationPlanId,
             plans: simulationPlans,
@@ -4039,7 +4106,7 @@ function persistSimulationPlans() {
 function loadSimulationPlans() {
     try {
         SIMULATION_PLAN_LEGACY_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
-        const storedValue = localStorage.getItem(SIMULATION_PLAN_STORAGE_KEY);
+        const storedValue = localStorage.getItem(simulationPlanStorageKey());
         const parsed = storedValue ? JSON.parse(storedValue) : null;
         simulationPlans = normalizeSimulationPlans(Array.isArray(parsed) ? parsed : parsed?.plans);
         activeSimulationPlanId = String(parsed?.activePlanId ?? "");
@@ -4168,6 +4235,7 @@ function getSimulationPlanTargetLabel(definition) {
 }
 
 function renderSimulationPlanTargetSelector() {
+    const targets = isTestServerMode() ? TEST_SERVER_PLAN_TARGETS : SIMULATION_PLAN_TARGETS;
     const select = document.getElementById("selectSimulationPlanTarget");
     if (!select) {
         return;
@@ -4182,7 +4250,7 @@ function renderSimulationPlanTargetSelector() {
     for (const [type, label] of groups) {
         const group = document.createElement("optgroup");
         group.label = label;
-        SIMULATION_PLAN_TARGETS
+        targets
             .filter((definition) => definition.type === type)
             .forEach((definition) => group.appendChild(new Option(
                 getSimulationPlanTargetLabel(definition),
@@ -4190,7 +4258,7 @@ function renderSimulationPlanTargetSelector() {
             )));
         select.appendChild(group);
     }
-    if (SIMULATION_PLAN_TARGETS.some((definition) => definition.id === previousValue)) {
+    if (targets.some((definition) => definition.id === previousValue)) {
         select.value = previousValue;
     }
 }
@@ -4213,8 +4281,9 @@ async function refreshSimulationPlanHistoryRecords() {
 }
 
 function getSimulationPlanRecordsForMap(mapKey) {
+    const historyKey = (isTestServerMode() ? "test:" : "") + mapKey;
     return simulationHistoryRecords
-        .filter((record) => record.mapKey === mapKey && !isTestServerMode())
+        .filter((record) => record.mapKey === historyKey)
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 }
 
@@ -5006,9 +5075,7 @@ async function handleSimulationPlanStepAction(event) {
         if (!control.value) {
             setSimulationPlanStepHistorySource(step, mapKey, null);
         } else {
-            const record = simulationHistoryRecords.find(
-                (entry) => entry.id === control.value && entry.mapKey === mapKey,
-            );
+            const record = getSimulationPlanRecordsForMap(mapKey).find(entry => entry.id === control.value);
             if (!record) {
                 setSimulationPlanStatus(
                     getSimulationPlanText(

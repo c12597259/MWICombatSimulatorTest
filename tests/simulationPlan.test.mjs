@@ -15,6 +15,7 @@ const planModuleUrl = `data:text/javascript;base64,${Buffer.from(planSource).toS
 const {
     SIMULATION_PLAN_MAPS,
     SIMULATION_PLAN_TARGETS,
+    TEST_SERVER_PLAN_TARGETS,
     calculateSimulationPlan,
     calculateSimulationPlanStep,
     compareSimulationPlanMapKeys,
@@ -147,6 +148,19 @@ test("defines the eleven zones followed by the four dungeons in history order", 
         "zone:/actions/combat/golem_cave",
         "dungeon:/actions/combat/chimerical_den",
     ) < 0);
+});
+
+test("test plans support Dragon fragments, Temple chest keys and T1 refinement rewards", () => {
+    const key = TEST_SERVER_PLAN_TARGETS.find(target => target.id === "/items/constellation_chest_key");
+    assert.ok(!SIMULATION_PLAN_TARGETS.includes(key));
+    assert.deepEqual(key.sources.map(s => s.itemHrid), ["stone", "dark", "burning", "dragon"].map(n => "/items/" + n + "_key_fragment"));
+    const source = createSimulationPlanHistorySource({
+        mapKey: "test:dungeon:/actions/combat/constellation_temple", mapType: "dungeon",
+        difficulty: 1, testServer: true, simulationHours: 1, completedDungeons: 1, players: [],
+    });
+    assert.equal(source.itemHrid, "/items/constellation_chest");
+    assert.equal(source.refinementPerRegularChest, .36);
+    assert.equal(getDungeonChestExpectations(1, 5).refinementPerRegularChest, .33);
 });
 
 test("offers nine fragment targets starting at Map 3", () => {

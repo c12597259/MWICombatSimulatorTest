@@ -1,8 +1,5 @@
 import { KEY_FRAGMENT_HRIDS } from './fragmentTimeCost.js';
-import { SIMULATION_PLAN_TARGETS } from './simulationPlan.js';
-
-const dungeonTargets = new Map(SIMULATION_PLAN_TARGETS.filter(target => target.type === 'dungeon')
-    .map(target => [target.mapKey, target]));
+import { getDungeonTarget } from './simulationPlan.js';
 const positive = value => Number.isFinite(Number(value)) && Number(value) > 0;
 export const ictimeCharacterName = player => String(player?.name ?? '').trim();
 
@@ -24,7 +21,7 @@ export function buildICTimeExport(records, characterName, itemDetails, exportedA
             }
             const candidates = [];
             if (record.mapType === 'dungeon') {
-                const dungeon = dungeonTargets.get(record.mapKey ?? `dungeon:${record.mapHrid}`);
+                const dungeon = getDungeonTarget(record.mapKey ?? `dungeon:${record.mapHrid}`);
                 const tier = Number(record.difficulty);
                 if (!dungeon || ![0, 1, 2].includes(tier) || !positive(record.averageMinutes)) continue;
                 candidates.push({

@@ -32,7 +32,7 @@ function stones() { return { belt: { hrid: '/items/large_talisman_belt', enhance
     ['smite', 'shatter', 'echo', 'ability_damage'], ['fortify', 'consistency', 'overkill', 'attack_speed'],
     ['physical_amplify', 'elemental_amplify', 'critical_rate', 'critical_damage'],
 ].map((names, index) => ({ slotIndex: index + 1, modifiers: modifiers(names) })) }; }
-function loadout(testServer, talismans, interrupts, level = 0) {
+function loadout(testServer, talismans, interrupts, level = 0, temple = false) {
     api.setCombatDataProfile(testServer);
     const raw = structuredClone(team);
     if (testServer) {
@@ -43,6 +43,22 @@ function loadout(testServer, talismans, interrupts, level = 0) {
     }
     if (level) for (const player of Object.values(raw)) for (const skill of ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"]) player.player[skill + "Level"] = level;
     if (talismans) for (const player of Object.values(raw)) player.talismans = stones();
+    if (temple) {
+        const equip = (slot, location, name) => {
+            const gear = raw[slot].player.equipment;
+            const itemLocationHrid = '/item_locations/' + location;
+            const item = gear.find(entry => entry.itemLocationHrid === itemLocationHrid);
+            if (item) item.itemHrid = '/items/' + name;
+            else gear.push({itemLocationHrid, itemHrid: '/items/' + name, enhancementLevel: 12});
+        };
+        raw['1'].player.equipment = raw['1'].player.equipment.filter(item => !item.itemLocationHrid.endsWith('hand'));
+        equip('1', 'two_hand', 'taurus_slasher_refined');
+        raw['2'].player.equipment = raw['2'].player.equipment.filter(item => !item.itemLocationHrid.endsWith('hand'));
+        equip('2', 'main_hand', 'sundering_crossbow_refined');
+        equip('2', 'off_hand', 'orions_shield_refined');
+        equip('3', 'hands', 'gemini_gloves_refined');
+        raw['1'].talismans.belt.hrid = '/items/orions_belt_refined';
+    }
     if (interrupts) for (const [slot, ability] of [['2', 'silencing_shot'], ['5', 'ice_spear']]) {
         raw[slot].triggerMap ||= {};
         raw[slot].triggerMap['/abilities/' + ability] = [{ dependencyHrid: '/combat_trigger_dependencies/targeted_enemy', conditionHrid: '/combat_trigger_conditions/charging_status', comparatorHrid: '/combat_trigger_comparators/is_active', value: 0 }];
@@ -51,7 +67,7 @@ function loadout(testServer, talismans, interrupts, level = 0) {
 }
 async function parity(spec) {
     await ready;
-    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level);
+    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple);
     const extra = { testServer: spec.testServer, mooPass: false, comExp: 0, comDrop: 0, personalBuffs: [] };
     const request = { players, extra, zone: spec.lab ? null : { zoneHrid: spec.zone, difficultyTier: spec.tier ?? 0 },
         labyrinth: spec.lab ? { labyrinthHrid: spec.lab, roomLevel: 200, crates: ['/items/expert_coffee_crate'] } : null,
@@ -99,12 +115,26 @@ for (const spec of [
     { name: 'dragon-and-talismans', testServer: true, zone: '/actions/combat/dragon_planet', talismans: true, interrupts: true, seconds: 1800 },
     { name: 'dungeon-t1', testServer: true, zone: '/actions/combat/enchanted_fortress', tier: 1, talismans: true, seconds: 3600 },
     { name: 'dungeon-t2', testServer: true, zone: '/actions/combat/pirate_cove', tier: 2, talismans: true, seconds: 3600 },
+    ...[0, 1, 2].map(tier => ({ name: 'temple-t' + tier, testServer: true, temple: true,
+        zone: '/actions/combat/constellation_temple', tier, talismans: true, level: 500, seconds: 9000 })),
+    { name: 'mimic', testServer: true, lab: '/monsters/mimic', talismans: true },
     { name: 'labyrinth', testServer: true, lab: '/monsters/cyclops', talismans: true },
     ...[42, 123456].flatMap(seed => [
         { name: 'dragon-talismans-seed-' + seed, testServer: true, zone: '/actions/combat/dragon_planet', talismans: true, interrupts: true, seed },
         { name: 'tier5-seed-' + seed, testServer: true, zone: '/actions/combat/swamp_planet', tier: 5, talismans: true, seed },
     ]),
-]) test(spec.name + ' matches seeded JavaScript results and RNG consumption', async () => { const { actual } = await parity(spec); if (spec.name === 'elder-dragon') assert.ok(actual.result.deaths['/monsters/elder_dragon'] > 0, 'must actually defeat an Elder Dragon'); });
+]) test(spec.name + ' matches seeded JavaScript results and RNG consumption', async () => {
+    const { actual } = await parity(spec);
+    if (spec.name === 'elder-dragon') assert.ok(actual.result.deaths['/monsters/elder_dragon'] > 0);
+    if (spec.temple) {
+        assert.ok(actual.result.dungeonsCompleted > 0);
+        for (const name of ['pegasus', 'gemini', 'leo', 'taurus', 'draco', 'orion']) {
+            assert.ok(actual.result.deaths['/monsters/' + name] > 0, name);
+        }
+        const attacks = actual.result.attacks['/monsters/orion'];
+        for (let i = 1; i <= 5; i++) assert.ok(attacks['player' + i]['/abilities/meteor_shower']);
+    }
+});
 
 test('test engines support chunked runs, release handles, and cannot change the production engine', async () => {
     const { input, actual } = await parity({ name: 'chunked', testServer: true, zone: '/actions/combat/dragon_planet', talismans: true });

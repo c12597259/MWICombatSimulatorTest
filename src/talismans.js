@@ -5,6 +5,11 @@ export const TALISMAN_DATA = data;
 export const TALISMAN_SPECIAL_STATS = ['smite', 'shatter', 'overkill', 'echo', 'fortify', 'consistency'];
 const integer = (value, min, max) => Math.max(min, Math.min(max, Math.trunc(Number(value) || 0)));
 const lowerFirst = value => value[0].toLowerCase() + value.slice(1);
+const legacyBelts = {
+    '/items/small_talisman_belt': '/items/talisman_belt',
+    '/items/medium_talisman_belt': '/items/dragon_belt',
+    '/items/large_talisman_belt': '/items/orions_belt',
+};
 
 // Accept the editor format and the game's slotted characterTalismans format.
 // Unslotted inventory and profession stones never contribute to combat.
@@ -16,7 +21,8 @@ export function normalizeTalismans(raw = {}) {
         ? items.find(item => item?.itemLocationHrid === '/item_locations/belt')
         : items['/equipment_types/belt'];
     const belt = config.belt ?? raw.talismanBelt ?? equippedBelt ?? {};
-    const hrid = belt.hrid ?? belt.itemHrid ?? '';
+    const itemHrid = belt.hrid ?? belt.itemHrid ?? '';
+    const hrid = legacyBelts[itemHrid] ?? itemHrid;
     const candidates = Array.isArray(config) ? config : config.slots ?? raw.characterTalismans;
     const source = Array.isArray(candidates) ? candidates : [];
     const slots = Array.from({ length: data.maxSlotCount }, (_, index) => {

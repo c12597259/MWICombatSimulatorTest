@@ -11956,6 +11956,51 @@
     };
 
 // i18next初始化
+// Constellation Temple translations remain available for saved test histories.
+for (const [language, index] of [["en", 0], ["zh", 1]]) {
+    const translations = Wa[language].translation;
+    translations.combatStats.finisher = ["Finisher", "终结"][index];
+    translations.actionNames["/actions/combat/constellation_temple"] = ["Constellation Temple", "星座神殿"][index];
+    translations.monsterNames["/monsters/pegasus"] = ["Pegasus", "飞马座"][index];
+    translations.monsterNames["/monsters/gemini"] = ["Gemini", "双子座"][index];
+    translations.monsterNames["/monsters/leo"] = ["Leo", "狮子座"][index];
+    translations.monsterNames["/monsters/taurus"] = ["Taurus", "金牛座"][index];
+    translations.monsterNames["/monsters/draco"] = ["Draco", "天龙座"][index];
+    translations.monsterNames["/monsters/orion"] = ["Orion", "猎户座"][index];
+    translations.abilityNames["/abilities/meteor_shower"] = ["Meteor Shower", "流星雨"][index];
+    translations.itemNames["/items/advanced_talisman_core"] = ["Advanced Talisman Core", "高级符石核心"][index];
+    translations.itemNames["/items/ancient_log"] = ["Ancient Log", "远古原木"][index];
+    translations.itemNames["/items/ancient_lumber"] = ["Ancient Lumber", "远古木板"][index];
+    translations.itemNames["/items/basic_talisman_core"] = ["Basic Talisman Core", "基础符石核心"][index];
+    translations.itemNames["/items/constellation_chest"] = ["Constellation Chest", "星座宝箱"][index];
+    translations.itemNames["/items/constellation_chest_key"] = ["Constellation Chest Key", "星座宝箱钥匙"][index];
+    translations.itemNames["/items/constellation_entry_key"] = ["Constellation Entry Key", "星座钥匙"][index];
+    translations.itemNames["/items/constellation_essence"] = ["Constellation Essence", "星座精华"][index];
+    translations.itemNames["/items/constellation_refinement_chest"] = ["Constellation Refinement Chest", "星座精炼宝箱"][index];
+    translations.itemNames["/items/constellation_refinement_shard"] = ["Constellation Refinement Shard", "星座精炼碎片"][index];
+    translations.itemNames["/items/constellation_token"] = ["Constellation Token", "星座代币"][index];
+    translations.itemNames["/items/dracos_eye"] = ["Draco's Eye", "天龙之眼"][index];
+    translations.itemNames["/items/dragon_belt"] = ["Dragon Belt", "巨龙腰带"][index];
+    translations.itemNames["/items/dragon_key_fragment"] = ["Dragon Key Fragment", "巨龙钥匙碎片"][index];
+    translations.itemNames["/items/dragon_leather"] = ["Dragon Leather", "龙皮革"][index];
+    translations.itemNames["/items/eternal_cheese"] = ["Eternal Cheese", "永恒奶酪"][index];
+    translations.itemNames["/items/eternal_milk"] = ["Eternal Milk", "永恒牛奶"][index];
+    translations.itemNames["/items/expert_talisman_core"] = ["Expert Talisman Core", "专家符石核心"][index];
+    translations.itemNames["/items/gemini_gloves"] = ["Gemini Gloves", "双子手套"][index];
+    translations.itemNames["/items/gemini_gloves_refined"] = ["Gemini Gloves ★", "双子手套 ★"][index];
+    translations.itemNames["/items/gemini_sigil"] = ["Gemini Sigil", "双子印记"][index];
+    translations.itemNames["/items/orions_belt"] = ["Orion's Belt", "猎户腰带"][index];
+    translations.itemNames["/items/orions_belt_refined"] = ["Orion's Belt ★", "猎户腰带 ★"][index];
+    translations.itemNames["/items/orions_light"] = ["Orion's Light", "猎户之光"][index];
+    translations.itemNames["/items/orions_shield"] = ["Orion's Shield", "猎户盾"][index];
+    translations.itemNames["/items/orions_shield_refined"] = ["Orion's Shield ★", "猎户盾 ★"][index];
+    translations.itemNames["/items/orions_star"] = ["Orion's Star", "猎户之星"][index];
+    translations.itemNames["/items/talisman_belt"] = ["Talisman Belt", "符石腰带"][index];
+    translations.itemNames["/items/taurus_horn"] = ["Taurus Horn", "金牛之角"][index];
+    translations.itemNames["/items/taurus_slasher"] = ["Taurus Slasher", "金牛关刀"][index];
+    translations.itemNames["/items/taurus_slasher_refined"] = ["Taurus Slasher ★", "金牛关刀 ★"][index];
+}
+
 // Test-server combat additions, also used when viewing saved test results.
 for (const [language, names] of Object.entries({
     en: { dragon_planet: "Dragon Planet", frostfire_dragon: "Frostfire Dragon", evergreen_dragon: "Evergreen Dragon", thorn_dragon: "Evergreen Dragon", sky_dragon: "Sky Dragon", elder_dragon: "Elder Dragon", dragonbreath: "Dragonbreath", dragon_scale_coffee: "Dragon Scale Coffee", dragon_hide: "Dragon Hide", dragon_scale: "Dragon Scale", dragon_claw: "Dragon Claw", elder_eye: "Elder Eye", charging_status: "Charging Status", boss_status: "Boss Status" },

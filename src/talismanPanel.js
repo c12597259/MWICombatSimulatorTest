@@ -56,8 +56,11 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
         const beltSelect = element('select', 'form-select form-select-sm');
         beltSelect.id = 'selectTalismanBelt'; beltSelect.setAttribute('aria-label', text('符石腰带', 'Talisman belt'));
         beltSelect.add(new Option(text('无腰带', 'No belt'), ''));
-        for (const [id, name] of [['small', text('小符石腰带', 'Small belt')], ['medium', text('中符石腰带', 'Medium belt')], ['large', text('大符石腰带', 'Large belt')]]) {
-            beltSelect.add(new Option(name, `/items/${id}_talisman_belt`));
+        for (const item of Object.values(TALISMAN_DATA.belts).sort((a, b) => a.sortIndex - b.sortIndex)) {
+            const key = 'itemNames.' + item.hrid;
+            const option = new Option(i18next.t(key, { defaultValue: item.name }), item.hrid);
+            option.dataset.i18n = key;
+            beltSelect.add(option);
         }
         beltSelect.value = config.belt.hrid;
         const enhancement = element('input', 'form-control form-control-sm');

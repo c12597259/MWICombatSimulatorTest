@@ -8,6 +8,7 @@ export const KEY_FRAGMENT_HRIDS = Object.freeze([
     "/items/stone_key_fragment",
     "/items/dark_key_fragment",
     "/items/burning_key_fragment",
+    "/items/dragon_key_fragment",
 ]);
 
 export const DEFAULT_FRAGMENT_PRODUCTION_BUFFS = Object.freeze({

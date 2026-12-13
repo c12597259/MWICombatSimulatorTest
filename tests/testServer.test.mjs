@@ -12,7 +12,7 @@ await new Promise((resolve, reject) => {
     compiler.run((error, stats) => compiler.close(() => error || stats.hasErrors()
         ? reject(error || new Error(stats.toString({ all: false, errors: true }))) : resolve()));
 });
-const { Player, Monster, Ability, Consumable, Trigger, CombatSimulator, CombatUtilities, Zone,
+const { Player, Monster, Ability, Consumable, Equipment, Trigger, CombatSimulator, CombatUtilities, Zone,
     actionDetailMap, combatMonsterDetailMap, getSelectableCombatZones, setCombatDataProfile,
     monsterExperienceMultiplier, monsterDropMultiplier, firstMonsterAbilityDelay } = require(root + '.bench/test-server-tests.cjs');
 globalThis.CustomEvent ??= class CustomEvent extends Event {
@@ -55,6 +55,55 @@ test('tier HP and experience use exact formulas; non-stamina levels keep existin
     assert.equal(elder.combatDetails.maxHitpoints, 90000);
 });
 
+test('Temple fixed waves, Meteor Shower and renamed belts come from the test profile', () => {
+    setCombatDataProfile(true);
+    const temple = new Zone('/actions/combat/constellation_temple', 2);
+    assert.equal(temple.dungeonSpawnInfo.maxWaves, 50);
+    const waves = Array.from({length: 50}, () => temple.getNextWave());
+    assert.ok(waves.every(wave => wave.length > 0));
+    const draco = waves[44][0], orion = waves[49][0];
+    assert.equal(draco.hrid, '/monsters/draco');
+    assert.ok(draco.abilities.some(a => a.hrid === '/abilities/dragonbreath'));
+    assert.equal(orion.hrid, '/monsters/orion');
+    assert.equal(orion.difficultyTier, 2);
+    const meteor = orion.abilities.find(a => a.hrid === '/abilities/meteor_shower');
+    assert.ok(meteor.isCharged);
+    assert.equal(meteor.castDuration, 5e9);
+    assert.equal(meteor.abilityEffects[0].targetType, 'allEnemies');
+    const {normalizeTalismans, talismanBeltDetails} = require(root + '.bench/test-server-tests.cjs');
+    for (const [old, name] of [['small','talisman_belt'], ['medium','dragon_belt'], ['large','orions_belt']]) {
+        const saved = normalizeTalismans({belt: {hrid: '/items/' + old + '_talisman_belt', enhancementLevel: 13}});
+        assert.deepEqual(saved.belt, {hrid: '/items/' + name, enhancementLevel: 13});
+    }
+    assert.equal(talismanBeltDetails({belt:{hrid:'/items/orions_belt_refined'}}).power, 0.216);
+    setCombatDataProfile(false);
+    assert.equal(actionDetailMap[temple.hrid], undefined);
+    assert.throws(() => new Equipment('/items/taurus_slasher', 0));
+});
+
+test('Finisher applies only below half health, and test equipment and dragon drops are current', () => {
+    const bow = () => new Equipment('/items/wooden_bow', 0).getCombatStat('attackInterval');
+    assert.equal(bow(), 3.2e9);
+    setCombatDataProfile(true);
+    assert.equal(bow(), 3e9);
+    for (const [suffix, bonus] of [['', .30], ['_refined', .32]]) {
+        const p = new Player();
+        p.equipment['/equipment_types/two_hand'] = new Equipment('/items/taurus_slasher' + suffix, 10);
+        p.reset();
+        const stats = p.combatDetails.combatStats;
+        assert.equal(stats.finisher, bonus);
+        assert.equal(CombatUtilities.targetMultiplier(stats, {currentHitpoints: 50, maxHitpoints: 100}), 1);
+        assert.equal(CombatUtilities.targetMultiplier(stats, {currentHitpoints: 49, maxHitpoints: 100}), 1 + bonus);
+    }
+    const drops = combatMonsterDetailMap['/monsters/elder_dragon'].dropTable;
+    assert.equal(drops.find(d => d.itemHrid === '/items/dragon_key_fragment').dropRate, 0.05);
+    assert.equal(drops.find(d => d.itemHrid === '/items/fierce_aura').dropRate, 0);
+    assert.equal(combatMonsterDetailMap['/monsters/mimic'].combatDetails.combatStats.attackInterval, 1.5e9);
+    assert.equal(combatMonsterDetailMap['/monsters/evergreen_dragon'].combatDetails.combatStats.physicalThorns ?? 0, 0);
+    setCombatDataProfile(false);
+    assert.equal(bow(), 3.2e9);
+});
+
 test('first ability timing covers normal, aura and exceptional skills', () => {
     setCombatDataProfile(true);
     assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 0), 0.3);
@@ -76,15 +125,15 @@ test('Dragonbreath uses attack and defense with overall and coffee resistance', 
     target.combatDetails.currentHitpoints = 1e6;
     const normal = CombatUtilities.processAttack(source, target, effect).damageDone;
     target.combatDetails.currentHitpoints = 1e6;
-    target.combatDetails.combatStats.dragonbreathResistance = 300;
+    target.combatDetails.combatStats.dragonbreathResistance = 400;
     const reduced = CombatUtilities.processAttack(source, target, effect).damageDone;
     assert.ok(normal > 0 && reduced > 0 && reduced < normal / 3);
     const drink = new Consumable('/items/dragon_scale_coffee');
     const sim = new CombatSimulator([target], null, null);
     sim.tryUseConsumable(target, drink);
-    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 300);
+    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 400);
     target.updateCombatDetails();
-    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 300);
+    assert.equal(target.combatDetails.combatStats.dragonbreathResistance, 400);
 });
 
 test('Dragonbreath rolls from 50% to 100% of its maximum before mitigation', () => {

@@ -1,4 +1,4 @@
-// Formulas verified against test.milkywayidle.com main.0f8b5657.chunk.js.
+// Formulas verified against test.milkywayidle.com main.4c67389d.chunk.js.
 export const TEST_SERVER_STORAGE_KEY = "mwiCombatSimulatorTestServer";
 let testServer = false;
 

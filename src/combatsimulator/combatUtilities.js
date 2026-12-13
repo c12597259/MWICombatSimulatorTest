@@ -47,6 +47,11 @@ class CombatUtilities {
         }
     }
 
+    static targetMultiplier(stats, victim) {
+        const smite = 1 + (stats.smite ?? 0) * Math.min(1, victim.maxHitpoints / 10000);
+        return victim.currentHitpoints < victim.maxHitpoints * 0.5 ? smite * (1 + (stats.finisher ?? 0)) : smite;
+    }
+
     static rollReflectedDamage(owner, damageType, min, max, victim = null) {
         if (!isTestServerMode()) return CombatUtilities.randomInt(min, max);
         const stats = owner.combatDetails.combatStats;
@@ -55,9 +60,9 @@ class CombatUtilities {
             "/damage_types/nature": "natureAmplify", "/damage_types/fire": "fireAmplify",
         }[damageType];
         const amplify = 1 + (stats[amplifyKey] ?? 0);
-        const smite = victim ? 1 + (stats.smite ?? 0) * Math.min(1, victim.combatDetails.maxHitpoints / 10000) : 1;
-        min *= amplify * smite;
-        max *= amplify * smite;
+        const multiplier = amplify * (victim ? CombatUtilities.targetMultiplier(stats, victim.combatDetails) : 1);
+        min *= multiplier;
+        max *= multiplier;
         owner.lastReflectionCritical = false;
         if (Math.random() < stats.criticalRate) {
             owner.lastReflectionCritical = true;
@@ -219,7 +224,7 @@ class CombatUtilities {
         }
 
         if (isTestServerMode()) {
-            damageRoll *= 1 + (source.combatDetails.combatStats.smite ?? 0) * Math.min(1, target.combatDetails.maxHitpoints / 10000);
+            damageRoll *= CombatUtilities.targetMultiplier(source.combatDetails.combatStats, target.combatDetails);
             if (isCrit) sourcePenetration += source.combatDetails.combatStats.shatter ?? 0;
         }
         damageRoll *= abilityEffect?.powerMultiplier ?? 1;

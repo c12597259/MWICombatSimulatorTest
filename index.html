@@ -1333,6 +1333,10 @@
                     <div class="col-md-8" data-i18n="combatStats.blaze">Blaze:</div>
                     <div class="col-md-4" id="combatStat_blaze"></div>
                 </div>
+                <div class="row d-none">
+                    <div class="col-md-8" data-i18n="combatStats.finisher">Finisher</div>
+                    <div class="col-md-4" id="combatStat_finisher"></div>
+                </div>
                 <div class="row">
                     <div class="col-md-8" data-i18n="combatStats.weaken">Weaken:</div>
                     <div class="col-md-4" id="combatStat_weaken"></div>
@@ -1774,6 +1778,11 @@
                             <div class="col-md">
                                 <select id="selectDungeon" class="form-select">
                                 </select>
+                                <details id="templeDetails" class="small mt-1" hidden>
+                                    <summary data-i18n="common:temple.summary">50 waves · Bosses and crafting</summary>
+                                    <p class="my-1" data-i18n="common:temple.mechanics"></p>
+                                    <div id="templeRecipes" class="mb-2"></div>
+                                </details>
                             </div>
                         </div>
                         <div class="row mb-1">

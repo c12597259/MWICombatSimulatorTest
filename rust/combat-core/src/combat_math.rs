@@ -85,9 +85,22 @@ impl RatingPowers {
     }
 }
 
+fn target_multiplier(
+    stats: &crate::stats::CombatStats,
+    victim: &crate::stats::CombatDetails,
+    prior_damage: f64,
+) -> f64 {
+    let smite = 1.0 + stats.smite * (victim.max_hitpoints / 10000.0).min(1.0);
+    if victim.current_hitpoints - prior_damage < victim.max_hitpoints * 0.5 {
+        smite * (1.0 + stats.finisher)
+    } else {
+        smite
+    }
+}
+
 fn reflected_roll(
     owner: &crate::stats::CombatDetails,
-    victim: &crate::stats::CombatDetails,
+    target_bonus: f64,
     kind: DamageType,
     mut min: f64,
     mut max: f64,
@@ -106,9 +119,9 @@ fn reflected_roll(
             DamageType::Fire => stats.fire_amplify,
             _ => 0.0,
         };
-    let smite = 1.0 + stats.smite * (victim.max_hitpoints / 10000.0).min(1.0);
-    min *= amplify * smite;
-    max *= amplify * smite;
+    let multiplier = amplify * target_bonus;
+    min *= multiplier;
+    max *= multiplier;
     let critical = rng.next_f64() < stats.critical_rate;
     if critical {
         max *= 1.0 + stats.critical_damage;
@@ -272,7 +285,7 @@ pub(crate) fn attack_with_power(
         roll *= 1.0 + stats.ability_damage;
     }
     if test_server {
-        roll *= 1.0 + stats.smite * (t.max_hitpoints / 10000.0).min(1.0);
+        roll *= target_multiplier(stats, t, 0.0);
     }
     roll *= effect.map_or(1.0, |value| value.power_multiplier);
     let penetration = penetration
@@ -308,7 +321,7 @@ pub(crate) fn attack_with_power(
         let multiplier = (1.0 + target_stats.task_damage) * (1.0 + stats.damage_taken);
         let (reflected, critical) = reflected_roll(
             t,
-            s,
+            target_multiplier(target_stats, s, 0.0),
             damage_type,
             1.0,
             multiplier * t.defensive_max_damage * (1.0 + target_resistance / 100.0) * thorns,
@@ -335,8 +348,16 @@ pub(crate) fn attack_with_power(
             let damage = roll.min(t.defensive_max_damage * 5.0);
             let min = multiplier * target_stats.retaliation * damage;
             let max = multiplier * target_stats.retaliation * (t.defensive_max_damage + damage);
-            let (reflected, critical) =
-                reflected_roll(t, s, DamageType::Physical, min, max, test_server, rng);
+            // Thorns resolve before retaliation, even though HP writes are deferred.
+            let (reflected, critical) = reflected_roll(
+                t,
+                target_multiplier(target_stats, s, thorn_damage),
+                DamageType::Physical,
+                min,
+                max,
+                test_server,
+                rng,
+            );
             let resistance = if s.total_armor > 0.0 {
                 s.total_armor
                     / (1.0

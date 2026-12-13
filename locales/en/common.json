@@ -1,4 +1,8 @@
 {
+    "temple": {
+        "summary": "50 waves · Bosses and crafting",
+        "mechanics": "Draco uses Dragonbreath on wave 45. On wave 50, Orion charges Meteor Shower for 5 seconds before hitting the entire party. Stun or silence interrupts the charge."
+    },
     "messages": {
         "selectPlayer": "Select at least one player to start the simulation.",
         "selectFile": "Choose a file to upload first.",

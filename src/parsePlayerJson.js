@@ -30,7 +30,7 @@ export default function parsePlayerJson(playerJson, hrid) {
     const triggerMap = playerJson.triggerMap;
     ["head", "body", "legs", "feet", "hands", "off_hand", "pouch", "neck", "earrings", "ring", "back", "main_hand", "two_hand", "charm"].forEach((type) => {
         let currentEquipment = playerJson.player.equipment.find(item => item.itemLocationHrid === "/item_locations/" + type);
-        if (currentEquipment){
+        if (currentEquipment && itemDetailMap[currentEquipment.itemHrid]?.equipmentDetail) {
             playerData.equipment[`/equipment_types/${type}`] = new Equipment(currentEquipment.itemHrid, currentEquipment.enhancementLevel);
         }
     });

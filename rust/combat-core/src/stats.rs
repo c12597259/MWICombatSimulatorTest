@@ -13,6 +13,8 @@ pub struct NumericCombatStats {
     #[serde(default, skip_serializing_if = "zero")]
     pub dragonbreath_resistance: f64,
     #[serde(default, skip_serializing_if = "zero")]
+    pub finisher: f64,
+    #[serde(default, skip_serializing_if = "zero")]
     pub smite: f64,
     #[serde(default, skip_serializing_if = "zero")]
     pub shatter: f64,
@@ -270,6 +272,7 @@ impl Default for CombatStats {
         Self {
             numeric: NumericCombatStats {
                 dragonbreath_resistance: 0.0,
+                finisher: 0.0,
                 smite: 0.0,
                 shatter: 0.0,
                 overkill: 0.0,
@@ -375,6 +378,7 @@ impl CombatStats {
         match key {
             "dragonbreathResistance" => self.dragonbreath_resistance,
             "smite" => self.smite,
+            "finisher" => self.finisher,
             "shatter" => self.shatter,
             "overkill" => self.overkill,
             "echo" => self.echo,
@@ -465,6 +469,7 @@ impl CombatStats {
         match key {
             "dragonbreathResistance" => self.dragonbreath_resistance = value,
             "smite" => self.smite = value,
+            "finisher" => self.finisher = value,
             "shatter" => self.shatter = value,
             "overkill" => self.overkill = value,
             "echo" => self.echo = value,
@@ -671,7 +676,8 @@ impl Default for CombatDetails {
         }
     }
 }
-pub const EQUIPMENT_STATS: [&str; 70] = [
+pub const EQUIPMENT_STATS: [&str; 71] = [
+    "finisher",
     "stabAccuracy",
     "slashAccuracy",
     "smashAccuracy",

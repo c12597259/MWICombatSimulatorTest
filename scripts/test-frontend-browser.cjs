@@ -298,6 +298,64 @@ async function main() {
             await rootPage.close();
             report.checks.push({name:'root and GitHub Pages subpath load'});
         }
+        const temple = await context.newPage();
+        temple.on('pageerror', error => errors.push(String(error)));
+        const templeUrl = new URL(base);
+        templeUrl.searchParams.set('lng', 'zh');
+        await temple.goto(templeUrl.href, {waitUntil:'networkidle', timeout:60000});
+        const templeId = '/actions/combat/constellation_temple';
+        const dungeonOption = temple.locator(`#selectDungeon option[value="${templeId}"]`);
+        const weapon = temple.locator('#selectEquipment_weapon');
+        const toggle = temple.locator('#testServerToggle');
+        assert.equal(await dungeonOption.count(), 0);
+        await toggle.click();
+        assert.equal(await dungeonOption.textContent(), '星座神殿');
+        assert.equal(await temple.locator('#selectTalismanBelt option').count(), 5);
+        for (const [type, name] of [['hands','gemini_gloves'],['off_hand','orions_shield'],['weapon','taurus_slasher']]) {
+            const select = temple.locator('#selectEquipment_' + type);
+            await select.selectOption('/items/' + name);
+            await temple.locator('#selectEquipment_' + type + '_refinement').click();
+            assert.equal(await select.inputValue(), '/items/' + name + '_refined');
+        }
+        assert.equal(await temple.locator('#combatStat_finisher').textContent(), '32%');
+        await toggle.click();
+        assert.equal(await dungeonOption.count(), 0);
+        assert.equal(await weapon.inputValue(), '');
+        await toggle.click();
+        assert.equal(await weapon.inputValue(), '/items/taurus_slasher_refined');
+        report.checks.push({name:'test-only gear, refinement and profile switching'});
+        const party = read(path.join(root,'tests/fixtures/combat/synthetic-party.json'));
+        for (const member of Object.values(party)) {
+            for (const skill of ['stamina','intelligence','attack','melee','defense','ranged','magic']) member.player[skill+'Level'] = 400;
+            member.talismans = {belt:{hrid:'/items/large_talisman_belt', enhancementLevel:10}};
+        }
+        await temple.locator('#buttonImportExport').click();
+        await temple.locator('#inputSetGroupCombatAll').fill(JSON.stringify(Object.fromEntries(
+            Object.entries(party).map(([slot, member]) => [slot, JSON.stringify(member)]))));
+        await temple.locator('#buttonImportSet').click();
+        await temple.locator('#importExportModal [data-bs-dismiss="modal"]').last().click();
+        assert.equal(await temple.locator('#selectTalismanBelt').inputValue(), '/items/orions_belt');
+        await temple.locator('#buttonSimulationSetup').click();
+        await temple.locator('#simDungeonToggle').check();
+        await temple.locator('#selectDungeon').selectOption(templeId);
+        await temple.locator('#templeDetails summary').click();
+        assert.match(await temple.locator('#templeRecipes').innerText(), /巨龙钥匙碎片 × 1/);
+        await temple.locator('#templeDetails summary').click();
+        assert.equal(await temple.locator('.player-checkbox:checked').count(), 5);
+        assert.equal(await temple.locator('#selectDifficulty option:enabled').count(), 3);
+        await temple.locator('#inputSimulationTime').fill('6');
+        await temple.locator('#buttonStartSimulation').click();
+        await temple.waitForFunction(() => document.querySelector('#simulationResultKills').innerText.includes('猎户座')
+            || document.querySelector('#errorModal.show'), null, {timeout:30000});
+        assert.equal(await temple.locator('#errorModal').isVisible(), false);
+        await temple.locator('#simulationResultDrops [data-item-hrid="/items/constellation_chest"]').first().waitFor({state:'attached',timeout:5000});
+        await temple.locator('#buttonSimulationPlan').click();
+        await temple.locator('#selectSimulationPlanTarget').selectOption('/items/constellation_chest');
+        await temple.locator('#buttonAddSimulationPlanTarget').click();
+        assert.ok(await temple.locator('#simulationPlanStepRows select[data-plan-action="history-source"] option').count() > 1);
+        await temple.close();
+        report.checks.push({name:'legacy belt, five-player Temple, chest drops and separate test plans'});
+
         // Stub the clipboard so the test never touches the user's clipboard.
         await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
             configurable: true, value: { writeText: async text => JSON.parse(text) }

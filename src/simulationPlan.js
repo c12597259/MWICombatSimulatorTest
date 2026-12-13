@@ -26,7 +26,7 @@ export const SIMULATION_PLAN_SKILLS = Object.freeze([
     "magic",
 ]);
 
-export const SIMULATION_PLAN_MAPS = Object.freeze([
+const ALL_MAPS = Object.freeze([
     { code: "图1", mapKey: "zone:/actions/combat/smelly_planet" },
     { code: "图2", mapKey: "zone:/actions/combat/swamp_planet" },
     {
@@ -74,10 +74,12 @@ export const SIMULATION_PLAN_MAPS = Object.freeze([
         mapKey: "zone:/actions/combat/infernal_abyss",
         fragmentItemHrid: "/items/burning_key_fragment",
     },
+    { code: "图12", mapKey: "zone:/actions/combat/dragon_planet", fragmentItemHrid: "/items/dragon_key_fragment", testOnly: true },
     { code: "D1", mapKey: "dungeon:/actions/combat/chimerical_den" },
     { code: "D2", mapKey: "dungeon:/actions/combat/sinister_circus" },
     { code: "D3", mapKey: "dungeon:/actions/combat/enchanted_fortress" },
     { code: "D4", mapKey: "dungeon:/actions/combat/pirate_cove" },
+    { code: "D5", mapKey: "dungeon:/actions/combat/constellation_temple", testOnly: true },
 ].map((definition, index) => Object.freeze({
     ...definition,
     order: index,
@@ -85,15 +87,17 @@ export const SIMULATION_PLAN_MAPS = Object.freeze([
     mapHrid: definition.mapKey.slice(definition.mapKey.indexOf(":") + 1),
 })));
 
+export const SIMULATION_PLAN_MAPS = Object.freeze(ALL_MAPS.filter(map => !map.testOnly));
 const MAP_DEFINITION_BY_KEY = new Map(
-    SIMULATION_PLAN_MAPS.map((definition) => [definition.mapKey, definition]),
+    ALL_MAPS.map((definition) => [definition.mapKey, definition]),
 );
 
-const FRAGMENT_TARGETS = SIMULATION_PLAN_MAPS
+const FRAGMENT_TARGETS = ALL_MAPS
     .filter((definition) => definition.fragmentItemHrid)
     .map((definition) => ({
         id: definition.fragmentItemHrid,
         type: "fragment",
+        testOnly: definition.testOnly,
         code: definition.code,
         itemHrid: definition.fragmentItemHrid,
         sources: [{
@@ -152,6 +156,19 @@ const KEY_TARGETS = [
             "zone:/actions/combat/infernal_abyss",
         ],
     },
+    {
+        id: "/items/constellation_chest_key",
+        type: "key",
+        code: "D5",
+        testOnly: true,
+        itemHrid: "/items/constellation_chest_key",
+        sourceMapKeys: [
+            "zone:/actions/combat/golem_cave",
+            "zone:/actions/combat/twilight_zone",
+            "zone:/actions/combat/infernal_abyss",
+            "zone:/actions/combat/dragon_planet",
+        ],
+    },
 ].map((definition) => ({
     ...definition,
     sources: definition.sourceMapKeys.map((mapKey) => ({
@@ -198,6 +215,16 @@ const DUNGEON_TARGETS = [
         keyItemHrid: "/items/pirate_chest_key",
         mapKey: "dungeon:/actions/combat/pirate_cove",
     },
+    {
+        id: "/items/constellation_chest",
+        type: "dungeon",
+        code: "D5",
+        testOnly: true,
+        itemHrid: "/items/constellation_chest",
+        refinementItemHrid: "/items/constellation_refinement_chest",
+        keyItemHrid: "/items/constellation_chest_key",
+        mapKey: "dungeon:/actions/combat/constellation_temple",
+    },
 ].map((definition) => ({
     ...definition,
     sources: [{
@@ -207,7 +234,7 @@ const DUNGEON_TARGETS = [
     }],
 }));
 
-export const SIMULATION_PLAN_TARGETS = Object.freeze([
+export const TEST_SERVER_PLAN_TARGETS = Object.freeze([
     ...FRAGMENT_TARGETS,
     ...KEY_TARGETS,
     ...DUNGEON_TARGETS,
@@ -216,8 +243,9 @@ export const SIMULATION_PLAN_TARGETS = Object.freeze([
     sources: Object.freeze(definition.sources.map((source) => Object.freeze({ ...source }))),
 })));
 
+export const SIMULATION_PLAN_TARGETS = Object.freeze(TEST_SERVER_PLAN_TARGETS.filter(target => !target.testOnly));
 const TARGET_DEFINITION_BY_ID = new Map(
-    SIMULATION_PLAN_TARGETS.map((definition) => [definition.id, definition]),
+    TEST_SERVER_PLAN_TARGETS.map((definition) => [definition.id, definition]),
 );
 
 function toFiniteNumber(value, fallback = 0) {
@@ -299,7 +327,7 @@ function getOrCreatePlayerSummary(playerMap, player) {
 }
 
 export function getSimulationPlanMapDefinition(mapKey) {
-    return MAP_DEFINITION_BY_KEY.get(String(mapKey ?? "")) ?? null;
+    return MAP_DEFINITION_BY_KEY.get(String(mapKey ?? "").replace(/^test:/, "")) ?? null;
 }
 
 export function getSimulationPlanTargetDefinition(targetId) {
@@ -326,16 +354,16 @@ export function compareSimulationPlanMapKeys(leftMapKey, rightMapKey) {
 }
 
 export function getDungeonTarget(mapKey) {
-    return DUNGEON_TARGETS.find(target => target.mapKey === mapKey);
+    return DUNGEON_TARGETS.find(target => target.mapKey === mapKey?.replace(/^test:/, ""));
 }
 
-export function getDungeonChestExpectations(difficulty, partySize, dropQuantity = 0) {
+export function getDungeonChestExpectations(difficulty, partySize, dropQuantity = 0, testServer = false) {
     const normalizedDifficulty = Math.max(0, Math.trunc(toFiniteNumber(difficulty)));
     const regularChestPerCompletion = 5 / Math.max(1, partySize) * (1 + dropQuantity);
     const refinementPerRegularChest = normalizedDifficulty >= 2
         ? 1
         : normalizedDifficulty >= 1
-            ? 0.33
+            ? (testServer ? 0.36 : 0.33)
             : 0;
     return {
         regularChestPerCompletion,
@@ -380,7 +408,7 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
         difficulty: Math.max(0, Math.trunc(toFiniteNumber(record.difficulty))),
         itemHrid,
         refinementPerRegularChest: isDungeon
-            ? getDungeonChestExpectations(record.difficulty, record.players.length).refinementPerRegularChest
+            ? getDungeonChestExpectations(record.difficulty, record.players.length, 0, record.testServer).refinementPerRegularChest
             : 0,
         ...(isDungeon && { dungeonRewardVersion: DUNGEON_REWARD_VERSION, estimatedDungeonQuantity: record.players.some(p => !Number.isFinite(p.combatDropQuantity)
             && !Number.isFinite(p.expectedDropsPerHour?.[itemHrid])) }),
