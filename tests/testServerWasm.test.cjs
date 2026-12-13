@@ -209,8 +209,8 @@ test('WASM event traces preserve party parry, aura upgrades and pawn resources',
     const casting = orion.find(f => f.heap.some(e => e.ability === meteor));
     const landed = orion.find(f => f.event.ability === meteor);
     const meteorUsed = frame => frame.units[1].state.abilities.find(a => a.hrid === meteor).lastUsed;
-    assert.equal(meteorUsed(casting), -100e9);
-    assert.equal(meteorUsed(landed), landed.time);
+    assert.equal(meteorUsed(casting), casting.time);
+    assert.equal(meteorUsed(landed), casting.time);
     assert.ok(landed.time > casting.time);
     const spells = ['fireball', 'taunt'].map(name => ({ hrid: '/abilities/' + name, level: 1, triggers: [] }));
     const priority = trace(experimental, [{ ...player, abilities: spells }], dragon, [], 2);

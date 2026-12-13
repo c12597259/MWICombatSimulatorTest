@@ -516,7 +516,10 @@ impl Deref for Ability {
 
 impl Ability {
     pub(crate) fn cooldown_on_start(&self) -> bool {
-        self.hrid == "/abilities/dragonbreath"
+        matches!(
+            self.hrid.as_str(),
+            "/abilities/dragonbreath" | "/abilities/meteor_shower"
+        )
     }
 
     fn from_definition(mut definition: AbilityDefinition) -> Self {

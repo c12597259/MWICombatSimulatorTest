@@ -176,7 +176,7 @@ class Ability {
     }
 
     get cooldownOnStart() {
-        return this.hrid === "/abilities/dragonbreath";
+        return this.hrid === "/abilities/dragonbreath" || this.hrid === "/abilities/meteor_shower";
     }
 
     allyBuff(buff, source) {

@@ -296,7 +296,7 @@ test('Dragonbreath rolls from 50% to 100% of its maximum before mitigation', () 
     }
 });
 
-test('cast speed affects both channels but only Dragonbreath spends cooldown on start', () => {
+test('Dragonbreath and Meteor Shower scale with cast speed and start cooldown when casting begins', () => {
     setCombatDataProfile(true);
     const source = new Monster('/monsters/elder_dragon', 5); source.reset();
     const player = new Player(); player.reset();
@@ -319,15 +319,16 @@ test('cast speed affects both channels but only Dragonbreath spends cooldown on 
     assert.equal(trigger.isActive(player, source, [player], [source], 1e9), false);
     const meteor = new Ability("/abilities/meteor_shower", 1, []);
     source.abilities = [meteor];
+    const meteorStart = sim.simulationTime;
     sim.eventQueue.clear();
     sim.addNextAttackEvent(source);
     assert.equal(sim.eventQueue.getMatching(e => e.ability === meteor).time, sim.simulationTime + 5e9 / 1.5175);
-    assert.ok(meteor.lastUsed < 0);
+    assert.equal(meteor.lastUsed, meteorStart);
     assert.equal(source.isCharging, true);
     sim.simulationTime = source.chargingUntil;
     sim.tryUseAbility(source, meteor);
-    assert.equal(meteor.lastUsed, sim.simulationTime);
-    assert.equal(meteor.lastUsed + meteor.cooldownDuration, sim.simulationTime + 30e9);
+    assert.equal(meteor.lastUsed, meteorStart);
+    assert.equal(meteor.lastUsed + meteor.cooldownDuration, meteorStart + 30e9);
 });
 
 test('threat includes base, zero-CD spells are last and regular cooldown starts at completion', () => {
@@ -436,7 +437,7 @@ test('Shield Bash damage responds to elemental resistance only in test mode', ()
     assert.equal(expose.ratioBoostCap, 0.5);
 });
 
-test('stun and silence interrupt both spells but spend only the Dragonbreath cooldown', () => {
+test('stun and silence interrupt Dragonbreath and Meteor Shower without refunding cooldown', () => {
     setCombatDataProfile(true); Math.random = () => 0;
     for (const status of ['stun', 'silence']) for (const name of ['dragonbreath', 'meteor_shower']) {
         const dragon = new Monster('/monsters/frostfire_dragon'); dragon.reset();
@@ -451,7 +452,7 @@ test('stun and silence interrupt both spells but spend only the Dragonbreath coo
             silenceChance: status === 'silence' ? 1 : 0, silenceDuration: 1e9 };
         sim.processAbilityDamageEffect(player, ability, effect);
         assert.equal(dragon.isCharging, false);
-        assert.equal(breath.lastUsed, name === 'dragonbreath' ? 0 : Number.MIN_SAFE_INTEGER);
+        assert.equal(breath.lastUsed, 0);
         assert.equal(sim.eventQueue.getMatching(e => e.ability === breath), null);
     }
 });
