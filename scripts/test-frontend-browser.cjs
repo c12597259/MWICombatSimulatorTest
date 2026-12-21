@@ -357,7 +357,9 @@ async function main() {
         const purity = templeDrops.locator('button[data-item-hrid="/items/purity_rune"]');
         assert.match(await purity.getAttribute('title'), /纯净符文/);
         assert.ok(Math.abs(Number(await purity.getAttribute('data-quantity')) - chestCount * .036) < 1e-8);
-        assert.equal(await purity.locator('svg').count(), 1);
+        assert.equal(await purity.locator('svg').count(), 0);
+        assert.equal(await purity.locator('.drop-inventory-fallback').textContent(), '纯净符文');
+        assert.match(await purity.locator('.drop-inventory-quantity').textContent(), /\d/);
         for (const name of ['混沌符文', '平衡符文', '无限符文']) assert.ok((await templeDrops.innerText()).includes(name));
         assert.equal(await templeDrops.locator('button[data-item-hrid="/items/balance_rune"]').count(), 0);
         report.checks.push({name:'T1 completion rune and separate estimates for opening regular chests'});
