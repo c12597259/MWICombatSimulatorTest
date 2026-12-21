@@ -4,13 +4,42 @@ import itemDetailMap from './combatsimulator/data/itemDetailMap.json';
 
 const availableIcons = new Set(iconNames);
 const svgNamespace = 'http://www.w3.org/2000/svg';
+// Compact, distinct glyphs for runes missing from the bundled item sprite.
+const runeGlyphs = {
+    change_rune: ['#2582be', 'M14 20H36L30 14M36 30H14L20 36'],
+    creation_rune: ['#198456', 'M25 13V37M13 25H37M17 17L33 33M17 33L33 17'],
+    destruction_rune: ['#c44242', 'M16 15L34 35M34 15L16 35M25 14V19M25 31V36'],
+    power_rune: ['#b7620f', 'M28 12L16 27H24L22 38L34 22H26Z'],
+    chaos_rune: ['#7c43ab', 'M15 17H20L30 33H36L32 29M15 33H20L30 17H36L32 21'],
+    balance_rune: ['#226f87', 'M25 14V35M20 35H30M14 19H36M17 19L12 28H22ZM33 19L28 28H38Z'],
+    infinity_rune: ['#5148b4', 'M25 25C9 2 9 48 25 25S41 48 25 25Z'],
+    purity_rune: ['#447b9d', 'M25 11L29 21L38 25L29 29L25 39L21 29L12 25L21 21Z'],
+};
+
 export function createDropIcon(itemHrid) {
     const iconName = itemHrid.split('/').pop();
-    if (!availableIcons.has(iconName)) return null;
+    const rune = runeGlyphs[iconName];
+    if (!availableIcons.has(iconName) && !rune) return null;
     const icon = document.createElementNS(svgNamespace, 'svg');
     icon.setAttribute('viewBox', '0 0 50 50');
     icon.setAttribute('aria-hidden', 'true');
     icon.setAttribute('focusable', 'false');
+    if (rune) {
+        const stone = document.createElementNS(svgNamespace, 'path');
+        stone.setAttribute('d', 'M25 2L44 13V37L25 48L6 37V13Z');
+        stone.setAttribute('fill', rune[0]);
+        stone.setAttribute('stroke', '#233144');
+        stone.setAttribute('stroke-width', '2');
+        const glyph = document.createElementNS(svgNamespace, 'path');
+        glyph.setAttribute('d', rune[1]);
+        glyph.setAttribute('fill', 'none');
+        glyph.setAttribute('stroke', 'white');
+        glyph.setAttribute('stroke-linejoin', 'round');
+        glyph.setAttribute('stroke-linecap', 'round');
+        glyph.setAttribute('stroke-width', '2.8');
+        icon.append(stone, glyph);
+        return icon;
+    }
     const use = document.createElementNS(svgNamespace, 'use');
     use.setAttribute('href', `${spriteUrl}#${iconName}`);
     icon.append(use);

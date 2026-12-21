@@ -427,6 +427,9 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
                     : toFiniteNumber(player.expectedDropsPerHour?.[itemHrid]),
             )),
             experiencePerHour: normalizeRateMap(player.experiencePerHour),
+            runeDropsPerHour: normalizeRateMap(Object.fromEntries(
+                Object.entries(player.expectedDropsPerHour ?? {}).filter(([item]) => item.endsWith("_rune")),
+            )),
             consumablesPerHour: normalizeRateMap(player.consumablesPerHour),
         })),
     };
@@ -602,6 +605,7 @@ export function calculateSimulationPlanStep(step, {
                 summary.combatHours += source.durationHours;
                 addRateMap(summary.experienceGained, player.experienceGained);
                 addRateMap(summary.consumablesUsed, player.consumablesUsed);
+                addRateMap(summary.expectedDrops, player.runeDropsPerHour, source.durationHours);
                 addRateMap(summary.expectedDrops, {
                     [source.itemHrid]: player.gatheredAmount,
                 });

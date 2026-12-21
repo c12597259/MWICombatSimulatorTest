@@ -327,6 +327,8 @@ async function main() {
         const party = read(path.join(root,'tests/fixtures/combat/synthetic-party.json'));
         for (const member of Object.values(party)) {
             for (const skill of ['stamina','intelligence','attack','melee','defense','ranged','magic']) member.player[skill+'Level'] = 400;
+            // Keep the reward UI test independent of a random wipe in the five-spawn group.
+            for (const item of member.player.equipment) item.enhancementLevel = 20;
             member.talismans = {belt:{hrid:'/items/large_talisman_belt', enhancementLevel:10}};
         }
         await temple.locator('#buttonImportExport').click();
@@ -343,12 +345,22 @@ async function main() {
         await temple.locator('#templeDetails summary').click();
         assert.equal(await temple.locator('.player-checkbox:checked').count(), 5);
         assert.equal(await temple.locator('#selectDifficulty option:enabled').count(), 3);
-        await temple.locator('#inputSimulationTime').fill('6');
+        await temple.locator('#selectDifficulty').selectOption('1');
+        await temple.locator('#inputSimulationTime').fill('12');
         await temple.locator('#buttonStartSimulation').click();
         await temple.waitForFunction(() => document.querySelector('#simulationResultKills').innerText.includes('猎户座')
             || document.querySelector('#errorModal.show'), null, {timeout:30000});
         assert.equal(await temple.locator('#errorModal').isVisible(), false);
         await temple.locator('#simulationResultDrops [data-item-hrid="/items/constellation_chest"]').first().waitFor({state:'attached',timeout:5000});
+        const templeDrops = temple.locator('#simulationResultDrops');
+        const chestCount = Number(await templeDrops.locator('button[data-item-hrid="/items/constellation_chest"]').getAttribute('data-quantity'));
+        const purity = templeDrops.locator('button[data-item-hrid="/items/purity_rune"]');
+        assert.match(await purity.getAttribute('title'), /纯净符文/);
+        assert.ok(Math.abs(Number(await purity.getAttribute('data-quantity')) - chestCount * .036) < 1e-8);
+        assert.equal(await purity.locator('svg').count(), 1);
+        for (const name of ['混沌符文', '平衡符文', '无限符文']) assert.ok((await templeDrops.innerText()).includes(name));
+        assert.equal(await templeDrops.locator('button[data-item-hrid="/items/balance_rune"]').count(), 0);
+        report.checks.push({name:'T1 completion rune and separate estimates for opening regular chests'});
         await temple.locator('#buttonSimulationPlan').click();
         await temple.locator('#selectSimulationPlanTarget').selectOption('/items/constellation_chest');
         await temple.locator('#buttonAddSimulationPlanTarget').click();

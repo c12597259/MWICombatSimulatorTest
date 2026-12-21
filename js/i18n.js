@@ -11960,6 +11960,13 @@
 for (const [language, index] of [["en", 0], ["zh", 1]]) {
     const translations = Wa[language].translation;
     translations.combatStats.finisher = ["Finisher", "终结"][index];
+    translations.runeDrops = {
+        hourly: ["Direct rune drops per hour", "每小时直接掉落的符文"][index],
+        opening: ["If all regular chests are opened (keys required)", "普通箱全部开完的额外预期（需钥匙）"][index],
+        floor: ["Labyrinth exit through floor", "迷宫通关至第几层"][index],
+        chance: ["Purity Rune chance at this exit", "本层出口纯净符文概率"][index],
+        total: ["Expected per run from floor 8, separate from room drops", "从第 8 层起每轮累计期望，不计入房间掉落"][index],
+    };
     translations.actionNames["/actions/combat/constellation_temple"] = ["Constellation Temple", "星座神殿"][index];
     translations.monsterNames["/monsters/pegasus"] = ["Pegasus", "飞马座"][index];
     translations.monsterNames["/monsters/gemini"] = ["Gemini", "双子座"][index];
@@ -11982,6 +11989,16 @@ for (const [language, index] of [["en", 0], ["zh", 1]]) {
     translations.itemNames["/items/dracos_eye"] = ["Draco's Eye", "天龙之眼"][index];
     translations.itemNames["/items/dragon_belt"] = ["Dragon Belt", "巨龙腰带"][index];
     translations.itemNames["/items/dragon_key_fragment"] = ["Dragon Key Fragment", "巨龙钥匙碎片"][index];
+    translations.itemNames["/items/change_rune"] = ["Change Rune", "变化符文"][index];
+    translations.itemNames["/items/creation_rune"] = ["Creation Rune", "创造符文"][index];
+    translations.itemNames["/items/destruction_rune"] = ["Destruction Rune", "毁灭符文"][index];
+    translations.itemNames["/items/power_rune"] = ["Power Rune", "力量符文"][index];
+    translations.itemNames["/items/chaos_rune"] = ["Chaos Rune", "混沌符文"][index];
+    translations.itemNames["/items/balance_rune"] = ["Balance Rune", "平衡符文"][index];
+    translations.itemNames["/items/infinity_rune"] = ["Infinity Rune", "无限符文"][index];
+    translations.itemNames["/items/purity_rune"] = ["Purity Rune", "纯净符文"][index];
+    translations.itemNames["/items/ethereal_fabric"] = ["Ethereal Fabric", "以太布料"][index];
+    translations.itemNames["/items/ethereal_fiber"] = ["Ethereal Fiber", "以太纤维"][index];
     translations.itemNames["/items/dragon_leather"] = ["Dragon Leather", "龙皮革"][index];
     translations.itemNames["/items/eternal_cheese"] = ["Eternal Cheese", "永恒奶酪"][index];
     translations.itemNames["/items/eternal_milk"] = ["Eternal Milk", "永恒牛奶"][index];

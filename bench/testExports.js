@@ -13,6 +13,7 @@ export { default as actionDetailMap } from "../src/combatsimulator/data/actionDe
 export { default as combatMonsterDetailMap } from "../src/combatsimulator/data/combatMonsterDetailMap.json";
 export { setCombatDataProfile } from "../src/combatsimulator/combatDataProfile.js";
 export * from "../src/combatsimulator/combatRules.js";
+export * from "../src/expectedDrops.js";
 export * from "../src/zoneSelection.js";
 export * from "../src/talismans.js";
 

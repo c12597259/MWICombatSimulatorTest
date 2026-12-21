@@ -116,7 +116,8 @@ for (const spec of [
     { name: 'dungeon-t1', testServer: true, zone: '/actions/combat/enchanted_fortress', tier: 1, talismans: true, seconds: 3600 },
     { name: 'dungeon-t2', testServer: true, zone: '/actions/combat/pirate_cove', tier: 2, talismans: true, seconds: 3600 },
     ...[0, 1, 2].map(tier => ({ name: 'temple-t' + tier, testServer: true, temple: true,
-        zone: '/actions/combat/constellation_temple', tier, talismans: true, level: 500, seconds: 9000 })),
+        // The updated five-spawn wave group can wipe this party on the first T2 attempt.
+        zone: '/actions/combat/constellation_temple', tier, talismans: true, level: 500, seconds: tier === 2 ? 21600 : 9000 })),
     { name: 'mimic', testServer: true, lab: '/monsters/mimic', talismans: true },
     { name: 'labyrinth', testServer: true, lab: '/monsters/cyclops', talismans: true },
     ...[42, 123456].flatMap(seed => [

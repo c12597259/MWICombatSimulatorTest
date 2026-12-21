@@ -14,12 +14,69 @@ await new Promise((resolve, reject) => {
 });
 const { Player, Monster, Ability, Consumable, Equipment, Trigger, CombatSimulator, CombatUtilities, Zone,
     actionDetailMap, combatMonsterDetailMap, getSelectableCombatZones, setCombatDataProfile,
+    calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity,
     monsterExperienceMultiplier, monsterDropMultiplier, firstMonsterAbilityDelay } = require(root + '.bench/test-server-tests.cjs');
 globalThis.CustomEvent ??= class CustomEvent extends Event {
     constructor(type, options) { super(type); this.detail = options.detail; }
 };
 const originalRandom = Math.random;
 afterEach(() => { setCombatDataProfile(false); Math.random = originalRandom; });
+
+test('all rune-bearing monsters respect tier gates, normal luck, party share and profile isolation', () => {
+    const cases = [
+        ['change', 'dusk_revenant', 'the_watcher', 'marine_huntress'],
+        ['creation', 'crystal_colossus', 'red_panda', 'luna_empress'],
+        ['destruction', 'demonic_overlord', 'chronofrost_sorcerer', 'gobo_chieftain'],
+    ].flatMap(([rune, boss, solo, early]) => [
+        [boss, rune, 4, .036], [solo, rune, 4, .009], [early, rune, 5, .01],
+    ]);
+    for (const dragon of ['evergreen_dragon', 'frostfire_dragon', 'sky_dragon']) cases.push([dragon, 'power', 1, .003]);
+    cases.push(['elder_dragon', 'chaos', 2, .084]);
+    for (const [monster, rune, tier, chance] of cases) {
+        const item = '/items/' + rune + '_rune';
+        const result = { testServer: true, difficultyTier: tier, numberOfPlayers: 3,
+            deaths: { ['/monsters/' + monster]: 300, player1: 4 }, dropRateMultiplier: { player1: 1.2 },
+            rareFindMultiplier: { player1: 5 }, combatDropQuantity: { player1: .25 }, debuffOnLevelGap: { player1: -.1 } };
+        const drops = calcExpectedDropMap(result, 'player1');
+        assert.ok(Math.abs(drops.get(item) - 100 * chance * 1.2 * 1.25 * .9) < 1e-9, monster);
+        assert.ok(!calcExpectedDropMap({ ...result, difficultyTier: tier - 1 }, 'player1').has(item));
+        setCombatDataProfile(true);
+        assert.ok(!calcExpectedDropMap({ ...result, testServer: false }, 'player1').has(item));
+        setCombatDataProfile(false);
+    }
+});
+
+test('purity rolls only for completed test dungeons and only regular Temple chests contain runes', () => {
+    const zones = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove', 'constellation_temple'];
+    for (const [i, name] of zones.entries()) {
+        for (const tier of [0, 1, 2]) {
+            const result = { testServer: true, isDungeon: true, zoneName: '/actions/combat/' + name,
+                difficultyTier: tier, numberOfPlayers: 4, dungeonsCompleted: 80, dungeonsFailed: 20,
+                combatDropQuantity: { player1: .2 }, dropRateMultiplier: { player1: 2 } };
+            const drops = calcExpectedDropMap(result, 'player1');
+            const rate = [0, [.018, .0216, .0252, .0288, .036][i], [.049, .0588, .0686, .0784, .098][i]][tier];
+            const purity = '/items/purity_rune';
+            assert.equal(drops.has(purity), tier > 0);
+            assert.ok(Math.abs((drops.get(purity) ?? 0) - 120 * rate) < 1e-9);
+            assert.equal(calcExpectedDropMap({ ...result, dungeonsCompleted: 0 }, 'player1').size, 0);
+            assert.ok(!calcExpectedDropMap({ ...result, testServer: false }, 'player1').has(purity));
+            const opened = getChestRuneYields(drops, true);
+            assert.equal(opened.size, i === 4 ? 3 : 0);
+            if (i === 4) for (const rune of ['chaos', 'balance', 'infinity']) {
+                const item = '/items/' + rune + '_rune';
+                assert.ok(!drops.has(item));
+                assert.ok(Math.abs(opened.get(item) - 3.6) < 1e-9);
+            }
+        }
+    }
+});
+
+test('labyrinth purity is per exit starting on floor eight', () => {
+    assert.deepEqual(getLabyrinthPurity(7), { chance: 0, total: 0 });
+    assert.deepEqual(getLabyrinthPurity(8), { chance: .02, total: .02 });
+    assert.deepEqual(getLabyrinthPurity(12), { chance: .1, total: .30 });
+    assert.deepEqual(getLabyrinthPurity(13), { chance: .12, total: .42 });
+});
 
 test('party parry tries each eligible living unit in order and stops at the first success', () => {
     const players = Array.from({length: 5}, () => new Player());
@@ -197,6 +254,7 @@ test('Temple fixed waves, Meteor Shower and renamed belts come from the test pro
     setCombatDataProfile(true);
     const temple = new Zone('/actions/combat/constellation_temple', 2);
     assert.equal(temple.dungeonSpawnInfo.maxWaves, 50);
+    assert.equal(temple.dungeonSpawnInfo.randomSpawnInfoMap[15].maxSpawnCount, 5);
     const waves = Array.from({length: 50}, () => temple.getNextWave());
     assert.ok(waves.every(wave => wave.length > 0));
     const draco = waves[44][0], orion = waves[49][0];

@@ -1,12 +1,11 @@
 {
     "metadata": {
         "source": "https://test.milkywayidle.com",
-        "clientBundle": "https://test.milkywayidle.com/static/js/main.4c67389d.chunk.js",
         "gameVersion": "v1.20260927.0",
-        "versionTimestamp": "2026-12-13T08:29:09.617125119Z",
-        "capturedDate": "2026-12-13",
-        "scope": "Combat excluding guild trials, changed equipment and drinks, dragon and Constellation Temple rewards and crafting. Empty dungeon buffs normalized to arrays.",
-        "sha256": "3831d83c15928e1f887e42df77755e40167221c69086e1fef3c34fd5cfc8ed6b"
+        "versionTimestamp": "2026-12-21T12:50:38.806875183Z",
+        "capturedDate": "2026-12-21",
+        "scope": "Combat excluding guild trials, changed equipment and drinks, dragon and Constellation Temple rewards, runes and related crafting. Empty dungeon buffs normalized to arrays.",
+        "sha256": "a1cfa9790fc0b53b4a7c83add70b3aca83f6587b7d79881da7276a7b27467bf8"
     },
     "definitions": {
         "combatMonsterDetailMap": {
@@ -1275,6 +1274,13 @@
                         "maxCount": 1
                     },
                     {
+                        "itemHrid": "/items/destruction_rune",
+                        "dropRate": -0.015,
+                        "dropRatePerDifficultyTier": 0.005,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
                         "itemHrid": "/items/basic_magic_charm",
                         "dropRate": -0.012,
                         "dropRatePerDifficultyTier": 0.006,
@@ -1568,6 +1574,13 @@
                         "maxCount": 1
                     },
                     {
+                        "itemHrid": "/items/creation_rune",
+                        "dropRate": -0.06,
+                        "dropRatePerDifficultyTier": 0.02,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
                         "itemHrid": "/items/basic_defense_charm",
                         "dropRate": -0.009,
                         "dropRatePerDifficultyTier": 0.006,
@@ -1844,6 +1857,13 @@
                         "itemHrid": "/items/burning_key_fragment",
                         "dropRate": -0.02,
                         "dropRatePerDifficultyTier": 0.04,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/destruction_rune",
+                        "dropRate": -0.06,
+                        "dropRatePerDifficultyTier": 0.02,
                         "minCount": 1,
                         "maxCount": 1
                     },
@@ -2422,6 +2442,13 @@
                         "maxCount": 1
                     },
                     {
+                        "itemHrid": "/items/change_rune",
+                        "dropRate": -0.06,
+                        "dropRatePerDifficultyTier": 0.02,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
                         "itemHrid": "/items/basic_attack_charm",
                         "dropRate": -0.009,
                         "dropRatePerDifficultyTier": 0.006,
@@ -2615,6 +2642,13 @@
                         "itemHrid": "/items/dragon_key_fragment",
                         "dropRate": 0.05,
                         "dropRatePerDifficultyTier": 0.1,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/chaos_rune",
+                        "dropRate": -0.06,
+                        "dropRatePerDifficultyTier": 0.06,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -3479,6 +3513,13 @@
                         "dropRatePerDifficultyTier": 0.0005,
                         "minCount": 1,
                         "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "dropRate": 0,
+                        "dropRatePerDifficultyTier": 0.0025,
+                        "minCount": 1,
+                        "maxCount": 1
                     }
                 ],
                 "rareDropTable": [
@@ -4313,6 +4354,13 @@
                         "dropRatePerDifficultyTier": 0.0005,
                         "minCount": 1,
                         "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "dropRate": 0,
+                        "dropRatePerDifficultyTier": 0.0025,
+                        "minCount": 1,
+                        "maxCount": 1
                     }
                 ],
                 "rareDropTable": [
@@ -5069,6 +5117,13 @@
                         "itemHrid": "/items/purple_key_fragment",
                         "dropRate": -0.015,
                         "dropRatePerDifficultyTier": 0.03,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/destruction_rune",
+                        "dropRate": -0.02,
+                        "dropRatePerDifficultyTier": 0.005,
                         "minCount": 1,
                         "maxCount": 1
                     },
@@ -6985,6 +7040,13 @@
                         "maxCount": 1
                     },
                     {
+                        "itemHrid": "/items/creation_rune",
+                        "dropRate": -0.02,
+                        "dropRatePerDifficultyTier": 0.005,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
                         "itemHrid": "/items/basic_intelligence_charm",
                         "dropRate": -0.01,
                         "dropRatePerDifficultyTier": 0.005,
@@ -7458,6 +7520,13 @@
                         "itemHrid": "/items/blue_key_fragment",
                         "dropRate": -0.0125,
                         "dropRatePerDifficultyTier": 0.025,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/change_rune",
+                        "dropRate": -0.02,
+                        "dropRatePerDifficultyTier": 0.005,
                         "minCount": 1,
                         "maxCount": 1
                     },
@@ -9031,6 +9100,13 @@
                         "maxCount": 1
                     },
                     {
+                        "itemHrid": "/items/creation_rune",
+                        "dropRate": -0.015,
+                        "dropRatePerDifficultyTier": 0.005,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
                         "itemHrid": "/items/basic_stamina_charm",
                         "dropRate": -0.006,
                         "dropRatePerDifficultyTier": 0.003,
@@ -9733,6 +9809,13 @@
                         "itemHrid": "/items/critical_aura",
                         "dropRate": 0,
                         "dropRatePerDifficultyTier": 0.0005,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "dropRate": 0,
+                        "dropRatePerDifficultyTier": 0.0025,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -10804,6 +10887,13 @@
                         "itemHrid": "/items/white_key_fragment",
                         "dropRate": -0.015,
                         "dropRatePerDifficultyTier": 0.03,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/change_rune",
+                        "dropRate": -0.015,
+                        "dropRatePerDifficultyTier": 0.005,
                         "minCount": 1,
                         "maxCount": 1
                     },
@@ -15688,7 +15778,7 @@
                     },
                     {
                         "itemHrid": "/items/holy_sword",
-                        "count": 60
+                        "count": 80
                     },
                     {
                         "itemHrid": "/items/garnet",
@@ -16240,6 +16330,13 @@
                                 "dropRatePerDifficultyTier": 0.6,
                                 "minCount": 1,
                                 "maxCount": 1
+                            },
+                            {
+                                "itemHrid": "/items/purity_rune",
+                                "dropRate": -0.005,
+                                "dropRatePerDifficultyTier": 0.02,
+                                "minCount": 1,
+                                "maxCount": 1
                             }
                         ],
                         "maxWaves": 50,
@@ -16706,6 +16803,13 @@
                                 "dropRatePerDifficultyTier": 0.6,
                                 "minCount": 1,
                                 "maxCount": 1
+                            },
+                            {
+                                "itemHrid": "/items/purity_rune",
+                                "dropRate": -0.01,
+                                "dropRatePerDifficultyTier": 0.04,
+                                "minCount": 1,
+                                "maxCount": 1
                             }
                         ],
                         "maxWaves": 50,
@@ -16795,7 +16899,7 @@
                                 ]
                             },
                             "15": {
-                                "maxSpawnCount": 4,
+                                "maxSpawnCount": 5,
                                 "maxTotalStrength": 350,
                                 "spawns": [
                                     {
@@ -17282,6 +17386,13 @@
                                 "itemHrid": "/items/enchanted_refinement_chest",
                                 "dropRate": -0.3,
                                 "dropRatePerDifficultyTier": 0.6,
+                                "minCount": 1,
+                                "maxCount": 1
+                            },
+                            {
+                                "itemHrid": "/items/purity_rune",
+                                "dropRate": -0.007,
+                                "dropRatePerDifficultyTier": 0.028,
                                 "minCount": 1,
                                 "maxCount": 1
                             }
@@ -19257,6 +19368,13 @@
                                 "dropRatePerDifficultyTier": 0.6,
                                 "minCount": 1,
                                 "maxCount": 1
+                            },
+                            {
+                                "itemHrid": "/items/purity_rune",
+                                "dropRate": -0.008,
+                                "dropRatePerDifficultyTier": 0.032,
+                                "minCount": 1,
+                                "maxCount": 1
                             }
                         ],
                         "maxWaves": 65,
@@ -19963,6 +20081,13 @@
                                 "itemHrid": "/items/sinister_refinement_chest",
                                 "dropRate": -0.3,
                                 "dropRatePerDifficultyTier": 0.6,
+                                "minCount": 1,
+                                "maxCount": 1
+                            },
+                            {
+                                "itemHrid": "/items/purity_rune",
+                                "dropRate": -0.006,
+                                "dropRatePerDifficultyTier": 0.024,
                                 "minCount": 1,
                                 "maxCount": 1
                             }
@@ -21431,18 +21556,18 @@
                 "maxDifficulty": 0,
                 "levelRequirement": {
                     "skillHrid": "/skills/crafting",
-                    "level": 100
+                    "level": 105
                 },
                 "baseTimeCost": 60000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/crafting",
-                    "value": 10000
+                    "value": 25000
                 },
                 "dropTable": null,
                 "essenceDropTable": [
                     {
                         "itemHrid": "/items/crafting_essence",
-                        "dropRate": 0.3333333333333333,
+                        "dropRate": 0.3416666666666666,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -21450,18 +21575,14 @@
                 "rareDropTable": [
                     {
                         "itemHrid": "/items/large_artisans_crate",
-                        "dropRate": 0.0009027777777777778,
+                        "dropRate": 0.0009375000000000001,
                         "minCount": 1,
                         "maxCount": 1
                     }
                 ],
-                "upgradeItemHrid": "",
+                "upgradeItemHrid": "/items/basic_talisman_core",
                 "retainAllEnhancement": false,
                 "inputItems": [
-                    {
-                        "itemHrid": "/items/basic_talisman_core",
-                        "count": 1
-                    },
                     {
                         "itemHrid": "/items/elder_eye",
                         "count": 10
@@ -21476,7 +21597,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 196
+                "sortIndex": 204
             },
             "/actions/crafting/ancient_lumber": {
                 "hrid": "/actions/crafting/ancient_lumber",
@@ -21654,7 +21775,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 200
+                "sortIndex": 198
             },
             "/actions/crafting/constellation_entry_key": {
                 "hrid": "/actions/crafting/constellation_entry_key",
@@ -21698,15 +21819,19 @@
                     },
                     {
                         "itemHrid": "/items/eternal_cheese",
-                        "count": 10
+                        "count": 8
                     },
                     {
                         "itemHrid": "/items/ancient_lumber",
-                        "count": 10
+                        "count": 8
                     },
                     {
                         "itemHrid": "/items/dragon_leather",
-                        "count": 10
+                        "count": 8
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 8
                     }
                 ],
                 "outputItems": [
@@ -21718,7 +21843,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 199
+                "sortIndex": 197
             },
             "/actions/crafting/expert_talisman_core": {
                 "hrid": "/actions/crafting/expert_talisman_core",
@@ -21729,18 +21854,18 @@
                 "maxDifficulty": 0,
                 "levelRequirement": {
                     "skillHrid": "/skills/crafting",
-                    "level": 100
+                    "level": 110
                 },
                 "baseTimeCost": 60000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/crafting",
-                    "value": 12000
+                    "value": 50000
                 },
                 "dropTable": null,
                 "essenceDropTable": [
                     {
                         "itemHrid": "/items/crafting_essence",
-                        "dropRate": 0.3333333333333333,
+                        "dropRate": 0.35,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -21748,18 +21873,14 @@
                 "rareDropTable": [
                     {
                         "itemHrid": "/items/large_artisans_crate",
-                        "dropRate": 0.0009027777777777778,
+                        "dropRate": 0.0009722222222222222,
                         "minCount": 1,
                         "maxCount": 1
                     }
                 ],
-                "upgradeItemHrid": "",
+                "upgradeItemHrid": "/items/advanced_talisman_core",
                 "retainAllEnhancement": false,
                 "inputItems": [
-                    {
-                        "itemHrid": "/items/advanced_talisman_core",
-                        "count": 1
-                    },
                     {
                         "itemHrid": "/items/dracos_eye",
                         "count": 10
@@ -21774,7 +21895,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 197
+                "sortIndex": 212
             },
             "/actions/crafting/orions_shield": {
                 "hrid": "/actions/crafting/orions_shield",
@@ -21886,7 +22007,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 201
+                "sortIndex": 202
             },
             "/actions/tailoring/dragon_belt": {
                 "hrid": "/actions/tailoring/dragon_belt",
@@ -21897,18 +22018,18 @@
                 "maxDifficulty": 0,
                 "levelRequirement": {
                     "skillHrid": "/skills/tailoring",
-                    "level": 100
+                    "level": 105
                 },
                 "baseTimeCost": 60000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/tailoring",
-                    "value": 50000
+                    "value": 100000
                 },
                 "dropTable": null,
                 "essenceDropTable": [
                     {
                         "itemHrid": "/items/tailoring_essence",
-                        "dropRate": 0.3333333333333333,
+                        "dropRate": 0.3416666666666666,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -21916,7 +22037,7 @@
                 "rareDropTable": [
                     {
                         "itemHrid": "/items/large_artisans_crate",
-                        "dropRate": 0.0009027777777777778,
+                        "dropRate": 0.0009375000000000001,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -21938,7 +22059,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 127
+                "sortIndex": 148
             },
             "/actions/tailoring/dragon_leather": {
                 "hrid": "/actions/tailoring/dragon_leather",
@@ -22104,7 +22225,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 139
+                "sortIndex": 141
             },
             "/actions/tailoring/orions_belt": {
                 "hrid": "/actions/tailoring/orions_belt",
@@ -22115,18 +22236,18 @@
                 "maxDifficulty": 0,
                 "levelRequirement": {
                     "skillHrid": "/skills/tailoring",
-                    "level": 100
+                    "level": 110
                 },
                 "baseTimeCost": 60000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/tailoring",
-                    "value": 100000
+                    "value": 200000
                 },
                 "dropTable": null,
                 "essenceDropTable": [
                     {
                         "itemHrid": "/items/tailoring_essence",
-                        "dropRate": 0.3333333333333333,
+                        "dropRate": 0.35,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -22134,7 +22255,7 @@
                 "rareDropTable": [
                     {
                         "itemHrid": "/items/large_artisans_crate",
-                        "dropRate": 0.0009027777777777778,
+                        "dropRate": 0.0009722222222222222,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -22156,7 +22277,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 128
+                "sortIndex": 156
             },
             "/actions/tailoring/orions_belt_refined": {
                 "hrid": "/actions/tailoring/orions_belt_refined",
@@ -22167,18 +22288,18 @@
                 "maxDifficulty": 0,
                 "levelRequirement": {
                     "skillHrid": "/skills/tailoring",
-                    "level": 110
+                    "level": 120
                 },
                 "baseTimeCost": 60000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/tailoring",
-                    "value": 150000
+                    "value": 300000
                 },
                 "dropTable": null,
                 "essenceDropTable": [
                     {
                         "itemHrid": "/items/tailoring_essence",
-                        "dropRate": 0.35,
+                        "dropRate": 0.3666666666666667,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -22186,7 +22307,7 @@
                 "rareDropTable": [
                     {
                         "itemHrid": "/items/large_artisans_crate",
-                        "dropRate": 0.0009722222222222222,
+                        "dropRate": 0.0010416666666666667,
                         "minCount": 1,
                         "maxCount": 1
                     }
@@ -22208,7 +22329,7 @@
                 "combatZoneInfo": null,
                 "maxPartySize": 0,
                 "buffs": null,
-                "sortIndex": 150
+                "sortIndex": 157
             },
             "/actions/tailoring/talisman_belt": {
                 "hrid": "/actions/tailoring/talisman_belt",
@@ -22224,7 +22345,7 @@
                 "baseTimeCost": 30000000000,
                 "experienceGain": {
                     "skillHrid": "/skills/tailoring",
-                    "value": 21600
+                    "value": 32400
                 },
                 "dropTable": null,
                 "essenceDropTable": [
@@ -22253,11 +22374,628 @@
                     {
                         "itemHrid": "/items/dragon_leather",
                         "count": 500
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 500
                     }
                 ],
                 "outputItems": [
                     {
                         "itemHrid": "/items/talisman_belt",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 130
+            },
+            "/actions/crafting/attunement_orb": {
+                "hrid": "/actions/crafting/attunement_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Attunement Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 110
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 90000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.35,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0009722222222222222,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/creation_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/chaos_rune",
+                        "count": 15
+                    },
+                    {
+                        "itemHrid": "/items/purity_rune",
+                        "count": 10
+                    },
+                    {
+                        "itemHrid": "/items/balance_rune",
+                        "count": 10
+                    },
+                    {
+                        "itemHrid": "/items/infinity_rune",
+                        "count": 3
+                    },
+                    {
+                        "itemHrid": "/items/mirror_of_protection",
+                        "count": 6
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/attunement_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 213
+            },
+            "/actions/crafting/binding_orb": {
+                "hrid": "/actions/crafting/binding_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Binding Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 112
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 200000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.35333333333333333,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.000986111111111111,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "count": 50
+                    },
+                    {
+                        "itemHrid": "/items/chaos_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/purity_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/balance_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/infinity_rune",
+                        "count": 15
+                    },
+                    {
+                        "itemHrid": "/items/philosophers_stone",
+                        "count": 1
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/binding_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 215
+            },
+            "/actions/crafting/exchange_orb": {
+                "hrid": "/actions/crafting/exchange_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Exchange Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 108
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 60000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.3466666666666667,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0009583333333333333,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/change_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/chaos_rune",
+                        "count": 10
+                    },
+                    {
+                        "itemHrid": "/items/purity_rune",
+                        "count": 5
+                    },
+                    {
+                        "itemHrid": "/items/sunstone",
+                        "count": 100
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/exchange_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 211
+            },
+            "/actions/crafting/focus_orb": {
+                "hrid": "/actions/crafting/focus_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Focus Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 104
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 20000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.33999999999999997,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0009305555555555557,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/creation_rune",
+                        "count": 5
+                    },
+                    {
+                        "itemHrid": "/items/destruction_rune",
+                        "count": 5
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "count": 10
+                    },
+                    {
+                        "itemHrid": "/items/pearl",
+                        "count": 80
+                    },
+                    {
+                        "itemHrid": "/items/amber",
+                        "count": 80
+                    },
+                    {
+                        "itemHrid": "/items/garnet",
+                        "count": 80
+                    },
+                    {
+                        "itemHrid": "/items/jade",
+                        "count": 80
+                    },
+                    {
+                        "itemHrid": "/items/amethyst",
+                        "count": 80
+                    },
+                    {
+                        "itemHrid": "/items/moonstone",
+                        "count": 80
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/focus_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 201
+            },
+            "/actions/crafting/mutation_orb": {
+                "hrid": "/actions/crafting/mutation_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Mutation Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 106
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 50000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.3433333333333333,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0009444444444444446,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/change_rune",
+                        "count": 15
+                    },
+                    {
+                        "itemHrid": "/items/destruction_rune",
+                        "count": 15
+                    },
+                    {
+                        "itemHrid": "/items/power_rune",
+                        "count": 15
+                    },
+                    {
+                        "itemHrid": "/items/chaos_rune",
+                        "count": 8
+                    },
+                    {
+                        "itemHrid": "/items/dragon_scale",
+                        "count": 500
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/mutation_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 205
+            },
+            "/actions/crafting/reforging_orb": {
+                "hrid": "/actions/crafting/reforging_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Reforging Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 102
+                },
+                "baseTimeCost": 60000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 10000
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.33666666666666667,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0009166666666666668,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "/items/reshaping_orb",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/creation_rune",
+                        "count": 4
+                    },
+                    {
+                        "itemHrid": "/items/change_rune",
+                        "count": 4
+                    },
+                    {
+                        "itemHrid": "/items/destruction_rune",
+                        "count": 4
+                    },
+                    {
+                        "itemHrid": "/items/star_fragment",
+                        "count": 100
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/reforging_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 200
+            },
+            "/actions/crafting/reshaping_orb": {
+                "hrid": "/actions/crafting/reshaping_orb",
+                "function": "/action_functions/production",
+                "type": "/action_types/crafting",
+                "category": "/action_categories/crafting/talisman",
+                "name": "Reshaping Orb",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/crafting",
+                    "level": 100
+                },
+                "baseTimeCost": 30000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/crafting",
+                    "value": 6480
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/crafting_essence",
+                        "dropRate": 0.16666666666666666,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0004513888888888889,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/ancient_lumber",
+                        "count": 100
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 100
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 100
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/reshaping_orb",
+                        "count": 1
+                    }
+                ],
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 196
+            },
+            "/actions/foraging/ethereal_radiant_fiber": {
+                "hrid": "/actions/foraging/ethereal_radiant_fiber",
+                "function": "/action_functions/gathering",
+                "type": "/action_types/foraging",
+                "category": "/action_categories/foraging/mirage_nebula",
+                "name": "Ethereal Radiant Fiber",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/foraging",
+                    "level": 100
+                },
+                "baseTimeCost": 45000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/foraging",
+                    "value": 108
+                },
+                "dropTable": [
+                    {
+                        "itemHrid": "/items/radiant_fiber",
+                        "dropRate": 1,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fiber",
+                        "dropRate": 0.1,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/foraging_essence",
+                        "dropRate": 0.25,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/ethereal_fiber",
+                        "dropRate": 0.05,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/thread_of_expertise",
+                        "dropRate": 0.00004,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/large_meteorite_cache",
+                        "dropRate": 0.0006770833333333334,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "",
+                "retainAllEnhancement": false,
+                "inputItems": null,
+                "outputItems": null,
+                "combatZoneInfo": null,
+                "maxPartySize": 0,
+                "buffs": null,
+                "sortIndex": 34
+            },
+            "/actions/tailoring/ethereal_fabric": {
+                "hrid": "/actions/tailoring/ethereal_fabric",
+                "function": "/action_functions/production",
+                "type": "/action_types/tailoring",
+                "category": "/action_categories/tailoring/material",
+                "name": "Ethereal Fabric",
+                "maxDifficulty": 0,
+                "levelRequirement": {
+                    "skillHrid": "/skills/tailoring",
+                    "level": 100
+                },
+                "baseTimeCost": 45000000000,
+                "experienceGain": {
+                    "skillHrid": "/skills/tailoring",
+                    "value": 108
+                },
+                "dropTable": null,
+                "essenceDropTable": [
+                    {
+                        "itemHrid": "/items/tailoring_essence",
+                        "dropRate": 0.25,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "rareDropTable": [
+                    {
+                        "itemHrid": "/items/thread_of_expertise",
+                        "dropRate": 0.000035,
+                        "minCount": 1,
+                        "maxCount": 1
+                    },
+                    {
+                        "itemHrid": "/items/large_artisans_crate",
+                        "dropRate": 0.0006770833333333334,
+                        "minCount": 1,
+                        "maxCount": 1
+                    }
+                ],
+                "upgradeItemHrid": "",
+                "retainAllEnhancement": false,
+                "inputItems": [
+                    {
+                        "itemHrid": "/items/ethereal_fiber",
+                        "count": 2
+                    }
+                ],
+                "outputItems": [
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
                         "count": 1
                     }
                 ],
@@ -22708,7 +23446,7 @@
                 "name": "Advanced Talisman Core",
                 "description": "Adds a third modifier to a talisman",
                 "categoryHrid": "/item_categories/resource",
-                "sellPrice": 300000,
+                "sellPrice": 2000000,
                 "isTradable": true,
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
@@ -22717,7 +23455,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 963
+                "sortIndex": 974
             },
             "/items/anchorbound_plate_body": {
                 "hrid": "/items/anchorbound_plate_body",
@@ -22843,7 +23581,7 @@
                         "creditCount": 100
                     }
                 ],
-                "sortIndex": 406
+                "sortIndex": 410
             },
             "/items/anchorbound_plate_body_refined": {
                 "hrid": "/items/anchorbound_plate_body_refined",
@@ -22972,7 +23710,7 @@
                         "creditCount": 200
                     }
                 ],
-                "sortIndex": 407
+                "sortIndex": 411
             },
             "/items/anchorbound_plate_legs": {
                 "hrid": "/items/anchorbound_plate_legs",
@@ -23098,7 +23836,7 @@
                         "creditCount": 90
                     }
                 ],
-                "sortIndex": 454
+                "sortIndex": 458
             },
             "/items/anchorbound_plate_legs_refined": {
                 "hrid": "/items/anchorbound_plate_legs_refined",
@@ -23227,7 +23965,7 @@
                         "creditCount": 180
                     }
                 ],
-                "sortIndex": 455
+                "sortIndex": 459
             },
             "/items/ancient_log": {
                 "hrid": "/items/ancient_log",
@@ -23262,13 +24000,19 @@
                         },
                         {
                             "itemHrid": "/items/eternal_milk",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/dragon_hide",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ethereal_fiber",
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -23281,7 +24025,7 @@
                         "creditCount": 4
                     }
                 ],
-                "sortIndex": 789
+                "sortIndex": 797
             },
             "/items/ancient_lumber": {
                 "hrid": "/items/ancient_lumber",
@@ -23316,13 +24060,19 @@
                         },
                         {
                             "itemHrid": "/items/eternal_cheese",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/dragon_leather",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ethereal_fabric",
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -23335,7 +24085,7 @@
                         "creditCount": 10
                     }
                 ],
-                "sortIndex": 797
+                "sortIndex": 805
             },
             "/items/arcane_bow": {
                 "hrid": "/items/arcane_bow",
@@ -23495,7 +24245,7 @@
                 "name": "Basic Talisman Core",
                 "description": "Forms a new talisman with one modifier, or adds a second modifier to an existing talisman",
                 "categoryHrid": "/item_categories/resource",
-                "sellPrice": 20000,
+                "sellPrice": 500000,
                 "isTradable": true,
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
@@ -23504,7 +24254,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 962
+                "sortIndex": 973
             },
             "/items/birch_bow": {
                 "hrid": "/items/birch_bow",
@@ -24064,7 +24814,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 950
+                "sortIndex": 961
             },
             "/items/constellation_refinement_chest": {
                 "hrid": "/items/constellation_refinement_chest",
@@ -24096,7 +24846,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 916
+                "sortIndex": 926
             },
             "/items/constellation_token": {
                 "hrid": "/items/constellation_token",
@@ -24404,11 +25154,53 @@
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
                     "isCoinifiable": true,
-                    "decomposeItems": null,
-                    "transmuteSuccessRate": 0,
-                    "transmuteDropTable": null
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/constellation_essence",
+                            "count": 3000
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.96,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/orions_light",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/gemini_sigil",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/orions_star",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/dracos_eye",
+                            "dropRate": 0.115384,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/taurus_horn",
+                            "dropRate": 0.115384,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/crushed_philosophers_stone",
+                            "dropRate": 0.25,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
                 },
-                "sortIndex": 914
+                "sortIndex": 924
             },
             "/items/dragon_claw": {
                 "hrid": "/items/dragon_claw",
@@ -24424,7 +25216,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 885
+                "sortIndex": 895
             },
             "/items/dragon_hide": {
                 "hrid": "/items/dragon_hide",
@@ -24478,7 +25270,7 @@
                         "creditCount": 4
                     }
                 ],
-                "sortIndex": 803
+                "sortIndex": 811
             },
             "/items/dragon_key_fragment": {
                 "hrid": "/items/dragon_key_fragment",
@@ -24549,7 +25341,7 @@
                         "creditCount": 10
                     }
                 ],
-                "sortIndex": 809
+                "sortIndex": 817
             },
             "/items/dragon_scale": {
                 "hrid": "/items/dragon_scale",
@@ -24565,7 +25357,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 884
+                "sortIndex": 894
             },
             "/items/dragon_scale_coffee": {
                 "hrid": "/items/dragon_scale_coffee",
@@ -24574,12 +25366,37 @@
                 "categoryHrid": "/item_categories/drink",
                 "sellPrice": 200,
                 "isTradable": true,
+                "itemLevel": 100,
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
                     "isCoinifiable": true,
-                    "decomposeItems": null,
-                    "transmuteSuccessRate": 0,
-                    "transmuteDropTable": null
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/brewing_essence",
+                            "count": 30
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/dragon_scale_coffee",
+                            "dropRate": 0.7498,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/critical_coffee",
+                            "dropRate": 0.25,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/guzzling_energy",
+                            "dropRate": 0.0002,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
                 },
                 "consumableDetail": {
                     "cooldownDuration": 300000000000,
@@ -24626,7 +25443,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 886
+                "sortIndex": 896
             },
             "/items/eternal_cheese": {
                 "hrid": "/items/eternal_cheese",
@@ -24661,13 +25478,19 @@
                         },
                         {
                             "itemHrid": "/items/ancient_lumber",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/dragon_leather",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ethereal_fabric",
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -24680,7 +25503,7 @@
                         "creditCount": 10
                     }
                 ],
-                "sortIndex": 781
+                "sortIndex": 789
             },
             "/items/eternal_milk": {
                 "hrid": "/items/eternal_milk",
@@ -24715,13 +25538,19 @@
                         },
                         {
                             "itemHrid": "/items/ancient_log",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/dragon_hide",
-                            "dropRate": 0.15,
+                            "dropRate": 0.1,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ethereal_fiber",
+                            "dropRate": 0.1,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -24734,14 +25563,14 @@
                         "creditCount": 4
                     }
                 ],
-                "sortIndex": 773
+                "sortIndex": 781
             },
             "/items/expert_talisman_core": {
                 "hrid": "/items/expert_talisman_core",
                 "name": "Expert Talisman Core",
                 "description": "Adds a fourth modifier to a talisman",
                 "categoryHrid": "/item_categories/resource",
-                "sellPrice": 600000,
+                "sellPrice": 5000000,
                 "isTradable": true,
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
@@ -24750,7 +25579,7 @@
                     "transmuteSuccessRate": 0,
                     "transmuteDropTable": null
                 },
-                "sortIndex": 964
+                "sortIndex": 975
             },
             "/items/gemini_gloves": {
                 "hrid": "/items/gemini_gloves",
@@ -24851,7 +25680,7 @@
                     },
                     "noncombatEnhancementBonuses": {}
                 },
-                "sortIndex": 499
+                "sortIndex": 505
             },
             "/items/gemini_gloves_refined": {
                 "hrid": "/items/gemini_gloves_refined",
@@ -24959,7 +25788,7 @@
                     },
                     "noncombatEnhancementBonuses": {}
                 },
-                "sortIndex": 500
+                "sortIndex": 506
             },
             "/items/gemini_sigil": {
                 "hrid": "/items/gemini_sigil",
@@ -24982,19 +25811,31 @@
                     "transmuteDropTable": [
                         {
                             "itemHrid": "/items/orions_light",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/gemini_sigil",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/orions_star",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/dracos_eye",
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/taurus_horn",
-                            "dropRate": 0.1875,
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
@@ -25006,7 +25847,7 @@
                         }
                     ]
                 },
-                "sortIndex": 913
+                "sortIndex": 922
             },
             "/items/ginkgo_bow": {
                 "hrid": "/items/ginkgo_bow",
@@ -25510,7 +26351,7 @@
                         "creditCount": 90
                     }
                 ],
-                "sortIndex": 461
+                "sortIndex": 465
             },
             "/items/kraken_chaps_refined": {
                 "hrid": "/items/kraken_chaps_refined",
@@ -25629,7 +26470,7 @@
                         "creditCount": 180
                     }
                 ],
-                "sortIndex": 462
+                "sortIndex": 466
             },
             "/items/kraken_tunic": {
                 "hrid": "/items/kraken_tunic",
@@ -25741,7 +26582,7 @@
                         "creditCount": 100
                     }
                 ],
-                "sortIndex": 413
+                "sortIndex": 417
             },
             "/items/kraken_tunic_refined": {
                 "hrid": "/items/kraken_tunic_refined",
@@ -25860,7 +26701,7 @@
                         "creditCount": 200
                     }
                 ],
-                "sortIndex": 414
+                "sortIndex": 418
             },
             "/items/maelstrom_plate_body": {
                 "hrid": "/items/maelstrom_plate_body",
@@ -25970,7 +26811,7 @@
                         "creditCount": 100
                     }
                 ],
-                "sortIndex": 408
+                "sortIndex": 412
             },
             "/items/maelstrom_plate_body_refined": {
                 "hrid": "/items/maelstrom_plate_body_refined",
@@ -26087,7 +26928,7 @@
                         "creditCount": 200
                     }
                 ],
-                "sortIndex": 409
+                "sortIndex": 413
             },
             "/items/maelstrom_plate_legs": {
                 "hrid": "/items/maelstrom_plate_legs",
@@ -26197,7 +27038,7 @@
                         "creditCount": 90
                     }
                 ],
-                "sortIndex": 456
+                "sortIndex": 460
             },
             "/items/maelstrom_plate_legs_refined": {
                 "hrid": "/items/maelstrom_plate_legs_refined",
@@ -26314,7 +27155,7 @@
                         "creditCount": 180
                     }
                 ],
-                "sortIndex": 457
+                "sortIndex": 461
             },
             "/items/orions_light": {
                 "hrid": "/items/orions_light",
@@ -26337,19 +27178,31 @@
                     "transmuteDropTable": [
                         {
                             "itemHrid": "/items/orions_light",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/gemini_sigil",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/orions_star",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/dracos_eye",
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/taurus_horn",
-                            "dropRate": 0.1875,
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
@@ -26361,7 +27214,7 @@
                         }
                     ]
                 },
-                "sortIndex": 912
+                "sortIndex": 921
             },
             "/items/orions_shield": {
                 "hrid": "/items/orions_shield",
@@ -26459,7 +27312,7 @@
                     },
                     "noncombatEnhancementBonuses": {}
                 },
-                "sortIndex": 330
+                "sortIndex": 332
             },
             "/items/orions_shield_refined": {
                 "hrid": "/items/orions_shield_refined",
@@ -26560,24 +27413,66 @@
                     },
                     "noncombatEnhancementBonuses": {}
                 },
-                "sortIndex": 331
+                "sortIndex": 333
             },
             "/items/orions_star": {
                 "hrid": "/items/orions_star",
                 "name": "Orion's Star",
                 "description": "Material used in tailoring Orion's Belt",
                 "categoryHrid": "/item_categories/resource",
-                "sellPrice": 50000,
+                "sellPrice": 40000,
                 "isTradable": true,
                 "itemLevel": 95,
                 "alchemyDetail": {
                     "bulkMultiplier": 1,
                     "isCoinifiable": true,
-                    "decomposeItems": null,
-                    "transmuteSuccessRate": 0,
-                    "transmuteDropTable": null
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/constellation_essence",
+                            "count": 2000
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.64,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/orions_light",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/gemini_sigil",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/orions_star",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/dracos_eye",
+                            "dropRate": 0.115384,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/taurus_horn",
+                            "dropRate": 0.115384,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/crushed_philosophers_stone",
+                            "dropRate": 0.25,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
                 },
-                "sortIndex": 915
+                "sortIndex": 923
             },
             "/items/purpleheart_bow": {
                 "hrid": "/items/purpleheart_bow",
@@ -27349,19 +28244,31 @@
                     "transmuteDropTable": [
                         {
                             "itemHrid": "/items/orions_light",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/gemini_sigil",
-                            "dropRate": 0.28125,
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/orions_star",
+                            "dropRate": 0.173077,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/dracos_eye",
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/taurus_horn",
-                            "dropRate": 0.1875,
+                            "dropRate": 0.115384,
                             "minCount": 1,
                             "maxCount": 1
                         },
@@ -27373,7 +28280,7 @@
                         }
                     ]
                 },
-                "sortIndex": 911
+                "sortIndex": 925
             },
             "/items/taurus_slasher": {
                 "hrid": "/items/taurus_slasher",
@@ -27414,7 +28321,7 @@
                         },
                         {
                             "itemHrid": "/items/holy_sword",
-                            "count": 60
+                            "count": 80
                         },
                         {
                             "itemHrid": "/items/garnet",
@@ -27429,13 +28336,13 @@
                     "transmuteDropTable": [
                         {
                             "itemHrid": "/items/taurus_slasher",
-                            "dropRate": 0.75,
+                            "dropRate": 0.72,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/philosophers_stone",
-                            "dropRate": 0.25,
+                            "dropRate": 0.28,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -27519,13 +28426,13 @@
                     "transmuteDropTable": [
                         {
                             "itemHrid": "/items/taurus_slasher_refined",
-                            "dropRate": 0.45,
+                            "dropRate": 0.42,
                             "minCount": 1,
                             "maxCount": 1
                         },
                         {
                             "itemHrid": "/items/philosophers_stone",
-                            "dropRate": 0.55,
+                            "dropRate": 0.58,
                             "minCount": 1,
                             "maxCount": 1
                         }
@@ -27796,7 +28703,730 @@
                     }
                 ],
                 "sortIndex": 245
+            },
+            "/items/attunement_orb": {
+                "hrid": "/items/attunement_orb",
+                "name": "Attunement Orb",
+                "description": "Changes only the grade of each modifier on a talisman. Each modifier has a 65% chance to go down one grade, 20% to stay the same, and 15% to go up one grade. Grades stay between G1 and G6.",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 8000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 989
+            },
+            "/items/balance_rune": {
+                "hrid": "/items/balance_rune",
+                "name": "Balance Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 500000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/purity_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/balance_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/infinity_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 982
+            },
+            "/items/binding_orb": {
+                "hrid": "/items/binding_orb",
+                "name": "Binding Orb",
+                "description": "Locks one modifier on a talisman so other orbs cannot change it. A talisman can have at most one locked modifier. Unlocking is free, but locking again uses another orb.",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 10000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 990
+            },
+            "/items/change_rune": {
+                "hrid": "/items/change_rune",
+                "name": "Change Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 300000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/creation_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/change_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/destruction_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 977
+            },
+            "/items/chaos_rune": {
+                "hrid": "/items/chaos_rune",
+                "name": "Chaos Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 400000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/power_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/chaos_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/purity_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 980
+            },
+            "/items/creation_rune": {
+                "hrid": "/items/creation_rune",
+                "name": "Creation Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 300000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/creation_rune",
+                            "dropRate": 0.7,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/change_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 976
+            },
+            "/items/destruction_rune": {
+                "hrid": "/items/destruction_rune",
+                "name": "Destruction Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 300000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/change_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/destruction_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/power_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 978
+            },
+            "/items/ethereal_fabric": {
+                "hrid": "/items/ethereal_fabric",
+                "name": "Ethereal Fabric",
+                "description": "",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 800,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/tailoring_essence",
+                            "count": 27
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/ethereal_fabric",
+                            "dropRate": 0.45,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/radiant_fabric",
+                            "dropRate": 0.25,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/eternal_cheese",
+                            "dropRate": 0.15,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ancient_lumber",
+                            "dropRate": 0.15,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "guildCreditConversions": [
+                    {
+                        "creditItemHrid": "/items/green_guild_credit",
+                        "itemCount": 1,
+                        "creditCount": 10
+                    }
+                ],
+                "sortIndex": 829
+            },
+            "/items/ethereal_fiber": {
+                "hrid": "/items/ethereal_fiber",
+                "name": "Ethereal Fiber",
+                "description": "",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 200,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 2,
+                    "isCoinifiable": true,
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/foraging_essence",
+                            "count": 15
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/ethereal_fiber",
+                            "dropRate": 0.45,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/radiant_fiber",
+                            "dropRate": 0.25,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/eternal_milk",
+                            "dropRate": 0.15,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/ancient_log",
+                            "dropRate": 0.15,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "guildCreditConversions": [
+                    {
+                        "creditItemHrid": "/items/green_guild_credit",
+                        "itemCount": 1,
+                        "creditCount": 4
+                    }
+                ],
+                "sortIndex": 823
+            },
+            "/items/exchange_orb": {
+                "hrid": "/items/exchange_orb",
+                "name": "Exchange Orb",
+                "description": "Randomly shuffles the grades among a talisman's modifiers. The types and grades themselves do not change, only which type has which grade.",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 6000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 988
+            },
+            "/items/focus_orb": {
+                "hrid": "/items/focus_orb",
+                "name": "Focus Orb",
+                "description": "Rerolls the type of every modifier on a talisman, keeping their grades. Selected modifiers are more likely to roll. Unique modifiers cannot be selected for focus.",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 4000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 986
+            },
+            "/items/infinity_rune": {
+                "hrid": "/items/infinity_rune",
+                "name": "Infinity Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 750000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/balance_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/infinity_rune",
+                            "dropRate": 0.7,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 983
+            },
+            "/items/mutation_orb": {
+                "hrid": "/items/mutation_orb",
+                "name": "Mutation Orb",
+                "description": "Rerolls exactly 2 random modifiers on a talisman, up to grade 6",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 5000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 987
+            },
+            "/items/power_rune": {
+                "hrid": "/items/power_rune",
+                "name": "Power Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 350000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/destruction_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/power_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/chaos_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 979
+            },
+            "/items/purity_rune": {
+                "hrid": "/items/purity_rune",
+                "name": "Purity Rune",
+                "description": "Material used in crafting talisman orbs",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 450000,
+                "isTradable": true,
+                "itemLevel": 100,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/chaos_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/purity_rune",
+                            "dropRate": 0.4,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/balance_rune",
+                            "dropRate": 0.3,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "sortIndex": 981
+            },
+            "/items/red_panda_fluff": {
+                "hrid": "/items/red_panda_fluff",
+                "name": "Red Panda Fluff",
+                "description": "Material used in tailoring Red Culinary Hat or Fluffy Red Hat",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 10000,
+                "isTradable": true,
+                "itemLevel": 80,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": [
+                        {
+                            "itemHrid": "/items/bear_essence",
+                            "count": 4000
+                        }
+                    ],
+                    "transmuteSuccessRate": 0.5,
+                    "transmuteDropTable": [
+                        {
+                            "itemHrid": "/items/panda_fluff",
+                            "dropRate": 0.175,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/black_bear_fluff",
+                            "dropRate": 0.175,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/grizzly_bear_fluff",
+                            "dropRate": 0.175,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/polar_bear_fluff",
+                            "dropRate": 0.175,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/red_panda_fluff",
+                            "dropRate": 0.1,
+                            "minCount": 1,
+                            "maxCount": 1
+                        },
+                        {
+                            "itemHrid": "/items/crushed_philosophers_stone",
+                            "dropRate": 0.2,
+                            "minCount": 1,
+                            "maxCount": 1
+                        }
+                    ]
+                },
+                "guildCreditConversions": [
+                    {
+                        "creditItemHrid": "/items/green_guild_credit",
+                        "itemCount": 1,
+                        "creditCount": 500
+                    },
+                    {
+                        "creditItemHrid": "/items/brown_guild_credit",
+                        "itemCount": 1,
+                        "creditCount": 500
+                    }
+                ],
+                "sortIndex": 883
+            },
+            "/items/reforging_orb": {
+                "hrid": "/items/reforging_orb",
+                "name": "Reforging Orb",
+                "description": "Rerolls every modifier on a talisman, up to grade 6",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 2000000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 985
+            },
+            "/items/reshaping_orb": {
+                "hrid": "/items/reshaping_orb",
+                "name": "Reshaping Orb",
+                "description": "Rerolls every modifier on a talisman, up to grade 4",
+                "categoryHrid": "/item_categories/resource",
+                "sellPrice": 500000,
+                "isTradable": true,
+                "alchemyDetail": {
+                    "bulkMultiplier": 1,
+                    "isCoinifiable": true,
+                    "decomposeItems": null,
+                    "transmuteSuccessRate": 0,
+                    "transmuteDropTable": null
+                },
+                "sortIndex": 984
             }
+        },
+        "openableLootDropMap": {
+            "/items/constellation_chest": [
+                {
+                    "itemHrid": "/items/constellation_essence",
+                    "dropRate": 1,
+                    "minCount": 400,
+                    "maxCount": 800
+                },
+                {
+                    "itemHrid": "/items/constellation_essence",
+                    "dropRate": 0.05,
+                    "minCount": 2000,
+                    "maxCount": 4000
+                },
+                {
+                    "itemHrid": "/items/constellation_token",
+                    "dropRate": 1,
+                    "minCount": 250,
+                    "maxCount": 500
+                },
+                {
+                    "itemHrid": "/items/constellation_token",
+                    "dropRate": 0.05,
+                    "minCount": 1500,
+                    "maxCount": 3000
+                },
+                {
+                    "itemHrid": "/items/large_treasure_chest",
+                    "dropRate": 0.3,
+                    "minCount": 1,
+                    "maxCount": 9
+                },
+                {
+                    "itemHrid": "/items/moonstone",
+                    "dropRate": 0.5,
+                    "minCount": 5,
+                    "maxCount": 20
+                },
+                {
+                    "itemHrid": "/items/sunstone",
+                    "dropRate": 0.5,
+                    "minCount": 1,
+                    "maxCount": 7
+                },
+                {
+                    "itemHrid": "/items/fracturing_impact",
+                    "dropRate": 0.5,
+                    "minCount": 1,
+                    "maxCount": 2
+                },
+                {
+                    "itemHrid": "/items/penetrating_shot",
+                    "dropRate": 0.5,
+                    "minCount": 1,
+                    "maxCount": 2
+                },
+                {
+                    "itemHrid": "/items/smoke_burst",
+                    "dropRate": 0.5,
+                    "minCount": 1,
+                    "maxCount": 2
+                },
+                {
+                    "itemHrid": "/items/mana_spring",
+                    "dropRate": 0.5,
+                    "minCount": 1,
+                    "maxCount": 2
+                },
+                {
+                    "itemHrid": "/items/chaos_rune",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/balance_rune",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/infinity_rune",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_light",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/gemini_sigil",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_star",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/dracos_eye",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/taurus_horn",
+                    "dropRate": 0.03,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/constellation_chest_key",
+                    "dropRate": 0.02,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/gemini_gloves",
+                    "dropRate": 0.002,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/orions_shield",
+                    "dropRate": 0.002,
+                    "minCount": 1,
+                    "maxCount": 1
+                },
+                {
+                    "itemHrid": "/items/taurus_slasher",
+                    "dropRate": 0.0003,
+                    "minCount": 1,
+                    "maxCount": 1
+                }
+            ],
+            "/items/constellation_refinement_chest": [
+                {
+                    "itemHrid": "/items/constellation_refinement_shard",
+                    "dropRate": 1,
+                    "minCount": 1,
+                    "maxCount": 2
+                },
+                {
+                    "itemHrid": "/items/constellation_refinement_shard",
+                    "dropRate": 0.05,
+                    "minCount": 5,
+                    "maxCount": 10
+                }
+            ]
         }
     }
 }

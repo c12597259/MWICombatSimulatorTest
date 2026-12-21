@@ -163,6 +163,18 @@ test("test plans support Dragon fragments, Temple chest keys and T1 refinement r
     assert.equal(getDungeonChestExpectations(1, 5).refinementPerRegularChest, .33);
 });
 
+test("counts direct runes over the entire party's farming time without increasing key demand", () => {
+    const record = createDungeonRecord(2);
+    record.testServer = true;
+    record.players[0].expectedDropsPerHour = { "/items/chimerical_chest": 2, "/items/purity_rune": 0.098 };
+    const step = createSimulationPlanStep("/items/chimerical_chest", { targetQuantity: 100 });
+    setSimulationPlanStepHistorySource(step, record.mapKey, sourceFor(record));
+    const result = calculateSimulationPlan({ steps: [step] });
+    assert.equal(result.totalHours, 50);
+    assert.equal(result.players[0].expectedDrops["/items/purity_rune"], 4.9);
+    assert.equal(result.players[0].requiredKeys["/items/chimerical_chest_key"], 200);
+});
+
 test("offers nine fragment targets starting at Map 3", () => {
     const targets = SIMULATION_PLAN_TARGETS.filter((entry) => entry.type === "fragment");
     assert.equal(targets.length, 9);

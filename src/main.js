@@ -3,7 +3,8 @@ import { getAbilityDescription } from "./abilityEffectsText.js";
 import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
 import { normalizeTalismans } from "./talismans.js";
-import { TEST_SERVER_STORAGE_KEY, isTestServerMode, monsterDropMultiplier } from "./combatsimulator/combatRules.js";
+import { TEST_SERVER_STORAGE_KEY, isTestServerMode } from "./combatsimulator/combatRules.js";
+import { calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity } from "./expectedDrops.js";
 import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
 setCombatDataProfile(localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true");
 
@@ -2395,70 +2396,6 @@ function manipulateSimResultsDataForDisplay(simResults) {
     return displaySimResults;
 }
 
-function calcExpectedDropMap(simResult, playerToDisplay) {
-    if (simResult.isDungeon) {
-        const dungeon = getDungeonTarget('dungeon:' + simResult.zoneName);
-        const drops = new Map();
-        if (!dungeon || !simResult.dungeonsCompleted) return drops;
-        const rewards = getDungeonChestExpectations(simResult.difficultyTier, simResult.numberOfPlayers,
-            simResult.combatDropQuantity?.[playerToDisplay] ?? 0, simResult.testServer);
-        drops.set(dungeon.itemHrid, simResult.dungeonsCompleted * rewards.regularChestPerCompletion);
-        if (rewards.refinementPerRegularChest) {
-            drops.set(dungeon.refinementItemHrid, simResult.dungeonsCompleted * rewards.refinementChestPerCompletion);
-        }
-        return drops;
-    }
-    let dropRateMultiplier = simResult.dropRateMultiplier[playerToDisplay];
-    let rareFindMultiplier = simResult.rareFindMultiplier[playerToDisplay];
-    let combatDropQuantity = simResult.combatDropQuantity[playerToDisplay];
-    let debuffOnLevelGap = simResult.debuffOnLevelGap[playerToDisplay];
-
-    let numberOfPlayers = simResult.numberOfPlayers;
-    let monsters = Object.keys(simResult.deaths)
-        .filter(enemy => enemy !== "player1" && enemy !== "player2" && enemy !== "player3" && enemy !== "player4" && enemy !== "player5")
-        .sort();
-
-    const expectedDropMap = new Map();
-    for (const monster of monsters) {
-        const monsterDetail = combatMonsterDetailMap[monster];
-        if (!monsterDetail) {
-            continue;
-        }
-
-        const quantityMultiplier = (1 + debuffOnLevelGap) * (1 + combatDropQuantity);
-        const addExpectedDrop = (drop, dropRate) => {
-            if (drop.minDifficultyTier > simResult.difficultyTier || dropRate <= 0) {
-                return;
-            }
-            const averageCount = (drop.maxCount + drop.minCount) / 2;
-            const expectedAmount = simResult.deaths[monster]
-                * dropRate
-                * averageCount
-                * quantityMultiplier
-                / numberOfPlayers;
-            expectedDropMap.set(
-                drop.itemHrid,
-                (expectedDropMap.get(drop.itemHrid) ?? 0) + expectedAmount,
-            );
-        };
-
-        for (const drop of monsterDetail.dropTable ?? []) {
-            const difficultyMultiplier = monsterDropMultiplier(simResult.difficultyTier, simResult.testServer === true);
-            const tierAdjustedDropRate = Math.min(
-                1.0,
-                difficultyMultiplier
-                    * (drop.dropRate + (drop.dropRatePerDifficultyTier ?? 0) * simResult.difficultyTier),
-            );
-            addExpectedDrop(drop, Math.min(1.0, tierAdjustedDropRate * dropRateMultiplier));
-        }
-        for (const drop of monsterDetail.rareDropTable ?? []) {
-            addExpectedDrop(drop, drop.dropRate * rareFindMultiplier);
-        }
-    }
-
-    return expectedDropMap;
-}
-
 // #region Simulation History
 
 function interpolateSimulationHistoryFallback(fallback, values = {}) {
@@ -3204,7 +3141,7 @@ function createSimulationHistoryPlayerTabs(entries, getTabLabel, createTabConten
     return wrapper;
 }
 
-function createSimulationHistoryPlayerDetail(playerEntry) {
+function createSimulationHistoryPlayerDetail(playerEntry, record) {
     const card = document.createElement("section");
     card.className = "card history-player-card mb-3";
 
@@ -3267,6 +3204,11 @@ function createSimulationHistoryPlayerDetail(playerEntry) {
             inventory: true,
         },
     ));
+    if (record.testServer && record.mapType === "dungeon") {
+        const daily = Object.entries(playerEntry.expectedDropsPerHour ?? {})
+            .map(([item, rate]) => [item, rate * SIMULATION_HISTORY_DROP_COMPARISON_HOURS]);
+        appendRuneEstimate(dropsColumn, "opening", getChestRuneYields(daily, true));
+    }
     grid.appendChild(dropsColumn);
 
     body.appendChild(grid);
@@ -3332,7 +3274,7 @@ function renderSimulationHistoryRecordDetails(record) {
                 || getSimulationHistoryText("manualLoadout", "Manual configuration");
             return `${playerEntry.name} · ${loadoutLabel} · ${getSimulationHistoryPlayerSlotLabel(playerEntry.slot)}`;
         },
-        createSimulationHistoryPlayerDetail,
+        player => createSimulationHistoryPlayerDetail(player, record),
     ));
     container.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -4793,6 +4735,7 @@ function createSimulationPlanPlayerSummary(player, index, groupId, onPreparation
         },
         {
             title: getSimulationPlanText("drops", "Expected Items"),
+            showChestYields: isTestServerMode(),
             entries: Object.entries(player.expectedDrops ?? {}).sort((a, b) => b[1] - a[1]),
         },
         {
@@ -4836,6 +4779,7 @@ function createSimulationPlanPlayerSummary(player, index, groupId, onPreparation
             section.exportConsumables && inventoryAvailable ? createPlanConsumableInventoryTable(shortfall)
                 : createSimulationPlanSimpleTable(section.entries, getSimulationHistoryItemName),
         );
+        if (section.showChestYields) appendRuneEstimate(column, "opening", getChestRuneYields(section.entries, true));
         if (section.exportConsumables && inventoryAvailable) column.append(createElement('p', 'small text-secondary', inventory
             ? `库存采集于 ${new Date(inventory.capturedAt).toLocaleString()}。缺口仅扣成品，制作时间按上方模式抵扣材料；需求已向上取整。`
             : '库存未知，不能导出缺口；可以导出全部需求。'));
@@ -5490,6 +5434,56 @@ document.getElementById('buttonExportResults').addEventListener('click', functio
     document.body.removeChild(downloadLink);
 });
 
+function runeLabel(key, className = "") {
+    const label = document.createElement("span");
+    label.className = className;
+    label.dataset.i18n = key;
+    label.textContent = i18next.t(key);
+    return label;
+}
+
+function appendRuneEstimate(container, label, runes) {
+    if (!runes.size) return;
+    const section = createElement("div", "small mt-2");
+    section.append(runeLabel("runeDrops." + label, "text-secondary"));
+    for (const [item, amount] of runes) {
+        const row = createElement("div", "d-flex justify-content-between gap-2");
+        row.append(runeLabel("itemNames." + item), formatSimulationHistoryNumber(amount, 5));
+        section.append(row);
+    }
+    container.append(section);
+}
+
+function createLabyrinthRuneEstimate() {
+    const section = createElement("div", "small mt-2");
+    const label = createElement("label", "d-flex align-items-center gap-2");
+    const floor = createElement("input", "form-control form-control-sm w-auto");
+    floor.type = "number";
+    floor.min = "1";
+    floor.value = "12";
+    label.append(runeLabel("runeDrops.floor"), floor);
+    const chance = document.createElement("strong");
+    const total = document.createElement("strong");
+    const update = () => {
+        const reward = getLabyrinthPurity(floor.valueAsNumber);
+        const valid = floor.value && floor.validity.valid;
+        chance.textContent = valid ? Math.round(reward.chance * 100) + "%" : "—";
+        total.textContent = valid ? reward.total.toFixed(2) : "—";
+    };
+    floor.addEventListener("input", update);
+    // The simulation start button checks validity across the whole page.
+    floor.addEventListener("blur", () => {
+        if (!floor.value || !floor.validity.valid) {
+            floor.value = "12";
+            update();
+        }
+    });
+    update();
+    section.append(label, runeLabel("runeDrops.chance"), " ", chance, document.createElement("br"),
+        runeLabel("runeDrops.total"), " ", total);
+    return section;
+}
+
 function showKills(simResult, playerToDisplay) {
     let resultDiv = document.getElementById("simulationResultKills");
     let dropsResultDiv = document.getElementById("simulationResultDrops");
@@ -5587,6 +5581,18 @@ function showKills(simResult, playerToDisplay) {
 
     resultDiv.replaceChildren(...newChildren);
     dropsResultDiv.replaceChildren(...newDropChildren);
+    if (simResult.testServer) {
+        if (simResult.isLabyrinth) {
+            dropsResultDiv.append(createLabyrinthRuneEstimate());
+        } else if (simResult.simulatedTime > 0) {
+            // Use the same elapsed time as saved drop rates, including incomplete runs.
+            const elapsedHours = simResult.simulatedTime / ONE_HOUR;
+            const rates = dropRows.filter(row => row.key.endsWith("_rune"))
+                .map(({ key, value }) => [key, value / elapsedHours]);
+            appendRuneEstimate(dropsResultDiv, "hourly", new Map(rates));
+            if (simResult.isDungeon) appendRuneEstimate(dropsResultDiv, "opening", getChestRuneYields(expectedDropMap, true));
+        }
+    }
     showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, hoursSimulated);
 }
 
