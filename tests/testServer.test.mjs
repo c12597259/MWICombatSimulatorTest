@@ -78,6 +78,55 @@ test('labyrinth purity is per exit starting on floor eight', () => {
     assert.deepEqual(getLabyrinthPurity(13), { chance: .12, total: .42 });
 });
 
+test('parry heals the lowest living HP fraction once, capped at missing HP, only on test', () => {
+    Math.random = () => .5;
+    const party = [0, 1, 2].map(i => {
+        const p = new Player(); p.hrid = 'player' + (i + 1); p.reset();
+        Object.assign(p.combatDetails, {currentHitpoints: [0, 120, 200][i], maxHitpoints: [200, 150, 400][i]});
+        p.combatDetails.combatStats.parry = i === 1 ? 1 : 0;
+        return p;
+    });
+    const sim = new CombatSimulator(party, null, null);
+    assert.equal(sim.checkParry(party), party[1]);
+    assert.equal(party[2].combatDetails.currentHitpoints, 200);
+    setCombatDataProfile(true);
+    sim.checkParry(party);
+    assert.equal(party[2].combatDetails.currentHitpoints, 300);
+    sim.checkParry(party);
+    sim.checkParry(party);
+    sim.checkParry(party);
+    assert.equal(party[0].combatDetails.currentHitpoints, 0);
+    assert.equal(sim.simResult.hitpointsGained.player3.parry, 200);
+    assert.equal(sim.simResult.hitpointsGained.player2.parry, 30);
+});
+
+test('last living enemy bonus applies to solo and chained autos, not earlier hits or live', () => {
+    const attack = (testServer, stats, count) => {
+        setCombatDataProfile(testServer);
+        Math.random = () => .5;
+        const p = new Player(); p.hrid = 'player1'; p.reset();
+        const sim = new CombatSimulator([p], null, null); sim.reset();
+        Object.assign(p.combatDetails, { smashAccuracyRating: 1e6, smashMaxDamage: 200 });
+        Object.assign(p.combatDetails.combatStats, { consistency: 1, ...stats });
+        sim.enemies = Array.from({length: count + 1}, (_, i) => {
+            const enemy = new Monster('/monsters/fly'); enemy.reset();
+            Object.assign(enemy.combatDetails, {totalArmor: 100, maxHitpoints: 1000,
+                currentHitpoints: i === count ? 0 : 1000});
+            return enemy;
+        });
+        sim.processAutoAttackEvent({source:p});
+        return sim.enemies.slice(0,count).map(e => 1000 - e.combatDetails.currentHitpoints);
+    };
+    assert.deepEqual(attack(true, {}, 1), [100]);
+    assert.deepEqual(attack(true, {mayhem:.8}, 1), [105]);
+    assert.deepEqual(attack(true, {mayhem:.8}, 2), [100, 0]);
+    assert.deepEqual(attack(true, {pierce:1}, 1), [105]);
+    assert.deepEqual(attack(true, {pierce:1}, 2), [100, 105]);
+    assert.deepEqual(attack(true, {pierce:1, armorPenetration:.2}, 2), [110, 114]);
+    assert.deepEqual(attack(false, {mayhem:.8}, 1), attack(false, {}, 1));
+    assert.deepEqual(attack(false, {pierce:1}, 1), attack(false, {}, 1));
+});
+
 test('party parry tries each eligible living unit in order and stops at the first success', () => {
     const players = Array.from({length: 5}, () => new Player());
     players.forEach((p, i) => {
@@ -283,6 +332,7 @@ test('Finisher applies only below half health, and test equipment and dragon dro
     setCombatDataProfile(true);
     assert.equal(bow(), 3e9);
     for (const [suffix, bonus] of [['', .30], ['_refined', .32]]) {
+        assert.equal(new Equipment('/items/taurus_slasher' + suffix, 0).getCombatStat('slashDamage'), suffix ? 2.16 : 2);
         const p = new Player();
         p.equipment['/equipment_types/two_hand'] = new Equipment('/items/taurus_slasher' + suffix, 10);
         p.reset();

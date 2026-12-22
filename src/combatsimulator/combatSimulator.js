@@ -449,13 +449,34 @@ class CombatSimulator extends EventTarget {
         }
     }
 
+    lowestHpAlly(targets) {
+        let lowest;
+        for (const unit of targets) {
+            if (!unit || unit.combatDetails.currentHitpoints <= 0) continue;
+            const hp = unit.combatDetails;
+            if (!lowest || hp.currentHitpoints / hp.maxHitpoints <
+                lowest.combatDetails.currentHitpoints / lowest.combatDetails.maxHitpoints) {
+                lowest = unit;
+            }
+        }
+        return lowest;
+    }
+
     checkParry(targets) {
         let attempts = 0;
         for (const unit of targets) {
             if (!unit || unit.combatDetails.currentHitpoints <= 0) continue;
             const chance = unit.combatDetails.combatStats.parry;
             if (!(chance > 0)) continue;
-            if (Math.random() < chance) return unit;
+            if (Math.random() < chance) {
+                // The parry itself triggers the heal, even if the counterattack misses.
+                if (isTestServerMode()) {
+                    const ally = this.lowestHpAlly(targets);
+                    const restored = ally.addHitpoints(100);
+                    if (restored > 0) this.simResult.addHitpointsGained(ally, "parry", restored);
+                }
+                return unit;
+            }
             if (++attempts === 5) break;
         }
         return undefined;
@@ -498,7 +519,7 @@ class CombatSimulator extends EventTarget {
                 source = parryTarget;
             }
 
-            const mode = parryTarget ? "counter" : "normal";
+            const mode = parryTarget ? "counter" : target === aliveTargets.at(-1) ? "lastAuto" : "normal";
             const attackResult = this.processAttack(source, target, null, mode);
             if (this.zone?.isDungeon && target.isPlayer && attackResult.didHit && attackResult.damageDone > 0) {
                 const log = this.generateCombatLog(source, "autoAttack", target, attackResult);
@@ -1608,19 +1629,7 @@ class CombatSimulator extends EventTarget {
 
         if (abilityEffect.targetType == "lowestHpAlly") {
             let targets = source.isPlayer ? this.players : this.enemies;
-            let healTarget;
-            for (const target of targets.filter((unit) => unit && unit.combatDetails.currentHitpoints > 0)) {
-                if (!healTarget) {
-                    healTarget = target;
-                    continue;
-                }
-                // 按HP百分比比较，选择百分比最低的目标
-                const targetHpPercent = target.combatDetails.currentHitpoints / target.combatDetails.maxHitpoints;
-                const healTargetHpPercent = healTarget.combatDetails.currentHitpoints / healTarget.combatDetails.maxHitpoints;
-                if (targetHpPercent < healTargetHpPercent) {
-                    healTarget = target;
-                }
-            }
+            const healTarget = this.lowestHpAlly(targets);
 
             if (healTarget) {
                 let amountHealed = CombatUtilities.processHeal(source, abilityEffect, healTarget);

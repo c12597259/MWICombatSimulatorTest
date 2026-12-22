@@ -1,7 +1,7 @@
 {
     "source": {
         "url": "https://test.milkywayidle.com",
-        "versionTimestamp": "2026-12-21T12:50:38.806875183Z"
+        "versionTimestamp": "2026-12-22T11:21:12.287026858Z"
     },
     "maxSlotCount": 3,
     "maxModifierCount": 4,
@@ -71,7 +71,7 @@
                 12
             ],
             "weight": 1,
-            "sortIndex": 23
+            "sortIndex": 26
         },
         "/talisman_modifiers/armor_penetration": {
             "hrid": "/talisman_modifiers/armor_penetration",
@@ -93,7 +93,7 @@
                 0.08
             ],
             "weight": 1,
-            "sortIndex": 9
+            "sortIndex": 18
         },
         "/talisman_modifiers/attack_experience": {
             "hrid": "/talisman_modifiers/attack_experience",
@@ -335,7 +335,7 @@
                 -0.02
             ],
             "weight": 1,
-            "sortIndex": 24
+            "sortIndex": 28
         },
         "/talisman_modifiers/defense_experience": {
             "hrid": "/talisman_modifiers/defense_experience",
@@ -379,7 +379,7 @@
                 0.12
             ],
             "weight": 1,
-            "sortIndex": 16
+            "sortIndex": 14
         },
         "/talisman_modifiers/echo": {
             "hrid": "/talisman_modifiers/echo",
@@ -425,7 +425,7 @@
                 0.08
             ],
             "weight": 1,
-            "sortIndex": 18
+            "sortIndex": 16
         },
         "/talisman_modifiers/elemental_penetration": {
             "hrid": "/talisman_modifiers/elemental_penetration",
@@ -473,7 +473,7 @@
                 12
             ],
             "weight": 1,
-            "sortIndex": 31
+            "sortIndex": 27
         },
         "/talisman_modifiers/fortify": {
             "hrid": "/talisman_modifiers/fortify",
@@ -517,7 +517,7 @@
                 0.04
             ],
             "weight": 1,
-            "sortIndex": 8
+            "sortIndex": 17
         },
         "/talisman_modifiers/hp_regen": {
             "hrid": "/talisman_modifiers/hp_regen",
@@ -539,7 +539,7 @@
                 0.0012
             ],
             "weight": 1,
-            "sortIndex": 26
+            "sortIndex": 31
         },
         "/talisman_modifiers/intelligence_experience": {
             "hrid": "/talisman_modifiers/intelligence_experience",
@@ -583,7 +583,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 12
+            "sortIndex": 10
         },
         "/talisman_modifiers/magic_damage": {
             "hrid": "/talisman_modifiers/magic_damage",
@@ -605,7 +605,7 @@
                 0.12
             ],
             "weight": 1,
-            "sortIndex": 15
+            "sortIndex": 13
         },
         "/talisman_modifiers/magic_evasion": {
             "hrid": "/talisman_modifiers/magic_evasion",
@@ -627,7 +627,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 30
+            "sortIndex": 25
         },
         "/talisman_modifiers/magic_experience": {
             "hrid": "/talisman_modifiers/magic_experience",
@@ -717,7 +717,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 10
+            "sortIndex": 8
         },
         "/talisman_modifiers/melee_damage": {
             "hrid": "/talisman_modifiers/melee_damage",
@@ -741,7 +741,7 @@
                 0.12
             ],
             "weight": 1,
-            "sortIndex": 13
+            "sortIndex": 11
         },
         "/talisman_modifiers/melee_evasion": {
             "hrid": "/talisman_modifiers/melee_evasion",
@@ -765,7 +765,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 28
+            "sortIndex": 23
         },
         "/talisman_modifiers/melee_experience": {
             "hrid": "/talisman_modifiers/melee_experience",
@@ -809,7 +809,7 @@
                 0.0012
             ],
             "weight": 1,
-            "sortIndex": 27
+            "sortIndex": 32
         },
         "/talisman_modifiers/overkill": {
             "hrid": "/talisman_modifiers/overkill",
@@ -853,7 +853,7 @@
                 0.04
             ],
             "weight": 1,
-            "sortIndex": 17
+            "sortIndex": 15
         },
         "/talisman_modifiers/ranged_accuracy": {
             "hrid": "/talisman_modifiers/ranged_accuracy",
@@ -875,7 +875,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 11
+            "sortIndex": 9
         },
         "/talisman_modifiers/ranged_damage": {
             "hrid": "/talisman_modifiers/ranged_damage",
@@ -897,7 +897,7 @@
                 0.12
             ],
             "weight": 1,
-            "sortIndex": 14
+            "sortIndex": 12
         },
         "/talisman_modifiers/ranged_evasion": {
             "hrid": "/talisman_modifiers/ranged_evasion",
@@ -919,7 +919,7 @@
                 0.32
             ],
             "weight": 1,
-            "sortIndex": 29
+            "sortIndex": 24
         },
         "/talisman_modifiers/ranged_experience": {
             "hrid": "/talisman_modifiers/ranged_experience",
@@ -1029,7 +1029,7 @@
                 24
             ],
             "weight": 1,
-            "sortIndex": 25
+            "sortIndex": 29
         },
         "/talisman_modifiers/thorns": {
             "hrid": "/talisman_modifiers/thorns",
@@ -1074,7 +1074,7 @@
                 16
             ],
             "weight": 1,
-            "sortIndex": 32
+            "sortIndex": 30
         }
     },
     "belts": {
@@ -1114,6 +1114,18 @@
                     {
                         "itemHrid": "/items/dragon_claw",
                         "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/eternal_cheese",
+                        "count": 750
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 750
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 750
                     },
                     {
                         "itemHrid": "/items/talisman_belt",
@@ -1179,6 +1191,18 @@
                     {
                         "itemHrid": "/items/orions_star",
                         "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/eternal_cheese",
+                        "count": 1000
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 1000
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 1000
                     },
                     {
                         "itemHrid": "/items/dragon_belt",

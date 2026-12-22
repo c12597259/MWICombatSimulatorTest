@@ -357,11 +357,19 @@ async function main() {
         const purity = templeDrops.locator('button[data-item-hrid="/items/purity_rune"]');
         assert.match(await purity.getAttribute('title'), /纯净符文/);
         assert.ok(Math.abs(Number(await purity.getAttribute('data-quantity')) - chestCount * .036) < 1e-8);
-        assert.equal(await purity.locator('svg').count(), 0);
-        assert.equal(await purity.locator('.drop-inventory-fallback').textContent(), '纯净符文');
+        await temple.waitForFunction(() => {
+            const icon = document.querySelector('#simulationResultDrops button[data-item-hrid="/items/purity_rune"] svg use');
+            return icon?.getAttribute('href').endsWith('#purity_rune') && icon.getBBox().width > 0;
+        }, null, { timeout: 5000 });
+        assert.equal(await purity.locator('.drop-inventory-fallback').count(), 0);
         assert.match(await purity.locator('.drop-inventory-quantity').textContent(), /\d/);
         for (const name of ['混沌符文', '平衡符文', '无限符文']) assert.ok((await templeDrops.innerText()).includes(name));
         assert.equal(await templeDrops.locator('button[data-item-hrid="/items/balance_rune"]').count(), 0);
+        const balance = templeDrops.locator('.rune-estimate svg:has(use[href$="#balance_rune"])');
+        assert.ok(await balance.isVisible());
+        await templeDrops.locator('button[data-mode="text"]').click();
+        assert.ok(await balance.isHidden());
+        await templeDrops.locator('button[data-mode="icons"]').click();
         report.checks.push({name:'T1 completion rune and separate estimates for opening regular chests'});
         await temple.locator('#buttonSimulationPlan').click();
         await temple.locator('#selectSimulationPlanTarget').selectOption('/items/constellation_chest');

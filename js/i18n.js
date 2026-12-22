@@ -11960,6 +11960,12 @@
 for (const [language, index] of [["en", 0], ["zh", 1]]) {
     const translations = Wa[language].translation;
     translations.combatStats.finisher = ["Finisher", "终结"][index];
+    translations.testWeaponEffects = {
+        parry: ["Each parry restores 100 HP to the living ally with the lowest HP percentage.", "每次格挡为生命比例最低的存活队友恢复 100 点生命，可治疗自己。"][index],
+        mayhem: ["Auto attacks deal 5% more damage to the last living enemy, including a lone enemy.", "普攻对最后一名存活敌人额外造成 5% 伤害，单敌人也生效。"][index],
+        pierce: ["Auto attacks gain 10% armor penetration against the last living enemy, including a lone enemy.", "普攻对最后一名存活敌人额外获得 10% 护甲穿透，单敌人也生效。"][index],
+        parryHeal: ["Parry healing", "格挡回血"][index],
+    };
     translations.runeDrops = {
         hourly: ["Direct rune drops per hour", "每小时直接掉落的符文"][index],
         opening: ["If all regular chests are opened (keys required)", "普通箱全部开完的额外预期（需钥匙）"][index],
@@ -11997,8 +12003,8 @@ for (const [language, index] of [["en", 0], ["zh", 1]]) {
     translations.itemNames["/items/balance_rune"] = ["Balance Rune", "平衡符文"][index];
     translations.itemNames["/items/infinity_rune"] = ["Infinity Rune", "无限符文"][index];
     translations.itemNames["/items/purity_rune"] = ["Purity Rune", "纯净符文"][index];
-    translations.itemNames["/items/ethereal_fabric"] = ["Ethereal Fabric", "以太布料"][index];
-    translations.itemNames["/items/ethereal_fiber"] = ["Ethereal Fiber", "以太纤维"][index];
+    translations.itemNames["/items/ethereal_fabric"] = ["Ethereal Fabric", "空灵布料"][index];
+    translations.itemNames["/items/ethereal_fiber"] = ["Ethereal Fiber", "空灵纤维"][index];
     translations.itemNames["/items/dragon_leather"] = ["Dragon Leather", "龙皮革"][index];
     translations.itemNames["/items/eternal_cheese"] = ["Eternal Cheese", "永恒奶酪"][index];
     translations.itemNames["/items/eternal_milk"] = ["Eternal Milk", "永恒牛奶"][index];

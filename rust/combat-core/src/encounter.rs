@@ -1581,6 +1581,22 @@ impl EncounterRun {
         }
         Ok(ended)
     }
+    fn lowest_hp_ally(&self, allies: &[UnitId]) -> Option<UnitId> {
+        let mut target = None;
+        for &id in allies {
+            if self.unit(id).alive()
+                && target.is_none_or(|previous| {
+                    let current = &self.unit(id).attributes.details;
+                    let previous = &self.unit(previous).attributes.details;
+                    current.current_hitpoints / current.max_hitpoints
+                        < previous.current_hitpoints / previous.max_hitpoints
+                })
+            {
+                target = Some(id);
+            }
+        }
+        target
+    }
     pub(crate) fn parry(&mut self, targets: &[UnitId]) -> Option<UnitId> {
         let mut attempts = 0;
         for &id in targets {
@@ -1588,6 +1604,14 @@ impl EncounterRun {
             let chance = unit.attributes.details.combat_stats.parry;
             if unit.alive() && chance > 0.0 {
                 if self.rng.next_f64() < chance {
+                    if self.data.test_server() {
+                        if let Some(ally) = self.lowest_hp_ally(targets) {
+                            let restored = self.unit_mut(ally).add_hp(100.0);
+                            if restored > 0.0 {
+                                self.emit(ResultOp::Hp(ally, 1, restored)); // parry
+                            }
+                        }
+                    }
                     return Some(id);
                 }
                 attempts += 1;
@@ -1936,6 +1960,8 @@ impl EncounterRun {
             }
             let mode = if parry.is_some() {
                 AttackMode::Counter
+            } else if Some(&target) == alive.last() {
+                AttackMode::LastAuto
             } else {
                 AttackMode::Normal
             };
@@ -2450,20 +2476,7 @@ impl EncounterRun {
             match effect.target {
                 EffectTarget::SelfUnit => smallvec![source],
                 EffectTarget::AllAllies => self.live(&allies),
-                EffectTarget::LowestHpAlly => {
-                    let mut target = None;
-                    for id in self.live(&allies) {
-                        if target.is_none_or(|previous| {
-                            let current = &self.unit(id).attributes.details;
-                            let previous = &self.unit(previous).attributes.details;
-                            current.current_hitpoints / current.max_hitpoints
-                                < previous.current_hitpoints / previous.max_hitpoints
-                        }) {
-                            target = Some(id);
-                        }
-                    }
-                    target.into_iter().collect()
-                }
+                EffectTarget::LowestHpAlly => self.lowest_hp_ally(&allies).into_iter().collect(),
                 _ => return Err("Unsupported heal target".into()),
             }
         };

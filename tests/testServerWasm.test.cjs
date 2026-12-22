@@ -68,6 +68,15 @@ function loadout(testServer, talismans, interrupts, level = 0, temple = false) {
 async function parity(spec) {
     await ready;
     const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple);
+    if (spec.weapons) {
+        players.length = spec.weapons.length;
+        spec.weapons.forEach((weapon, i) => {
+            const gear = players[i].equipment;
+            delete gear['/equipment_types/two_hand'];
+            gear['/equipment_types/main_hand'] = new api.Equipment('/items/' + weapon, 10);
+            players[i].abilities = [];
+        });
+    }
     const extra = { testServer: spec.testServer, mooPass: false, comExp: 0, comDrop: 0, personalBuffs: [] };
     const request = { players, extra, zone: spec.lab ? null : { zoneHrid: spec.zone, difficultyTier: spec.tier ?? 0 },
         labyrinth: spec.lab ? { labyrinthHrid: spec.lab, roomLevel: 200, crates: ['/items/expert_coffee_crate'] } : null,
@@ -107,6 +116,8 @@ async function parity(spec) {
 }
 for (const spec of [
     { name: 'production-baseline', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 },
+    { name: 'last-target-and-parry', testServer: true, zone: '/actions/combat/infernal_abyss',
+        weapons: ['regal_sword', 'chaotic_flail_refined', 'sundering_crossbow'], level: 220, seconds: 1800 },
     { name: 'test-tier-and-tank', testServer: true, zone: '/actions/combat/smelly_planet', tier: 2 },
     { name: 'dragon-planet', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 1800 },
     { name: 'elder-dragon', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 7200, talismans: true, level: 300 },
@@ -127,6 +138,7 @@ for (const spec of [
 ]) test(spec.name + ' matches seeded JavaScript results and RNG consumption', async () => {
     const { actual } = await parity(spec);
     if (spec.name === 'elder-dragon') assert.ok(actual.result.deaths['/monsters/elder_dragon'] > 0);
+    if (spec.weapons) assert.ok(Object.values(actual.result.hitpointsGained).some(row => row.parry > 0));
     if (spec.temple) {
         assert.ok(actual.result.dungeonsCompleted > 0);
         for (const name of ['pegasus', 'gemini', 'leo', 'taurus', 'draco', 'orion']) {
@@ -218,7 +230,9 @@ test('WASM event traces preserve party parry, aura upgrades and pawn resources',
     assert.equal(priority[1].event.ability, '/abilities/taunt');
     assert.equal(priority[1].units[0].state.attributes.combatDetails.combatStats.threat, 350);
     const parry = trace(experimental, [player, { ...player, hrid: 'player2' }], dragon,
-        [0.00001, 1].map((chance, unit) => ({ unit, combatDetails: { combatStats: { parry: chance } } })), 2);
+        [0.00001, 1].map((chance, unit) => ({ unit, combatDetails: { currentHitpoints: unit ? 3000 : 1000, combatStats: { parry: chance } } })), 2);
+    assert.equal(parry[1].units[0].state.attributes.combatDetails.currentHitpoints, 1100);
+    assert.equal(parry[1].units[1].state.attributes.combatDetails.currentHitpoints, 3000);
     assert.ok(parry[1].operations.some(([op, source, target, type]) =>
         op === 'attack' && source === 1 && target === 2 && type === 'parry'));
 

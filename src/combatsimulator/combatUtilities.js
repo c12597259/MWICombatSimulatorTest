@@ -224,6 +224,11 @@ class CombatUtilities {
         }
 
         if (isTestServerMode()) {
+            if (!abilityEffect && mode === "lastAuto") {
+                const stats = source.combatDetails.combatStats;
+                if (stats.mayhem > 0) damageRoll *= 1.05;
+                if (stats.pierce > 0 && damageType === "/damage_types/physical") sourcePenetration += 0.10;
+            }
             damageRoll *= CombatUtilities.targetMultiplier(source.combatDetails.combatStats, target.combatDetails);
             if (isCrit) sourcePenetration += source.combatDetails.combatStats.shatter ?? 0;
         }
@@ -247,7 +252,7 @@ class CombatUtilities {
 
             const mitigatedDamage = Math.ceil(targetDamageTakenRatio * damageRoll);
             const hp = target.combatDetails.currentHitpoints;
-            if (isTestServerMode() && (mode === "normal" || mode === "counter") && source.overkillDamage > 0) {
+            if (isTestServerMode() && (mode === "normal" || mode === "lastAuto" || mode === "counter") && source.overkillDamage > 0) {
                 overkillDamageDone = Math.min(Math.ceil(source.overkillDamage), hp);
                 source.overkillDamage = 0;
             }

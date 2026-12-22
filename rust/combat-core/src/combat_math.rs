@@ -136,6 +136,7 @@ fn reflected_roll(
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AttackMode {
     Normal,
+    LastAuto,
     Secondary,
     Counter,
     Echo,
@@ -204,7 +205,7 @@ pub(crate) fn attack_with_power(
     let (
         multiplier,
         source_resistance,
-        penetration,
+        mut penetration,
         target_resistance,
         thorns,
         target_penetration,
@@ -300,6 +301,14 @@ pub(crate) fn attack_with_power(
         roll *= 1.0 + stats.ability_damage;
     }
     if test_server {
+        if effect.is_none() && mode == AttackMode::LastAuto {
+            if stats.mayhem > 0.0 {
+                roll *= 1.05;
+            }
+            if stats.pierce > 0.0 && damage_type == DamageType::Physical {
+                penetration += 0.10;
+            }
+        }
         roll *= target_multiplier(stats, t, 0.0);
     }
     let mut overkill_damage_done = 0.0;
@@ -318,7 +327,10 @@ pub(crate) fn attack_with_power(
         };
         let mitigated = (resistance_ratio(resistance) * roll).ceil();
         if test_server
-            && matches!(mode, AttackMode::Normal | AttackMode::Counter)
+            && matches!(
+                mode,
+                AttackMode::Normal | AttackMode::LastAuto | AttackMode::Counter
+            )
             && source.overkill_damage > 0.0
         {
             overkill_damage_done = source.overkill_damage.ceil().min(t.current_hitpoints);

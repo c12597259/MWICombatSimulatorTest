@@ -664,6 +664,14 @@ showAllCombatStats.addEventListener('change', () => {
 
 let openingCombatDetails;
 
+function updateWeaponEffectHints() {
+    for (const stat of ["parry", "mayhem", "pierce"]) {
+        const row = document.getElementById("combatStat_" + stat).parentElement;
+        if (isTestServerMode()) row.title = i18next.t("testWeaponEffects." + stat);
+        else row.removeAttribute("title");
+    }
+}
+
 function updateCombatStatVisibility() {
     const details = openingCombatDetails;
     const stats = details.combatStats;
@@ -1566,6 +1574,7 @@ function initTestServerToggle() {
 }
 
 function updateTestServerButton() {
+    updateWeaponEffectHints();
     const button = document.getElementById("testServerToggle"), enabled = isTestServerMode();
     button.setAttribute("aria-pressed", String(enabled));
     button.classList.toggle("btn-secondary", enabled);
@@ -5444,11 +5453,19 @@ function runeLabel(key, className = "") {
 
 function appendRuneEstimate(container, label, runes) {
     if (!runes.size) return;
-    const section = createElement("div", "small mt-2");
+    const section = createElement("div", "rune-estimate small mt-2");
     section.append(runeLabel("runeDrops." + label, "text-secondary"));
     for (const [item, amount] of runes) {
         const row = createElement("div", "d-flex justify-content-between gap-2");
-        row.append(runeLabel("itemNames." + item), formatSimulationHistoryNumber(amount, 5));
+        const name = createElement("span", "d-inline-flex align-items-center gap-1");
+        const icon = createDropIcon(item);
+        if (icon) {
+            icon.setAttribute("width", "20");
+            icon.setAttribute("height", "20");
+            name.append(icon);
+        }
+        name.append(runeLabel("itemNames." + item));
+        row.append(name, formatSimulationHistoryNumber(amount, 5));
         section.append(row);
     }
     container.append(section);
@@ -6129,6 +6146,10 @@ function showHitpointsGained(simResult, playerToDisplay) {
             case "lifesteal":
                 sourceText = "Life Steal";
                 sourceFullHrid = "combatStats.lifeSteal";
+                break;
+            case "parry":
+                sourceText = "Parry healing";
+                sourceFullHrid = "testWeaponEffects.parryHeal";
                 break;
             case "bloom":
                 sourceText = "Bloom";
@@ -9281,6 +9302,7 @@ function getDropDisplayLabels() {
 }
 
 function updateContent() {
+    updateWeaponEffectHints();
     talismanPanel?.updateLanguage();
     for (const id of ['simulationResultDrops', 'simulationHistoryRecordDetails', 'simulationHistoryComparisonResults']) {
         updateDropInventoryLabels(document.getElementById(id), getSimulationHistoryItemName, getDropDisplayLabels());
