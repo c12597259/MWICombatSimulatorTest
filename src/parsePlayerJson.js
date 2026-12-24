@@ -4,7 +4,7 @@ import Equipment from "./combatsimulator/equipment.js";
 import Player from "./combatsimulator/player.js";
 import Consumable from "./combatsimulator/consumable.js";
 import Ability from "./combatsimulator/ability.js";
-import { resolveGuildCombatShrineLevels } from "./guildCombatShrines.js";
+import { resolveImportedGuildCombatShrineLevels } from "./guildCombatShrines.js";
 
 export default function parsePlayerJson(playerJson, hrid) {
     const guildCombatBuffs = Array.isArray(playerJson.guildCombatBuffs)
@@ -21,10 +21,7 @@ export default function parsePlayerJson(playerJson, hrid) {
         guildCombatBuffs,
         talismans: normalizeTalismans(playerJson),
         labyrinthUpgrades: playerJson.labyrinth ?? playerJson.labyrinthUpgrades,
-        guildCombatBuffLevels: resolveGuildCombatShrineLevels(
-            playerJson.guildCombatBuffLevels ?? playerJson.guildShrineLevels,
-            guildCombatBuffs,
-        ),
+        guildCombatBuffLevels: resolveImportedGuildCombatShrineLevels(playerJson),
     };
     playerData.equipment = {};
     const triggerMap = playerJson.triggerMap;

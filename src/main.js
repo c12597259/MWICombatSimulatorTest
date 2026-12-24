@@ -7695,7 +7695,7 @@ function loadEquipmentSetIntoUI(equipmentSet) {
     fixTriggerMap(triggerMap);
 
     setHouseRoomsAndAchievements(equipmentSet);
-    setGuildCombatBuffLevels(equipmentSet.guildCombatBuffLevels ?? {});
+    setGuildCombatBuffLevels(resolveImportedGuildCombatShrineLevels(equipmentSet));
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(equipmentSet.labyrinth ?? equipmentSet.labyrinthUpgrades);
     updateLabyrinthUpgradeUI();
 
@@ -8076,6 +8076,13 @@ function savePreviousPlayer(playerId) {
         const simulatorStateKeys = new Set([
             "player",
             "talismans",
+            "belt",
+            "talismanBelt",
+            "slottedTalismans",
+            "characterTalismans",
+            "characterTalismanMap",
+            "profileTalismans",
+            "loginTalismans",
             "food",
             "drinks",
             "abilities", "abilityLevels", "learnedAbilityLevels",
@@ -8086,6 +8093,22 @@ function savePreviousPlayer(playerId) {
             "achievements",
             "guildCombatBuffLevels",
             "guildShrineLevels",
+            "shrines",
+            "guildShrine",
+            "guildShrines",
+            "guildBuffs",
+            "guildBuffLevelMap",
+            "guildBuffLevels",
+            "guildBuffLevelDict",
+            "guildBuffMap",
+            "guildBuffDict",
+            "characterGuildBuffMap",
+            "characterGuildBuffDict",
+            "characterGuildBuffs",
+            "characterGuildBuffLevelMap",
+            "characterGuildBuffLevelDict",
+            "guildBuildingLevelMap",
+            "guildBuildingLevelDict",
             "labyrinth", "labyrinthUpgrades",
         ]);
         for (const [key, value] of Object.entries(previousImportData)) {

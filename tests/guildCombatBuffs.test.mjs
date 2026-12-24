@@ -156,3 +156,53 @@ test("converts shrine levels into the official combat stat boosts", () => {
         { ratioBoost: 0, flatBoost: 0.01 },
     ]);
 });
+
+test("imports guild shrine formats from Szerra/MWITools, azhu949, Metz, and raw game maps without skilling leakage", () => {
+    // Szerra / azhu949 guildBuffs map (mixed combat + skilling entries)
+    assert.deepEqual(resolveImportedGuildCombatShrineLevels({
+        guildBuffs: {
+            "/guild_buffs/force_combat": 14,
+            "/guild_buffs/force_skilling": 3,
+            "/guild_buffs/tempo_combat": { currentLevel: 9 },
+            "/guild_buffs/spirit_combat": { guildBuffLevel: 11 },
+            "/guild_buffs/rarity_combat": { level: 6 },
+            "/guild_buffs/scholar_combat": 5,
+            "/guild_buffs/scholar_skilling": 20,
+        },
+    }), { force: 14, tempo: 9, spirit: 11, rarity: 6, scholar: 5 });
+
+    // azhu949 / raw game characterGuildBuffMap capped by guildBuildingLevelMap
+    assert.deepEqual(resolveImportedGuildCombatShrineLevels({
+        characterGuildBuffMap: {
+            "/guild_buffs/force_combat": { level: 15 },
+            "/guild_buffs/force_skilling": { level: 2 },
+            "/guild_buffs/tempo_combat": { level: 7 },
+            "/guild_buffs/spirit_combat": { level: 12 },
+        },
+        guildBuildingLevelMap: {
+            "/guild_shrines/force": 10,
+            "/guild_shrines/tempo": 12,
+            "/guild_shrines/spirit": 8,
+        },
+    }), { force: 10, tempo: 7, spirit: 8, rarity: 0, scholar: 0 });
+
+    // Empty guildCombatBuffLevels placeholder falls through to populated guildBuffs
+    assert.deepEqual(resolveImportedGuildCombatShrineLevels({
+        guildCombatBuffLevels: {},
+        guildBuffLevelMap: {
+            "/guild_buffs/force_combat": 8,
+            "/guild_buffs/rarity_combat": 4,
+        },
+    }), { force: 8, tempo: 0, spirit: 0, rarity: 4, scholar: 0 });
+
+    // Array form and player-nested guildBuffs
+    assert.deepEqual(resolveImportedGuildCombatShrineLevels({
+        player: {
+            guildBuffs: [
+                { guildBuffHrid: "/guild_buffs/force_combat", level: 6 },
+                { guildBuffHrid: "/guild_buffs/force_skilling", level: 20 },
+                { guildBuffHrid: "/guild_buffs/scholar_combat", currentLevel: 4 },
+            ],
+        },
+    }), { force: 6, tempo: 0, spirit: 0, rarity: 0, scholar: 4 });
+});

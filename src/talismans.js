@@ -13,39 +13,79 @@ const legacyBelts = {
     '/items/large_talisman_belt': '/items/orions_belt',
 };
 
-// Accept the editor format and the game's slotted characterTalismans format.
+const isCombatStone = stone => !stone?.talismanTypeHrid || stone.talismanTypeHrid === '/talisman_types/combat';
+const extractStoneList = value => {
+    if (Array.isArray(value)) return value;
+    if (!value || typeof value !== 'object') return null;
+    if (Array.isArray(value.slots)) return value.slots;
+    if (Array.isArray(value.slottedTalismans)) return value.slottedTalismans;
+    if (Array.isArray(value.characterTalismans)) return value.characterTalismans;
+    if (Array.isArray(value.combat)) return value.combat;
+    return null;
+};
+
+// Accept the editor format, the game's slotted characterTalismans format,
+// and external simulator exports (Metz, Szerra/MWITools, MWIPrivateSync).
 // Unslotted inventory and profession stones never contribute to combat.
 export function normalizeTalismans(raw = {}) {
     raw = raw && typeof raw === 'object' ? raw : {};
     const config = raw.talismans ?? raw.player?.talismans ?? raw;
+    const hasConfigObject = config && typeof config === 'object' && !Array.isArray(config);
     const items = raw.player?.equipment ?? raw.equipment ?? [];
     const equippedBelt = Array.isArray(items)
-        ? items.find(item => item?.itemLocationHrid === '/item_locations/belt')
-        : items['/equipment_types/belt'];
-    const belt = config.belt ?? raw.talismanBelt ?? equippedBelt ?? {};
+        ? items.find(item => item?.itemLocationHrid === '/item_locations/belt'
+            || item?.slot === '/equipment_types/belt'
+            || item?.slot === 'belt')
+        : (items && typeof items === 'object'
+            ? items['/equipment_types/belt'] ?? items['/item_locations/belt'] ?? items.belt
+            : undefined);
+    const rawBelt = (hasConfigObject && config.belt !== undefined ? config.belt : undefined)
+        ?? raw.belt
+        ?? raw.player?.belt
+        ?? raw.talismanBelt
+        ?? raw.player?.talismanBelt
+        ?? equippedBelt
+        ?? {};
+    const belt = typeof rawBelt === 'string'
+        ? { hrid: rawBelt, enhancementLevel: 0 }
+        : (rawBelt && typeof rawBelt === 'object' ? rawBelt : {});
     const itemHrid = belt.hrid ?? belt.itemHrid ?? '';
     const hrid = legacyBelts[itemHrid] ?? itemHrid;
-    const candidates = Array.isArray(config) ? config : config.slots ?? raw.characterTalismans;
+    const candidates = Array.isArray(config)
+        ? config
+        : extractStoneList(config)
+            ?? extractStoneList(raw.slottedTalismans)
+            ?? extractStoneList(raw.player?.slottedTalismans)
+            ?? extractStoneList(raw.characterTalismans)
+            ?? extractStoneList(raw.player?.characterTalismans)
+            ?? extractStoneList(raw.profileTalismans)
+            ?? extractStoneList(raw.loginTalismans)
+            ?? (raw.characterTalismanMap && typeof raw.characterTalismanMap === 'object'
+                ? Object.values(raw.characterTalismanMap)
+                : null);
     const source = Array.isArray(candidates) ? candidates : [];
+    const combatSource = source.filter(value => value && typeof value === 'object' && isCombatStone(value));
     const slots = Array.from({ length: data.maxSlotCount }, (_, index) => {
-        const stone = source.find(value => Number(value?.slotIndex) === index + 1) ?? {};
+        const stone = combatSource.find(value => Number(value?.slotIndex) === index + 1)
+            ?? (combatSource[index]?.slotIndex == null ? combatSource[index] : undefined)
+            ?? {};
         const modifiers = [], seen = new Set();
         // Editor rows preserve empty grades and gaps; combat still reads only
         // validated, selected modifiers and unlocked belt slots.
-        const combatStone = !stone.talismanTypeHrid || stone.talismanTypeHrid === '/talisman_types/combat';
-        const editorRows = combatStone && Array.isArray(stone.editorRows) ? Array.from({ length: data.maxModifierCount }, (_, index) => ({
-            hrid: data.modifiers[stone.editorRows[index]?.hrid] ? stone.editorRows[index].hrid : '',
-            grade: integer(stone.editorRows[index]?.grade ?? 1, 1, data.maxGrade),
+        const combatStone = isCombatStone(stone);
+        const editorRows = combatStone && Array.isArray(stone.editorRows) ? Array.from({ length: data.maxModifierCount }, (_, rowIndex) => ({
+            hrid: data.modifiers[stone.editorRows[rowIndex]?.hrid] ? stone.editorRows[rowIndex].hrid : '',
+            grade: integer(stone.editorRows[rowIndex]?.grade ?? 1, 1, data.maxGrade),
         })) : null;
         if (combatStone) {
             for (const entry of editorRows ?? (Array.isArray(stone.modifiers) ? stone.modifiers : [])) {
-                const hrid = entry?.hrid ?? entry?.modifierHrid;
-                if (!data.modifiers[hrid] || seen.has(hrid)) {
+                const modifierHrid = entry?.hrid ?? entry?.modifierHrid ?? entry?.talismanModifierHrid;
+                if (!data.modifiers[modifierHrid] || seen.has(modifierHrid)) {
                     if (editorRows) entry.hrid = '';
                     continue;
                 }
-                seen.add(hrid);
-                modifiers.push({ hrid, grade: integer(entry.grade, 1, data.maxGrade) });
+                seen.add(modifierHrid);
+                modifiers.push({ hrid: modifierHrid, grade: integer(entry.grade, 1, data.maxGrade) });
                 if (modifiers.length === data.maxModifierCount) break;
             }
         }

@@ -315,3 +315,71 @@ test('empty editor grades and row positions survive normalization without unlock
     assert.deepEqual(normalizeTalismans(profession), profession);
     assert.deepEqual(profession.slots[0].modifiers, []);
 });
+
+test('imports talisman and belt schemas from Metz, Szerra/MWITools, and mixed combat+skilling game snapshots', () => {
+    // Metz format: top-level belt + talismans array (plus profileTalismans/loginTalismans fallbacks)
+    const metz = normalizeTalismans({
+        belt: { itemHrid: '/items/orions_belt', enhancementLevel: 12 },
+        talismans: [
+            { slotIndex: 1, modifiers: [{ modifierHrid: '/talisman_modifiers/smite', grade: 5 }] },
+            { slotIndex: 2, modifiers: [{ hrid: '/talisman_modifiers/attack_speed', grade: 6 }] },
+        ],
+    });
+    assert.deepEqual(metz.belt, { hrid: '/items/orions_belt', enhancementLevel: 12 });
+    assert.deepEqual(metz.slots[0].modifiers, [{ hrid: '/talisman_modifiers/smite', grade: 5 }]);
+    assert.deepEqual(metz.slots[1].modifiers, [{ hrid: '/talisman_modifiers/attack_speed', grade: 6 }]);
+
+    const metzProfile = normalizeTalismans({
+        belt: '/items/dragon_belt',
+        profileTalismans: {
+            slottedTalismans: [
+                { slotIndex: 1, talismanTypeHrid: '/talisman_types/skilling', modifiers: stone('smite') },
+                { slotIndex: 1, talismanTypeHrid: '/talisman_types/combat', modifiers: stone('echo') },
+            ],
+        },
+    });
+    assert.deepEqual(metzProfile.belt, { hrid: '/items/dragon_belt', enhancementLevel: 0 });
+    assert.deepEqual(metzProfile.slots[0].modifiers, [{ hrid: '/talisman_modifiers/echo', grade: 6 }]);
+
+    // Szerra / MWITools bridge format: belt in player.equipment + player.slottedTalismans
+    const szerra = normalizeTalismans({
+        player: {
+            equipment: [{ itemLocationHrid: '/item_locations/belt', itemHrid: '/items/talisman_belt', enhancementLevel: 8 }],
+            slottedTalismans: [
+                { slotIndex: 1, talismanTypeHrid: '/talisman_types/skilling', modifiers: stone('attack_speed') },
+                { slotIndex: 1, talismanTypeHrid: '/talisman_types/combat', modifiers: stone('shatter') },
+            ],
+        },
+    });
+    assert.deepEqual(szerra.belt, { hrid: '/items/talisman_belt', enhancementLevel: 8 });
+    assert.deepEqual(szerra.slots[0].modifiers, [{ hrid: '/talisman_modifiers/shatter', grade: 6 }]);
+    assert.equal(szerra.slots[1].modifiers.length, 0);
+
+    // Positional combat stones without slotIndex still map to slots 1..3, while slotIndex: 0 stays unslotted
+    const positional = normalizeTalismans({
+        belt: { hrid: '/items/orions_belt', enhancementLevel: 5 },
+        talismans: [
+            { modifiers: stone('attack_speed') },
+            { modifiers: stone('fortify') },
+        ],
+    });
+    assert.deepEqual(positional.slots[0].modifiers, [{ hrid: '/talisman_modifiers/attack_speed', grade: 6 }]);
+    assert.deepEqual(positional.slots[1].modifiers, [{ hrid: '/talisman_modifiers/fortify', grade: 6 }]);
+    assert.deepEqual(positional.slots[2].modifiers, []);
+});
+
+test('all Dec 24 achievements, items, monsters, and combat zones have i18n entries', async () => {
+    const i18nSource = await readFile(new URL('../js/i18n.js', import.meta.url), 'utf8');
+    const achMap = JSON.parse(await readFile(new URL('../src/combatsimulator/data/achievementDetailMap.json', import.meta.url), 'utf8'));
+    for (const hrid of Object.keys(achMap)) {
+        const matches = i18nSource.split(`"${hrid}"`).length - 1;
+        assert.ok(matches >= 4, `Expected EN/ZH name & description entries for ${hrid}, found ${matches}`);
+    }
+    for (const hrid of [
+        '/items/dragon_scale_coffee', '/items/explorers_watch', '/items/explorers_hat_refined',
+        '/monsters/elder_dragon', '/actions/combat/dragon_planet',
+    ]) {
+        const matches = i18nSource.split(`"${hrid}"`).length - 1;
+        assert.ok(matches >= 2, `Expected EN/ZH i18n entries for ${hrid}, found ${matches}`);
+    }
+});

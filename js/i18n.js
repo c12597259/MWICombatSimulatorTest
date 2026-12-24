@@ -3272,7 +3272,28 @@
                         "/items/expert_tea_crate": "Expert Tea Crate",
                         "/items/basic_coffee_crate": "Basic Coffee Crate",
                         "/items/advanced_coffee_crate": "Advanced Coffee Crate",
-                        "/items/expert_coffee_crate": "Expert Coffee Crate"
+                        "/items/expert_coffee_crate": "Expert Coffee Crate",
+                        "/items/dragon_claw": "Dragon Claw",
+                        "/items/dragon_hide": "Dragon Hide",
+                        "/items/dragon_scale": "Dragon Scale",
+                        "/items/dragon_scale_coffee": "Dragon Scale Coffee",
+                        "/items/elder_eye": "Elder Eye",
+                        "/items/attunement_orb": "Attunement Orb",
+                        "/items/binding_orb": "Binding Orb",
+                        "/items/exchange_orb": "Exchange Orb",
+                        "/items/focus_orb": "Focus Orb",
+                        "/items/mutation_orb": "Mutation Orb",
+                        "/items/reforging_orb": "Reforging Orb",
+                        "/items/reshaping_orb": "Reshaping Orb",
+                        "/items/explorers_boots": "Explorer's Boots",
+                        "/items/explorers_boots_refined": "Explorer's Boots \u2605",
+                        "/items/explorers_compass": "Explorer's Compass",
+                        "/items/explorers_gloves": "Explorer's Gloves",
+                        "/items/explorers_gloves_refined": "Explorer's Gloves \u2605",
+                        "/items/explorers_hat": "Explorer's Hat",
+                        "/items/explorers_hat_refined": "Explorer's Hat \u2605",
+                        "/items/explorers_watch": "Explorer's Watch",
+                        "/items/explorers_watch_refined": "Explorer's Watch \u2605"
                     },
                     itemDescriptions: {
                         "/items/coin": "Basic currency",
@@ -4376,7 +4397,11 @@
                         "/monsters/veyes": "Veyes",
                         "/monsters/werewolf": "Werewolf",
                         "/monsters/zombie": "Zombie",
-                        "/monsters/zombie_bear": "Zombie Bear"
+                        "/monsters/zombie_bear": "Zombie Bear",
+                        "/monsters/elder_dragon": "Elder Dragon",
+                        "/monsters/evergreen_dragon": "Evergreen Dragon",
+                        "/monsters/frostfire_dragon": "Frostfire Dragon",
+                        "/monsters/sky_dragon": "Sky Dragon"
                     },
                     combatTriggerDependencyNames: {
                         "/combat_trigger_dependencies/all_allies": "Allies' Total",
@@ -5210,6 +5235,10 @@
                         "/actions/combat/sinister_circus": "Sinister Circus",
                         "/actions/combat/enchanted_fortress": "Enchanted Fortress",
                         "/actions/combat/pirate_cove": "Pirate Cove",
+                        "/actions/combat/dragon_planet": "Dragon Planet",
+                        "/actions/combat/evergreen_dragon": "Evergreen Dragon",
+                        "/actions/combat/frostfire_dragon": "Frostfire Dragon",
+                        "/actions/combat/sky_dragon": "Sky Dragon",
                         "/actions/labyrinth/explore": "Explore Labyrinth",
                         "/actions/special/party_ready": "Party Ready"
                     },
@@ -5884,7 +5913,14 @@
                         "/achievements/bestiary_points_400": "Hunter V",
                         "/achievements/build_room_level_8": "Homeowner IV",
                         "/achievements/total_level_1800": "Champion Adventurer",
-                        "/achievements/labyrinth_floor_8": "Labyrinth Explorer IV"
+                        "/achievements/labyrinth_floor_8": "Labyrinth Explorer IV",
+                        "/achievements/gather_level_100_resource": "Timeless Harvest",
+                        "/achievements/equip_belt": "Buckle Up",
+                        "/achievements/create_talisman": "Talisman Novice",
+                        "/achievements/defeat_elder_dragon": "Dragon Slayer",
+                        "/achievements/clear_constellation_temple": "Stargazer",
+                        "/achievements/equip_explorers_equipment": "Dressed To Explore",
+                        "/achievements/upgrade_talisman_to_4_modifiers": "Talisman Expert"
                     },
                     achievementDescriptions: {
                         "/achievements/gather_milk": "Gather 1 Milk from a cow",
@@ -5963,7 +5999,14 @@
                         "/achievements/bestiary_points_400": "Obtain 400 Bestiary points",
                         "/achievements/build_room_level_8": "Build a level 8 room in your house",
                         "/achievements/total_level_1800": "Get a Total level of 1800",
-                        "/achievements/labyrinth_floor_8": "Reach floor 8 of the Labyrinth"
+                        "/achievements/labyrinth_floor_8": "Reach floor 8 of the Labyrinth",
+                        "/achievements/gather_level_100_resource": "Gather an Eternal Milk, Ancient Log, or Ethereal Fiber",
+                        "/achievements/equip_belt": "Equip any belt",
+                        "/achievements/create_talisman": "Create a talisman",
+                        "/achievements/defeat_elder_dragon": "Defeat Elder Dragon",
+                        "/achievements/clear_constellation_temple": "Clear the Constellation Temple dungeon",
+                        "/achievements/equip_explorers_equipment": "Equip any Explorer's equipment (watch, hat, gloves, or boots)",
+                        "/achievements/upgrade_talisman_to_4_modifiers": "Upgrade a talisman to 4 modifiers"
                     },
                     achievementTierNames: {
                         "/achievement_tiers/beginner": "Beginner",
@@ -9249,7 +9292,28 @@
                         "/items/expert_tea_crate": "\u4e13\u5bb6\u8336\u53f6\u7bb1",
                         "/items/basic_coffee_crate": "\u57fa\u7840\u5496\u5561\u7bb1",
                         "/items/advanced_coffee_crate": "\u8fdb\u9636\u5496\u5561\u7bb1",
-                        "/items/expert_coffee_crate": "\u4e13\u5bb6\u5496\u5561\u7bb1"
+                        "/items/expert_coffee_crate": "\u4e13\u5bb6\u5496\u5561\u7bb1",
+                        "/items/dragon_claw": "\u9f99\u722a",
+                        "/items/dragon_hide": "\u9f99\u76ae",
+                        "/items/dragon_scale": "\u9f99\u9cde",
+                        "/items/dragon_scale_coffee": "\u9f99\u9cde\u5496\u5561",
+                        "/items/elder_eye": "\u8fdc\u53e4\u5de8\u9f99\u4e4b\u773c",
+                        "/items/attunement_orb": "\u8c03\u8c10\u7075\u73e0",
+                        "/items/binding_orb": "\u9501\u5b9a\u7075\u73e0",
+                        "/items/exchange_orb": "\u7f6e\u6362\u7075\u73e0",
+                        "/items/focus_orb": "\u4e13\u6ce8\u7075\u73e0",
+                        "/items/mutation_orb": "\u7a81\u53d8\u7075\u73e0",
+                        "/items/reforging_orb": "\u91cd\u94f8\u7075\u73e0",
+                        "/items/reshaping_orb": "\u91cd\u5851\u7075\u73e0",
+                        "/items/explorers_boots": "\u63a2\u7d22\u5bb6\u9774",
+                        "/items/explorers_boots_refined": "\u63a2\u7d22\u5bb6\u9774 \u2605",
+                        "/items/explorers_compass": "\u63a2\u7d22\u5bb6\u7f57\u76d8",
+                        "/items/explorers_gloves": "\u63a2\u7d22\u5bb6\u624b\u5957",
+                        "/items/explorers_gloves_refined": "\u63a2\u7d22\u5bb6\u624b\u5957 \u2605",
+                        "/items/explorers_hat": "\u63a2\u7d22\u5bb6\u5e3d",
+                        "/items/explorers_hat_refined": "\u63a2\u7d22\u5bb6\u5e3d \u2605",
+                        "/items/explorers_watch": "\u63a2\u7d22\u5bb6\u624b\u73af",
+                        "/items/explorers_watch_refined": "\u63a2\u7d22\u5bb6\u624b\u73af \u2605"
                     },
                     itemDescriptions: {
                         "/items/coin": "\u57fa\u7840\u8d27\u5e01",
@@ -10353,7 +10417,11 @@
                         "/monsters/siren": "\u6d77\u5996",
                         "/monsters/werewolf": "\u72fc\u4eba",
                         "/monsters/zombie": "\u50f5\u5c38",
-                        "/monsters/zombie_bear": "\u50f5\u5c38\u718a"
+                        "/monsters/zombie_bear": "\u50f5\u5c38\u718a",
+                        "/monsters/elder_dragon": "\u8fdc\u53e4\u5de8\u9f99",
+                        "/monsters/evergreen_dragon": "\u5e38\u9752\u9f99",
+                        "/monsters/frostfire_dragon": "\u51b0\u706b\u9f99",
+                        "/monsters/sky_dragon": "\u5929\u7a7a\u9f99"
                     },
                     combatTriggerDependencyNames: {
                         "/combat_trigger_dependencies/all_allies": "\u6240\u6709\u961f\u53cb\u7684",
@@ -11187,6 +11255,10 @@
                         "/actions/combat/sinister_circus": "\u9634\u68ee\u9a6c\u620f\u56e2",
                         "/actions/combat/enchanted_fortress": "\u79d8\u6cd5\u8981\u585e",
                         "/actions/combat/pirate_cove": "\u6d77\u76d7\u57fa\u5730",
+                        "/actions/combat/dragon_planet": "\u5de8\u9f99\u661f\u7403",
+                        "/actions/combat/evergreen_dragon": "\u5e38\u9752\u9f99",
+                        "/actions/combat/frostfire_dragon": "\u51b0\u706b\u9f99",
+                        "/actions/combat/sky_dragon": "\u5929\u7a7a\u9f99",
                         "/actions/labyrinth/explore": "\u63a2\u7d22\u8ff7\u5bab",
                         "/actions/special/party_ready": "\u961f\u4f0d\u51c6\u5907\u5c31\u7eea"
                     },
@@ -11861,7 +11933,14 @@
                         "/achievements/bestiary_points_400": "\u730e\u4eba V",
                         "/achievements/build_room_level_8": "\u623f\u4e3b IV",
                         "/achievements/total_level_1800": "\u51a0\u519b\u5192\u9669\u5bb6",
-                        "/achievements/labyrinth_floor_8": "\u8ff7\u5bab\u63a2\u9669\u5bb6 IV"
+                        "/achievements/labyrinth_floor_8": "\u8ff7\u5bab\u63a2\u9669\u5bb6 IV",
+                        "/achievements/gather_level_100_resource": "\u6c38\u6052\u7684\u6536\u83b7",
+                        "/achievements/equip_belt": "\u7cfb\u597d\u8170\u5e26",
+                        "/achievements/create_talisman": "\u7b26\u77f3\u65b0\u624b",
+                        "/achievements/defeat_elder_dragon": "\u5c60\u9f99\u8005",
+                        "/achievements/clear_constellation_temple": "\u89c2\u661f\u8005",
+                        "/achievements/equip_explorers_equipment": "\u6574\u88c5\u5f85\u53d1",
+                        "/achievements/upgrade_talisman_to_4_modifiers": "\u7b26\u77f3\u4e13\u5bb6"
                     },
                     achievementDescriptions: {
                         "/achievements/gather_milk": "\u4ece\u5976\u725b\u91c7\u96c61\u4e2a\u725b\u5976",
@@ -11940,7 +12019,14 @@
                         "/achievements/bestiary_points_400": "\u83b7\u5f97400\u70b9\u56fe\u9274\u79ef\u5206",
                         "/achievements/build_room_level_8": "\u5728\u623f\u5c4b\u4e2d\u5efa\u90208\u7ea7\u623f\u95f4",
                         "/achievements/total_level_1800": "\u603b\u7b49\u7ea7\u8fbe\u52301800",
-                        "/achievements/labyrinth_floor_8": "\u5230\u8fbe\u8ff7\u5bab\u7b2c8\u5c42"
+                        "/achievements/labyrinth_floor_8": "\u5230\u8fbe\u8ff7\u5bab\u7b2c8\u5c42",
+                        "/achievements/gather_level_100_resource": "\u91c7\u96c61\u4e2a\u6c38\u6052\u725b\u5976\u3001\u8fdc\u53e4\u539f\u6728\u6216\u7a7a\u7075\u7ea4\u7ef4",
+                        "/achievements/equip_belt": "\u88c5\u5907\u4efb\u610f\u8170\u5e26",
+                        "/achievements/create_talisman": "\u5236\u4f5c\u7b26\u77f3",
+                        "/achievements/defeat_elder_dragon": "\u51fb\u8d25\u8fdc\u53e4\u5de8\u9f99",
+                        "/achievements/clear_constellation_temple": "\u901a\u5173\u661f\u5ea7\u795e\u6bbf\u5730\u4e0b\u57ce",
+                        "/achievements/equip_explorers_equipment": "\u88c5\u5907\u4efb\u610f\u63a2\u7d22\u5bb6\u88c5\u5907\uff08\u624b\u73af\u3001\u5e3d\u5b50\u3001\u624b\u5957\u6216\u9774\u5b50\uff09",
+                        "/achievements/upgrade_talisman_to_4_modifiers": "\u5c06\u7b26\u77f3\u5347\u7ea7\u52304\u4e2a\u8bcd\u6761"
                     },
                     achievementTierNames: {
                         "/achievement_tiers/beginner": "\u521d\u5b66\u8005",
