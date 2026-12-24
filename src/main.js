@@ -6,7 +6,11 @@ import { normalizeTalismans } from "./talismans.js";
 import { TEST_SERVER_STORAGE_KEY, isTestServerMode } from "./combatsimulator/combatRules.js";
 import { calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity } from "./expectedDrops.js";
 import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
-setCombatDataProfile(localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true");
+// 测试服开关暂时隐藏，避免旧 localStorage 停留在测试服档案。
+if (localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true") {
+    localStorage.removeItem(TEST_SERVER_STORAGE_KEY);
+}
+setCombatDataProfile(false);
 
 import { getCombatExtraBuffs } from './combatExtraBuffs.js';
 import labyrinthCrateDetailMap from './combatsimulator/data/labyrinthCrateDetailMap.json';

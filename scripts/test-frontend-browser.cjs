@@ -307,6 +307,7 @@ async function main() {
         const dungeonOption = temple.locator(`#selectDungeon option[value="${templeId}"]`);
         const weapon = temple.locator('#selectEquipment_weapon');
         const toggle = temple.locator('#testServerToggle');
+        assert.equal(await toggle.isVisible(), false);
         assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
         assert.equal(await dungeonOption.count(), 1);
         assert.equal(await dungeonOption.textContent(), '星座神殿');
@@ -318,12 +319,8 @@ async function main() {
             assert.equal(await select.inputValue(), '/items/' + name + '_refined');
         }
         assert.equal(await temple.locator('#combatStat_finisher').textContent(), '32%');
-        await toggle.click();
-        assert.equal(await dungeonOption.count(), 1);
         assert.equal(await weapon.inputValue(), '/items/taurus_slasher_refined');
-        await toggle.click();
-        assert.equal(await weapon.inputValue(), '/items/taurus_slasher_refined');
-        report.checks.push({name:'live gear and refinement survive profile switching'});
+        report.checks.push({name:'test-server toggle hidden and live gear/refinement work by default'});
         const party = read(path.join(root,'tests/fixtures/combat/synthetic-party.json'));
         for (const member of Object.values(party)) {
             for (const skill of ['stamina','intelligence','attack','melee','defense','ranged','magic']) member.player[skill+'Level'] = 400;
