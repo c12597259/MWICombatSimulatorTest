@@ -364,6 +364,7 @@ export function buildSimulationHistoryRecord({
         startedAt,
         ...map,
         testServer: simResult?.testServer === true,
+        combatRulesVersion: "2026-12-24",
         simulationHours: roundNumber(simulatedHours),
         teamSnapshot,
         playerNames: historyPlayers.map((playerEntry) => playerEntry.name),

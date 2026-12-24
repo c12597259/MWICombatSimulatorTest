@@ -18,5 +18,10 @@
         "hrid": "/damage_types/water",
         "name": "Water",
         "sortIndex": 2
+    },
+    "/damage_types/dragonbreath": {
+        "hrid": "/damage_types/dragonbreath",
+        "name": "Dragonbreath",
+        "sortIndex": 5
     }
 }

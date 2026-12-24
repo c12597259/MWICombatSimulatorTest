@@ -64,5 +64,11 @@
             "/skills/stamina": true
         },
         "sortIndex": 1
+    },
+    "/combat_styles/dragonbreath": {
+        "hrid": "/combat_styles/dragonbreath",
+        "name": "Dragonbreath",
+        "skillExpMap": null,
+        "sortIndex": 7
     }
 }

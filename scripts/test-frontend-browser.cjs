@@ -307,8 +307,8 @@ async function main() {
         const dungeonOption = temple.locator(`#selectDungeon option[value="${templeId}"]`);
         const weapon = temple.locator('#selectEquipment_weapon');
         const toggle = temple.locator('#testServerToggle');
-        assert.equal(await dungeonOption.count(), 0);
-        await toggle.click();
+        assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+        assert.equal(await dungeonOption.count(), 1);
         assert.equal(await dungeonOption.textContent(), '星座神殿');
         assert.equal(await temple.locator('#selectTalismanBelt option').count(), 5);
         for (const [type, name] of [['hands','gemini_gloves'],['off_hand','orions_shield'],['weapon','taurus_slasher']]) {
@@ -319,11 +319,11 @@ async function main() {
         }
         assert.equal(await temple.locator('#combatStat_finisher').textContent(), '32%');
         await toggle.click();
-        assert.equal(await dungeonOption.count(), 0);
-        assert.equal(await weapon.inputValue(), '');
+        assert.equal(await dungeonOption.count(), 1);
+        assert.equal(await weapon.inputValue(), '/items/taurus_slasher_refined');
         await toggle.click();
         assert.equal(await weapon.inputValue(), '/items/taurus_slasher_refined');
-        report.checks.push({name:'test-only gear, refinement and profile switching'});
+        report.checks.push({name:'live gear and refinement survive profile switching'});
         const party = read(path.join(root,'tests/fixtures/combat/synthetic-party.json'));
         for (const member of Object.values(party)) {
             for (const skill of ['stamina','intelligence','attack','melee','defense','ranged','magic']) member.player[skill+'Level'] = 400;
@@ -376,7 +376,7 @@ async function main() {
         await temple.locator('#buttonAddSimulationPlanTarget').click();
         assert.ok(await temple.locator('#simulationPlanStepRows select[data-plan-action="history-source"] option').count() > 1);
         await temple.close();
-        report.checks.push({name:'legacy belt, five-player Temple, chest drops and separate test plans'});
+        report.checks.push({name:'legacy belt, five-player Temple, chest drops and live plans'});
 
         // Stub the clipboard so the test never touches the user's clipboard.
         await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {

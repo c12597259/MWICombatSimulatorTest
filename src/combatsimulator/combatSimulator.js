@@ -470,11 +470,9 @@ class CombatSimulator extends EventTarget {
             if (!(chance > 0)) continue;
             if (Math.random() < chance) {
                 // The parry itself triggers the heal, even if the counterattack misses.
-                if (isTestServerMode()) {
-                    const ally = this.lowestHpAlly(targets);
-                    const restored = ally.addHitpoints(100);
-                    if (restored > 0) this.simResult.addHitpointsGained(ally, "parry", restored);
-                }
+                const ally = this.lowestHpAlly(targets);
+                const restored = ally.addHitpoints(100);
+                if (restored > 0) this.simResult.addHitpointsGained(ally, "parry", restored);
                 return unit;
             }
             if (++attempts === 5) break;
@@ -1205,7 +1203,7 @@ class CombatSimulator extends EventTarget {
             todoAbilities.push(new Ability("bloom"));
         }
 
-        const echo = isTestServerMode() && source.combatDetails.combatStats.echo > 0
+        const echo = source.combatDetails.combatStats.echo > 0
             && Math.random() < source.combatDetails.combatStats.echo;
         for (const todoAbility of todoAbilities) {
             let damageDealt = 0;
@@ -1276,7 +1274,7 @@ class CombatSimulator extends EventTarget {
 
     processAttack(source, target, abilityEffect = null, mode = "normal") {
         const result = CombatUtilities.processAttack(source, target, abilityEffect, mode);
-        if (isTestServerMode() && mode !== "echo" && mode !== "counter") {
+        if (mode !== "echo" && mode !== "counter") {
             const fortify = target.combatDetails.combatStats.fortify ?? 0;
             if (source.isPlayer !== target.isPlayer && fortify > 0 && target.combatDetails.currentHitpoints > 0) {
                 const previous = target.combatBuffs["/buff_uniques/talisman_fortify_armor"];

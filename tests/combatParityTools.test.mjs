@@ -138,7 +138,8 @@ test('bundle names reject paths and source identity includes external combat dep
     for (const file of ['src/worker.js', 'src/parsePlayerJson.js', 'src/guildCombatShrines.js']) {
         assert.ok(identity.files.engine.some(record => record.file === file));
     }
-    assert.equal(identity.files.data.length, 16);
+    assert.equal(identity.files.data.length, 17);
+    assert.ok(identity.files.data.some(entry => entry.file.endsWith('/talismanModifierDetailMap.json')));
 });
 
 test('public fixtures reproduce the generator and use valid item/ability slots', () => {

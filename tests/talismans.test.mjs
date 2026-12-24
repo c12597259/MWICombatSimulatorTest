@@ -44,6 +44,21 @@ test('belt slots, enhancement power and multi-key modifiers use the captured def
     assert.deepEqual(calculateTalismanStats({ ...large, belt: {} }), {});
 });
 
+test('unique talisman modifiers do not stack across stones and keep only the highest grade', () => {
+    const stacked = {
+        belt: { hrid: '/items/orions_belt', enhancementLevel: 0 },
+        slots: [
+            { slotIndex: 1, modifiers: [{ hrid: '/talisman_modifiers/smite', grade: 3 }, { hrid: '/talisman_modifiers/attack_speed', grade: 6 }] },
+            { slotIndex: 2, modifiers: [{ hrid: '/talisman_modifiers/smite', grade: 6 }, { hrid: '/talisman_modifiers/echo', grade: 4 }] },
+            { slotIndex: 3, modifiers: [{ hrid: '/talisman_modifiers/smite', grade: 5 }, { hrid: '/talisman_modifiers/attack_speed', grade: 6 }] },
+        ],
+    };
+    const stats = calculateTalismanStats(stacked);
+    close(stats.smite, 0.08 * 1.2);
+    close(stats.echo, 0.075 * 1.2);
+    close(stats.attackSpeed, 2 * 0.04 * 1.2);
+});
+
 test('normalization imports slotted game stones and belt; ignores inventory and profession stones', () => {
     const raw = { player: { equipment: [{ itemLocationHrid: '/item_locations/belt', itemHrid: '/items/medium_talisman_belt', enhancementLevel: 10 }] },
         characterTalismans: [
@@ -59,7 +74,7 @@ test('normalization imports slotted game stones and belt; ignores inventory and 
     assert.deepEqual(normalizeTalismans(JSON.parse(JSON.stringify(value))), value);
 });
 
-test('recalculation and profile switching do not accumulate modifiers or retain disabled effects', () => {
+test('recalculation and profile switching do not accumulate modifiers and preserve effects', () => {
     setCombatDataProfile(true);
     const player = new Player(); player.talismans = config(stone('attack_speed', 'damage_taken', 'magic_damage', 'smite'));
     player.reset();
@@ -68,9 +83,7 @@ test('recalculation and profile switching do not accumulate modifiers or retain 
     close(player.combatDetails.combatStats.damageTaken, -0.02 * 1.2 * 3);
     assert.ok(player.combatDetails.combatStats.smite > 0);
     setCombatDataProfile(false); player.updateCombatDetails();
-    assert.equal(player.combatDetails.combatStats.smite, 0);
-    assert.equal(player.combatDetails.combatStats.attackSpeed, 0);
-    assert.equal(player.combatDetails.combatStats.damageTaken, 0);
+    assert.deepEqual(player.combatDetails, expected);
     setCombatDataProfile(true); player.updateCombatDetails();
     close(player.combatDetails.combatStats.attackSpeed, 3 * 0.04 * 1.2);
 });
@@ -89,14 +102,14 @@ test('full loadout import and DTO reconstruction retain equipped talismans', () 
     assert.deepEqual(copy.talismans, player.talismans);
 });
 
-test('test-only coffee stays in the saved loadout and is ignored by production calculations', () => {
+test('dragon coffee stays in the saved loadout and applies in either profile', () => {
     const raw = { player: { staminaLevel: 100, intelligenceLevel: 100, attackLevel: 100, meleeLevel: 100,
         defenseLevel: 100, rangedLevel: 100, magicLevel: 100, equipment: [] },
         food: { '/action_types/combat': [] }, drinks: { '/action_types/combat': [{ itemHrid: '/items/dragon_scale_coffee' }] },
         abilities: [], triggerMap: {}, achievements: {}, houseRooms: {} };
     const before = JSON.stringify(raw);
     setCombatDataProfile(false);
-    assert.equal(parsePlayerJson(raw, 'player1').drinks.length, 0);
+    assert.equal(parsePlayerJson(raw, 'player1').drinks[0].hrid, '/items/dragon_scale_coffee');
     setCombatDataProfile(true);
     assert.equal(parsePlayerJson(raw, 'player1').drinks[0].hrid, '/items/dragon_scale_coffee');
     assert.equal(JSON.stringify(raw), before);
@@ -242,7 +255,7 @@ test('Fortify stacks on enemy misses, caps at three, refreshes and expires after
     }
     const buff = defender.combatBuffs['/buff_uniques/talisman_fortify_armor'];
     assert.equal(buff.stacks, 3);
-    close(buff.ratioBoost, 0.04 * 1.2 * 3 * 3);
+    close(buff.ratioBoost, 0.04 * 1.2 * 3);
     defender.removeExpiredBuffs(5e9);
     assert.equal(defender.combatBuffs['/buff_uniques/talisman_fortify_armor'], undefined);
 });

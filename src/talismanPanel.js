@@ -1,4 +1,4 @@
-import talismanText from './combatsimulator/testdata/talismanText.json';
+import talismanText from './combatsimulator/talismanText.json';
 import { TALISMAN_DATA, normalizeTalismans, talismanBeltDetails, formatTalismanValue } from './talismans.js';
 
 const chinese = {
@@ -33,7 +33,7 @@ export function getTalismanModifierDescription(hrid, grade, power = 0, language 
     return template.replaceAll('{{value}}', value).replaceAll('{{maxHitpoints}}', '10,000');
 }
 
-export function createTalismanPanel(container, { onChange, isEnabled, getLanguage }) {
+export function createTalismanPanel(container, { onChange, getLanguage }) {
     let config = normalizeTalismans(), language;
     const text = (zh, en) => getLanguage().startsWith('zh') ? zh : en;
     const element = (tag, className = '', value) => {
@@ -43,14 +43,14 @@ export function createTalismanPanel(container, { onChange, isEnabled, getLanguag
     };
     function render() {
         language = getLanguage();
-        const enabled = isEnabled(), belt = talismanBeltDetails(config);
+        const belt = talismanBeltDetails(config);
         const existingSlots = [...container.querySelectorAll('details')];
         const openSlots = new Set(existingSlots.filter(details => details.open).map(details => Number(details.dataset.slotIndex)));
         container.replaceChildren();
         const title = element('div', 'fw-bold mb-1', text('战斗符石', 'Combat Talismans'));
-        container.append(title, element('div', 'small text-secondary mb-2', enabled
-            ? text('按测试服数值生效；配置随队伍保存。', 'Test server values; saved with the team.')
-            : text('可自由配置；仅在测试服模式参与计算。', 'Always editable; applied only in test server mode.')));
+        container.append(title, element('div', 'small text-secondary mb-2',
+            text('已装备的符石参与战斗计算（特殊词条不叠加，仅最高品级生效），配置随队伍保存。',
+                'Equipped talismans apply in combat (unique modifiers do not stack; highest grade applies) and are saved with the team.')));
         const fieldset = element('fieldset');
         const beltRow = element('div', 'd-flex gap-1 mb-1');
         const beltSelect = element('select', 'form-select form-select-sm');

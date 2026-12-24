@@ -1,4 +1,4 @@
-import { firstMonsterAbilityDelay, isTestServerMode, overallResistance } from "./combatRules.js";
+import { firstMonsterAbilityDelay, overallResistance } from "./combatRules.js";
 import { appendBuffBoost, EMPTY_BOOSTS, ZERO_BOOST } from "./combatBuffIndex.js";
 
 const LEVEL_FIELDS = ["stamina", "intelligence", "attack", "melee", "defense", "ranged", "magic"]
@@ -239,12 +239,10 @@ class CombatUnit {
         let damageRatioBoost = this.getBuffBoost("/buff_types/damage").ratioBoost;
 
         const evasionBoosts = this.getBuffBoosts("/buff_types/evasion");
-        if (isTestServerMode()) {
-            // Dragonbreath uses raw levels, without the generic accuracy, damage or evasion buffs.
-            this.combatDetails.dragonbreathAccuracyRating = 10 + this.combatDetails.attackLevel;
-            this.combatDetails.dragonbreathMaxDamage = 10 + this.combatDetails.attackLevel;
-            this.combatDetails.dragonbreathEvasionRating = 10 + this.combatDetails.defenseLevel;
-        }
+        // Dragonbreath uses raw levels, without the generic accuracy, damage or evasion buffs.
+        this.combatDetails.dragonbreathAccuracyRating = 10 + this.combatDetails.attackLevel;
+        this.combatDetails.dragonbreathMaxDamage = 10 + this.combatDetails.attackLevel;
+        this.combatDetails.dragonbreathEvasionRating = 10 + this.combatDetails.defenseLevel;
 
         for (const field of MELEE_FIELDS) {
             this.combatDetails[field.accuracyRating] =
@@ -639,14 +637,8 @@ class CombatUnit {
                     if (haste > 0) {
                         cooldownDuration = cooldownDuration * 100 / (100 + haste);
                     }
-                    if (isTestServerMode()) {
-                        const delay = firstMonsterAbilityDelay(ability.hrid, Math.random());
-                        ability.lastUsed = currentTime - cooldownDuration + Math.floor(cooldownDuration * delay);
-                    } else {
-                        // Preserve the production branch's fixed labyrinth opening cooldowns.
-                        const randomDelay = fixedOpeningCooldown ? 0 : Math.floor(Math.random() * cooldownDuration * 0.5);
-                        ability.lastUsed = currentTime - Math.floor(cooldownDuration * 0.5) + randomDelay;
-                    }
+                    const delay = firstMonsterAbilityDelay(ability.hrid, Math.random());
+                    ability.lastUsed = currentTime - cooldownDuration + Math.floor(cooldownDuration * delay);
                 }
             });
     }

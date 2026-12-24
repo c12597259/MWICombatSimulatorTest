@@ -105,12 +105,8 @@ fn reflected_roll(
     kind: DamageType,
     (mut min, mut max): (f64, f64),
     is_thorns: bool,
-    test_server: bool,
     rng: &mut CombatRng,
 ) -> (f64, bool) {
-    if !test_server {
-        return (random_int(min, max, rng), false);
-    }
     let stats = &owner.combat_stats;
     let amplify = 1.0
         + match kind {
@@ -160,7 +156,6 @@ pub(crate) fn attack_with_power(
     rng: &mut CombatRng,
     mut power: impl FnMut(f64) -> f64,
 ) -> Result<AttackResult, String> {
-    let test_server = source.test_server;
     let s = &source.attributes.details;
     let t = &target.attributes.details;
     let stats = &s.combat_stats;
@@ -279,10 +274,10 @@ pub(crate) fn attack_with_power(
     });
     let mut min = multiplier * (1.0 + flat + armor);
     let mut max = multiplier * (ratio * max_damage + flat + armor);
-    if test_server && style == CombatStyle::Dragonbreath {
+    if style == CombatStyle::Dragonbreath {
         min = max * 0.5;
     }
-    if test_server && effect.is_none() {
+    if effect.is_none() {
         min = min.max(max * stats.consistency.min(1.0));
     }
     let is_crit = rng.next_f64() < crit_chance;
@@ -300,24 +295,17 @@ pub(crate) fn attack_with_power(
     } else if mode != AttackMode::Blaze {
         roll *= 1.0 + stats.ability_damage;
     }
-    if test_server {
-        if effect.is_none() && mode == AttackMode::LastAuto {
-            if stats.mayhem > 0.0 {
-                roll *= 1.05;
-            }
-            if stats.pierce > 0.0 && damage_type == DamageType::Physical {
-                penetration += 0.10;
-            }
+    if effect.is_none() && mode == AttackMode::LastAuto {
+        if stats.mayhem > 0.0 {
+            roll *= 1.05;
         }
-        roll *= target_multiplier(stats, t, 0.0);
+        if stats.pierce > 0.0 && damage_type == DamageType::Physical {
+            penetration += 0.10;
+        }
     }
+    roll *= target_multiplier(stats, t, 0.0);
     let mut overkill_damage_done = 0.0;
-    let penetration = penetration
-        + if test_server && is_crit {
-            stats.shatter
-        } else {
-            0.0
-        };
+    let penetration = penetration + if is_crit { stats.shatter } else { 0.0 };
     let did_hit = rng.next_f64() < hit_chance;
     let damage = if did_hit {
         let resistance = if penetration > 0.0 && target_resistance > 0.0 {
@@ -326,18 +314,16 @@ pub(crate) fn attack_with_power(
             target_resistance
         };
         let mitigated = (resistance_ratio(resistance) * roll).ceil();
-        if test_server
-            && matches!(
-                mode,
-                AttackMode::Normal | AttackMode::LastAuto | AttackMode::Counter
-            )
-            && source.overkill_damage > 0.0
+        if matches!(
+            mode,
+            AttackMode::Normal | AttackMode::LastAuto | AttackMode::Counter
+        ) && source.overkill_damage > 0.0
         {
             overkill_damage_done = source.overkill_damage.ceil().min(t.current_hitpoints);
             source.overkill_damage = 0.0;
         }
         let direct = mitigated.min(t.current_hitpoints - overkill_damage_done);
-        if test_server && mitigated > direct {
+        if mitigated > direct {
             source.overkill_damage += (mitigated - direct) * stats.overkill;
         }
         direct + overkill_damage_done
@@ -360,7 +346,6 @@ pub(crate) fn attack_with_power(
                 multiplier * t.defensive_max_damage * (1.0 + target_resistance / 100.0) * thorns,
             ),
             true,
-            test_server,
             rng,
         );
         let resistance = if source_resistance > 0.0 {
@@ -390,7 +375,6 @@ pub(crate) fn attack_with_power(
                 DamageType::Physical,
                 (min, max),
                 false,
-                test_server,
                 rng,
             );
             let resistance = if s.total_armor > 0.0 {

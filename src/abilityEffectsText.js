@@ -46,5 +46,5 @@ export function getAbilityDescription(details, testServer, t) {
     if (!details) return '';
     const key = details.hrid.split('/').pop();
     const standard = t(`abilityDescriptions.${key}`, details.description ?? '');
-    return testServer ? t(`testServer.abilityDescriptions.${key}`, standard) : standard;
+    return t(`testServer.abilityDescriptions.${key}`, standard);
 }

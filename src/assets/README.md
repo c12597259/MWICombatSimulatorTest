@@ -1,11 +1,11 @@
 # Drop item icons
 
-`drop-items.svg` covers monster drops, dungeon rewards, and test-server
+`drop-items.svg` covers monster drops, dungeon rewards, and live
 items including Temple loot, runes, talisman cores and orbs.
 
 Source: Milky Way Idle's official item sprite,
-https://test.milkywayidle.com/static/media/items_sprite.e014d0ec.svg
-(retrieved 2026-12-22). Artwork belongs to Milky Way Idle. This project does not
+https://www.milkywayidle.com/static/media/items_sprite.98a5518f.svg
+(retrieved 2026-12-24). Artwork belongs to Milky Way Idle. This project does not
 claim authorship of these icons.
 
 `drop-item-icons.json` lists the included symbol IDs. When combat data adds new

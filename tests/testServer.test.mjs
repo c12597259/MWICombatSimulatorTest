@@ -22,7 +22,7 @@ globalThis.CustomEvent ??= class CustomEvent extends Event {
 const originalRandom = Math.random;
 afterEach(() => { setCombatDataProfile(false); Math.random = originalRandom; });
 
-test('all rune-bearing monsters respect tier gates, normal luck, party share and profile isolation', () => {
+test('all rune-bearing monsters respect tier gates, normal luck, party share in both profiles', () => {
     const cases = [
         ['change', 'dusk_revenant', 'the_watcher', 'marine_huntress'],
         ['creation', 'crystal_colossus', 'red_panda', 'luna_empress'],
@@ -41,12 +41,12 @@ test('all rune-bearing monsters respect tier gates, normal luck, party share and
         assert.ok(Math.abs(drops.get(item) - 100 * chance * 1.2 * 1.25 * .9) < 1e-9, monster);
         assert.ok(!calcExpectedDropMap({ ...result, difficultyTier: tier - 1 }, 'player1').has(item));
         setCombatDataProfile(true);
-        assert.ok(!calcExpectedDropMap({ ...result, testServer: false }, 'player1').has(item));
+        assert.deepEqual(calcExpectedDropMap({ ...result, testServer: false }, 'player1'), drops);
         setCombatDataProfile(false);
     }
 });
 
-test('purity rolls only for completed test dungeons and only regular Temple chests contain runes', () => {
+test('purity rolls only for completed dungeons and only regular Temple chests contain runes', () => {
     const zones = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove', 'constellation_temple'];
     for (const [i, name] of zones.entries()) {
         for (const tier of [0, 1, 2]) {
@@ -59,7 +59,7 @@ test('purity rolls only for completed test dungeons and only regular Temple ches
             assert.equal(drops.has(purity), tier > 0);
             assert.ok(Math.abs((drops.get(purity) ?? 0) - 120 * rate) < 1e-9);
             assert.equal(calcExpectedDropMap({ ...result, dungeonsCompleted: 0 }, 'player1').size, 0);
-            assert.ok(!calcExpectedDropMap({ ...result, testServer: false }, 'player1').has(purity));
+            assert.deepEqual(calcExpectedDropMap({ ...result, testServer: false }, 'player1'), drops);
             const opened = getChestRuneYields(drops, true);
             assert.equal(opened.size, i === 4 ? 3 : 0);
             if (i === 4) for (const rune of ['chaos', 'balance', 'infinity']) {
@@ -78,7 +78,7 @@ test('labyrinth purity is per exit starting on floor eight', () => {
     assert.deepEqual(getLabyrinthPurity(13), { chance: .12, total: .42 });
 });
 
-test('parry heals the lowest living HP fraction once, capped at missing HP, only on test', () => {
+test('parry heals the lowest living HP fraction once, capped at missing HP, in both profiles', () => {
     Math.random = () => .5;
     const party = [0, 1, 2].map(i => {
         const p = new Player(); p.hrid = 'player' + (i + 1); p.reset();
@@ -88,9 +88,8 @@ test('parry heals the lowest living HP fraction once, capped at missing HP, only
     });
     const sim = new CombatSimulator(party, null, null);
     assert.equal(sim.checkParry(party), party[1]);
-    assert.equal(party[2].combatDetails.currentHitpoints, 200);
+    assert.equal(party[2].combatDetails.currentHitpoints, 300);
     setCombatDataProfile(true);
-    sim.checkParry(party);
     assert.equal(party[2].combatDetails.currentHitpoints, 300);
     sim.checkParry(party);
     sim.checkParry(party);
@@ -100,7 +99,7 @@ test('parry heals the lowest living HP fraction once, capped at missing HP, only
     assert.equal(sim.simResult.hitpointsGained.player2.parry, 30);
 });
 
-test('last living enemy bonus applies to solo and chained autos, not earlier hits or live', () => {
+test('last living enemy bonus applies to solo and chained autos, not earlier hits', () => {
     const attack = (testServer, stats, count) => {
         setCombatDataProfile(testServer);
         Math.random = () => .5;
@@ -123,8 +122,8 @@ test('last living enemy bonus applies to solo and chained autos, not earlier hit
     assert.deepEqual(attack(true, {pierce:1}, 1), [105]);
     assert.deepEqual(attack(true, {pierce:1}, 2), [100, 105]);
     assert.deepEqual(attack(true, {pierce:1, armorPenetration:.2}, 2), [110, 114]);
-    assert.deepEqual(attack(false, {mayhem:.8}, 1), attack(false, {}, 1));
-    assert.deepEqual(attack(false, {pierce:1}, 1), attack(false, {}, 1));
+    assert.deepEqual(attack(false, {mayhem:.8}, 1), [105]);
+    assert.deepEqual(attack(false, {pierce:1}, 1), [105]);
 });
 
 test('party parry tries each eligible living unit in order and stops at the first success', () => {
@@ -267,7 +266,7 @@ test('same-name auras upgrade, never stack and fall back without extending the w
 
 test('profiles switch all maps and restore production without mutating base data', () => {
     const baseline = JSON.stringify(actionDetailMap);
-    assert.equal(getSelectableCombatZones(actionDetailMap).length, 11);
+    assert.equal(getSelectableCombatZones(actionDetailMap).length, 12);
     setCombatDataProfile(true);
     assert.equal(getSelectableCombatZones(actionDetailMap).length, 12);
     assert.equal(getSelectableCombatZones(actionDetailMap, true).length, 59);
@@ -279,7 +278,7 @@ test('profiles switch all maps and restore production without mutating base data
     }
     setCombatDataProfile(false);
     assert.equal(JSON.stringify(actionDetailMap), baseline);
-    assert.throws(() => new Monster('/monsters/elder_dragon'), /No monster/);
+    assert.equal(new Monster('/monsters/elder_dragon').hrid, '/monsters/elder_dragon');
 });
 
 test('tier HP and experience use exact formulas; non-stamina levels keep existing growth', () => {
@@ -322,13 +321,13 @@ test('Temple fixed waves, Meteor Shower and renamed belts come from the test pro
     }
     assert.equal(talismanBeltDetails({belt:{hrid:'/items/orions_belt_refined'}}).power, 0.216);
     setCombatDataProfile(false);
-    assert.equal(actionDetailMap[temple.hrid], undefined);
-    assert.throws(() => new Equipment('/items/taurus_slasher', 0));
+    assert.ok(actionDetailMap[temple.hrid]);
+    assert.equal(new Equipment('/items/taurus_slasher', 0).getCombatStat('slashDamage'), 2);
 });
 
 test('Finisher applies only below half health, and test equipment and dragon drops are current', () => {
     const bow = () => new Equipment('/items/wooden_bow', 0).getCombatStat('attackInterval');
-    assert.equal(bow(), 3.2e9);
+    assert.equal(bow(), 3e9);
     setCombatDataProfile(true);
     assert.equal(bow(), 3e9);
     for (const [suffix, bonus] of [['', .30], ['_refined', .32]]) {
@@ -347,7 +346,7 @@ test('Finisher applies only below half health, and test equipment and dragon dro
     assert.equal(combatMonsterDetailMap['/monsters/mimic'].combatDetails.combatStats.attackInterval, 1.5e9);
     assert.equal(combatMonsterDetailMap['/monsters/evergreen_dragon'].combatDetails.combatStats.physicalThorns ?? 0, 0);
     setCombatDataProfile(false);
-    assert.equal(bow(), 3.2e9);
+    assert.equal(bow(), 3e9);
 });
 
 test('first ability timing covers normal, aura and exceptional skills', () => {
@@ -359,7 +358,7 @@ test('first ability timing covers normal, aura and exceptional skills', () => {
         assert.equal(firstMonsterAbilityDelay(`/abilities/${name}`, 1), 0.4);
     }
     setCombatDataProfile(false);
-    assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 1), 1);
+    assert.equal(firstMonsterAbilityDelay('/abilities/fireball', 1), 0.7);
 });
 
 test('Dragonbreath uses attack and defense with overall and coffee resistance', () => {
@@ -522,7 +521,7 @@ test('Shield Bash grants damage-scaled armor and resistances for ten seconds', (
     assert.equal(player.combatBuffs['/buff_uniques/shield_bash_armor'], undefined);
 });
 
-test('Shield Bash damage responds to elemental resistance only in test mode', () => {
+test('Shield Bash damage responds to elemental resistance in both profiles', () => {
     const hit = (testServer, resistance) => {
         setCombatDataProfile(testServer); Math.random = () => 0.5;
         const player = new Player(); player.attackLevel = 300; player.reset();
@@ -535,7 +534,7 @@ test('Shield Bash damage responds to elemental resistance only in test mode', ()
         return CombatUtilities.processAttack(player, enemy, new Ability('/abilities/shield_bash', 1).abilityEffects[0]).damageDone;
     };
     assert.equal(hit(true, 200) - hit(true, 0), 100);
-    assert.equal(hit(false, 200) - hit(false, 0), 0);
+    assert.equal(hit(false, 200) - hit(false, 0), 100);
     setCombatDataProfile(true);
     const ability = new Ability('/abilities/shield_bash', 20);
     assert.equal(ability.abilityEffects[0].armorDamageRatio, 0);
@@ -579,7 +578,7 @@ test('Provoke applies capped expose for six seconds to the attacking enemy', () 
     assert.equal(enemy.combatBuffs['/buff_uniques/provoke_exposed_armor'], undefined);
 });
 
-test('reflection gets owner amplification and critical damage only in test mode', () => {
+test('reflection gets owner amplification and critical damage in both profiles', () => {
     const player = new Player(); player.reset();
     player.combatDetails.combatStats.physicalAmplify = 1;
     player.combatDetails.combatStats.criticalRate = 1;
@@ -588,7 +587,7 @@ test('reflection gets owner amplification and critical damage only in test mode'
     assert.equal(CombatUtilities.rollReflectedDamage(player, '/damage_types/physical', 10, 100), 300);
     setCombatDataProfile(false);
     Math.random = () => 0.5;
-    assert.ok(CombatUtilities.rollReflectedDamage(player, '/damage_types/physical', 10, 100) <= 100);
+    assert.equal(CombatUtilities.rollReflectedDamage(player, '/damage_types/physical', 10, 100), 300);
 });
 
 test('Dragon Planet runs end to end and labels the result with its profile', async () => {
@@ -604,9 +603,9 @@ test('Dragon Planet runs end to end and labels the result with its profile', asy
 });
 
 
-test('minor patch updates dragons and removes dungeon Wisdom only in the test profile', () => {
+test('minor patch updates dragons and removes dungeon Wisdom in both profiles', () => {
     const dungeonIds = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove'];
-    for (const id of dungeonIds) assert.ok(actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
+    for (const id of dungeonIds) assert.ok(!actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
     setCombatDataProfile(true);
     for (const [name, xp] of [['frostfire_dragon', 2500], ['evergreen_dragon', 2800], ['sky_dragon', 3150], ['elder_dragon', 20000]]) {
         const raw = combatMonsterDetailMap['/monsters/' + name];
@@ -621,5 +620,5 @@ test('minor patch updates dragons and removes dungeon Wisdom only in the test pr
     assert.equal(dragon.combatDetails.maxManapoints, 26475);
     assert.equal(dragon.experience, 4008);
     setCombatDataProfile(false);
-    for (const id of dungeonIds) assert.ok(actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
+    for (const id of dungeonIds) assert.ok(!actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
 });

@@ -32,10 +32,10 @@ function stones() { return { belt: { hrid: '/items/large_talisman_belt', enhance
     ['smite', 'shatter', 'echo', 'ability_damage'], ['fortify', 'consistency', 'overkill', 'attack_speed'],
     ['physical_amplify', 'elemental_amplify', 'critical_rate', 'critical_damage'],
 ].map((names, index) => ({ slotIndex: index + 1, modifiers: modifiers(names) })) }; }
-function loadout(testServer, talismans, interrupts, level = 0, temple = false) {
+function loadout(testServer, talismans, interrupts, level = 0, temple = false, tankSetup = false) {
     api.setCombatDataProfile(testServer);
     const raw = structuredClone(team);
-    if (testServer) {
+    if (testServer || tankSetup) {
         const tank = raw['1'];
         tank.player.equipment.find(item => item.itemLocationHrid.endsWith('hand')).itemHrid = '/items/griffin_bulwark';
         tank.abilities = ['provoke', 'shield_bash', 'spike_shell', 'retribution'].map(name => ({ abilityHrid: '/abilities/' + name, level: 20 }));
@@ -67,7 +67,7 @@ function loadout(testServer, talismans, interrupts, level = 0, temple = false) {
 }
 async function parity(spec) {
     await ready;
-    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple);
+    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple, spec.tankSetup);
     if (spec.weapons) {
         players.length = spec.weapons.length;
         spec.weapons.forEach((weapon, i) => {
@@ -118,6 +118,9 @@ for (const spec of [
     { name: 'production-baseline', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 },
     { name: 'last-target-and-parry', testServer: true, zone: '/actions/combat/infernal_abyss',
         weapons: ['regal_sword', 'chaotic_flail_refined', 'sundering_crossbow'], level: 220, seconds: 1800 },
+    { name: 'live-mimic', testServer: false, lab: '/monsters/mimic', tankSetup: true, talismans: true },
+    { name: 'live-tank', testServer: false, zone: '/actions/combat/dragon_planet', tier: 1, tankSetup: true, talismans: true },
+    { name: 'live-temple', testServer: false, tankSetup: true, level: 500, seconds: 9000, zone: '/actions/combat/constellation_temple', temple: true, talismans: true },
     { name: 'test-tier-and-tank', testServer: true, zone: '/actions/combat/smelly_planet', tier: 2 },
     { name: 'dragon-planet', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 1800 },
     { name: 'elder-dragon', testServer: true, zone: '/actions/combat/dragon_planet', seconds: 7200, talismans: true, level: 300 },
@@ -161,9 +164,12 @@ test('test engines support chunked runs, release handles, and cannot change the 
     const baseline = await parity({ name: 'production-after-test', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 });
     const configured = structuredClone(baseline.input);
     for (const player of configured.players) player.input.talismans = stones();
-    const ignored = JSON.parse(production.simulate(JSON.stringify(configured)));
-    assert.equal(compareResults(baseline.actual.result, ignored.result), null, 'production must ignore configured talismans');
-    assert.equal(baseline.actual.randomCalls, ignored.randomCalls);
+    const equipped = JSON.parse(production.simulate(JSON.stringify(configured)));
+    assert.ok(equipped.result);
+    assert.notEqual(compareResults(baseline.actual.result, equipped.result), null, 'production must apply equipped talismans');
+    const repeated = JSON.parse(production.simulate(JSON.stringify(baseline.input)));
+    assert.equal(compareResults(baseline.actual.result, repeated.result), null);
+    assert.equal(baseline.actual.randomCalls, repeated.randomCalls);
 });
 
 test('definition fingerprints and profile flags cannot be interchanged', async () => {

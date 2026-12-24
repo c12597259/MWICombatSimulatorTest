@@ -1,4 +1,4 @@
-// Formulas verified against test.milkywayidle.com main.4c67389d.chunk.js.
+// Live rules as of v1.20261223.0 (December 24).
 export const TEST_SERVER_STORAGE_KEY = "mwiCombatSimulatorTestServer";
 let testServer = false;
 
@@ -11,19 +11,18 @@ export function isTestServerMode() {
 }
 
 export function monsterLevelMultiplier(tier, skill) {
-    return 1 + (skill === "defense" ? 0.15 : testServer && skill === "stamina" ? 0.5 : 0.25) * tier;
+    return 1 + (skill === "defense" ? 0.15 : skill === "stamina" ? 0.5 : 0.25) * tier;
 }
 
 export function monsterExperienceMultiplier(tier) {
-    return 1 + (testServer ? 0.6 : 0.5) * tier + (testServer ? 0.15 * tier * (tier - 1) : 0);
+    return 1 + 0.6 * tier + 0.15 * tier * (tier - 1);
 }
 
-export function monsterDropMultiplier(tier, enabled = testServer) {
-    return 1 + (enabled ? 0.2 : 0.1) * tier;
+export function monsterDropMultiplier(tier) {
+    return 1 + 0.2 * tier;
 }
 
-export function firstMonsterAbilityDelay(abilityHrid, random, fixedRoom = false) {
-    if (!testServer) return fixedRoom ? 0.5 : 0.5 + random * 0.5;
+export function firstMonsterAbilityDelay(abilityHrid, random) {
     const quick = /_aura$/.test(abilityHrid)
         || ["/abilities/insanity", "/abilities/invincible", "/abilities/promote", "/abilities/revive"].includes(abilityHrid);
     return quick ? 0.1 + random * 0.3 : 0.3 + random * 0.4;
@@ -34,6 +33,6 @@ export function overallResistance(details) {
 }
 
 // Preserve imported solo plans from before the dragon rename.
-export function resolveCombatZoneHrid(hrid, enabled = testServer) {
-    return enabled && hrid === '/actions/combat/thorn_dragon' ? '/actions/combat/evergreen_dragon' : hrid;
+export function resolveCombatZoneHrid(hrid) {
+    return hrid === '/actions/combat/thorn_dragon' ? '/actions/combat/evergreen_dragon' : hrid;
 }

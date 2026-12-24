@@ -138,11 +138,11 @@ test("plan production uses the first detached snapshot and sums only that charac
     assert.deepEqual(normalizeSimulationPlans([plan])[0].productionSettings,plan.productionSettings);
 });
 
-test("defines the eleven zones followed by the four dungeons in history order", () => {
-    assert.equal(SIMULATION_PLAN_MAPS.length, 15);
+test("defines the twelve zones followed by the five dungeons in history order", () => {
+    assert.equal(SIMULATION_PLAN_MAPS.length, 17);
     assert.deepEqual(
         SIMULATION_PLAN_MAPS.map((entry) => entry.code),
-        ["图1", "图2", "图3", "图4", "图5", "图6", "图7", "图8", "图9", "图10", "图11", "D1", "D2", "D3", "D4"],
+        ["图1", "图2", "图3", "图4", "图5", "图6", "图7", "图8", "图9", "图10", "图11", "图12", "D1", "D2", "D3", "D4", "D5"],
     );
     assert.ok(compareSimulationPlanMapKeys(
         "zone:/actions/combat/golem_cave",
@@ -150,9 +150,9 @@ test("defines the eleven zones followed by the four dungeons in history order", 
     ) < 0);
 });
 
-test("test plans support Dragon fragments, Temple chest keys and T1 refinement rewards", () => {
+test("both profiles support Dragon fragments, Temple chest keys and T1 refinement rewards", () => {
     const key = TEST_SERVER_PLAN_TARGETS.find(target => target.id === "/items/constellation_chest_key");
-    assert.ok(!SIMULATION_PLAN_TARGETS.includes(key));
+    assert.ok(SIMULATION_PLAN_TARGETS.includes(key));
     assert.deepEqual(key.sources.map(s => s.itemHrid), ["stone", "dark", "burning", "dragon"].map(n => "/items/" + n + "_key_fragment"));
     const source = createSimulationPlanHistorySource({
         mapKey: "test:dungeon:/actions/combat/constellation_temple", mapType: "dungeon",
@@ -160,7 +160,7 @@ test("test plans support Dragon fragments, Temple chest keys and T1 refinement r
     });
     assert.equal(source.itemHrid, "/items/constellation_chest");
     assert.equal(source.refinementPerRegularChest, .36);
-    assert.equal(getDungeonChestExpectations(1, 5).refinementPerRegularChest, .33);
+    assert.equal(getDungeonChestExpectations(1, 5).refinementPerRegularChest, .36);
 });
 
 test("counts direct runes over the entire party's farming time without increasing key demand", () => {
@@ -175,12 +175,12 @@ test("counts direct runes over the entire party's farming time without increasin
     assert.equal(result.players[0].requiredKeys["/items/chimerical_chest_key"], 200);
 });
 
-test("offers nine fragment targets starting at Map 3", () => {
+test("offers ten fragment targets starting at Map 3", () => {
     const targets = SIMULATION_PLAN_TARGETS.filter((entry) => entry.type === "fragment");
-    assert.equal(targets.length, 9);
+    assert.equal(targets.length, 10);
     assert.deepEqual(
         targets.map((entry) => entry.code),
-        ["图3", "图4", "图5", "图6", "图7", "图8", "图9", "图10", "图11"],
+        ["图3", "图4", "图5", "图6", "图7", "图8", "图9", "图10", "图11", "图12"],
     );
     assert.equal(targets[0].itemHrid, "/items/blue_key_fragment");
     assert.equal(targets[1].itemHrid, "/items/green_key_fragment");
@@ -220,8 +220,8 @@ test("bases refinement chests on regular chest quantity", () => {
     });
     assert.deepEqual(getDungeonChestExpectations(1, 3, 0.295), {
         regularChestPerCompletion: perClear,
-        refinementPerRegularChest: 0.33,
-        refinementChestPerCompletion: perClear * 0.33,
+        refinementPerRegularChest: 0.36,
+        refinementChestPerCompletion: perClear * 0.36,
     });
     assert.deepEqual(getDungeonChestExpectations(2, 3, 0.295), {
         regularChestPerCompletion: perClear,

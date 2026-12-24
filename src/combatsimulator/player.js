@@ -1,5 +1,4 @@
 import { calculateTalismanStats, normalizeTalismans, TALISMAN_SPECIAL_STATS } from "../talismans.js";
-import { isTestServerMode } from "./combatRules.js";
 import { normalizeLabyrinthUpgrades } from '../labyrinthUpgrades.js';
 import Ability from "./ability";
 import CombatUnit from "./combatUnit";
@@ -111,7 +110,7 @@ class Player extends CombatUnit {
 
     updateCombatDetails() {
         this.updateEquipmentStats();
-        this.talismanStats = isTestServerMode() ? calculateTalismanStats(this.talismans) : {};
+        this.talismanStats = calculateTalismanStats(this.talismans);
         for (const key of TALISMAN_SPECIAL_STATS) this.combatDetails.combatStats[key] = 0;
         for (const [key, value] of Object.entries(this.talismanStats)) {
             if (key !== "damageTaken") this.combatDetails.combatStats[key] = (this.combatDetails.combatStats[key] ?? 0) + value;

@@ -20,7 +20,6 @@ pub struct RuntimeUnit {
     pub hrid: std::rc::Rc<str>,
     pub hid: u32,
     pub player: bool,
-    pub test_server: bool,
     pub boss: bool,
     pub task_monster: bool,
     pub charging_until: Option<f64>,
@@ -127,7 +126,6 @@ impl RuntimeUnit {
             hid: 0,
             hrid,
             player,
-            test_server: data.test_server(),
             task_monster: match &case.input {
                 UnitInput::Monster(input) => {
                     definition(data, "combatMonsterDetailMap", &input.hrid)?["isTaskMonster"]
@@ -192,7 +190,7 @@ impl RuntimeUnit {
         first: bool,
         data: &DefinitionSet,
         rng: &mut CombatRng,
-        fixed_opening_cooldown: bool,
+        _fixed_opening_cooldown: bool,
     ) -> Result<(), String> {
         self.clear_cc();
         self.overkill_damage = 0.0;
@@ -216,30 +214,20 @@ impl RuntimeUnit {
                     } else {
                         ability.cooldown
                     };
-                    if data.test_server() {
-                        let quick = ability.hrid.ends_with("_aura")
-                            || [
-                                "/abilities/insanity",
-                                "/abilities/invincible",
-                                "/abilities/promote",
-                                "/abilities/revive",
-                            ]
-                            .contains(&ability.hrid.as_str());
-                        let delay = if quick {
-                            0.1 + rng.next_f64() * 0.3
-                        } else {
-                            0.3 + rng.next_f64() * 0.4
-                        };
-                        ability.last_used = time - cd + (cd * delay).floor();
-                        continue;
-                    }
-                    // Fixed labyrinth openings must not consume a random draw.
-                    let random_delay = if fixed_opening_cooldown {
-                        0.0
+                    let quick = ability.hrid.ends_with("_aura")
+                        || [
+                            "/abilities/insanity",
+                            "/abilities/invincible",
+                            "/abilities/promote",
+                            "/abilities/revive",
+                        ]
+                        .contains(&ability.hrid.as_str());
+                    let delay = if quick {
+                        0.1 + rng.next_f64() * 0.3
                     } else {
-                        (rng.next_f64() * cd * 0.5).floor()
+                        0.3 + rng.next_f64() * 0.4
                     };
-                    ability.last_used = time - (cd * 0.5).floor() + random_delay;
+                    ability.last_used = time - cd + (cd * delay).floor();
                 }
             }
         }
@@ -365,7 +353,6 @@ pub struct MonsterTemplate {
     attributes: AttributeUnit,
     hrid: std::rc::Rc<str>,
     tier: f64,
-    test_server: bool,
     boss: bool,
     task_monster: bool,
     enrage_time: f64,
@@ -379,7 +366,6 @@ impl MonsterTemplate {
             attributes: u.attributes,
             hrid: u.hrid,
             tier: u.tier,
-            test_server: u.test_server,
             boss: u.boss,
             task_monster: u.task_monster,
             enrage_time: u.enrage_time,
@@ -393,7 +379,6 @@ impl MonsterTemplate {
             hrid: self.hrid.clone(),
             hid: 0,
             player: false,
-            test_server: self.test_server,
             boss: self.boss,
             task_monster: self.task_monster,
             charging_until: None,
@@ -455,15 +440,15 @@ mod tests {
                 unit.reset(time, false, &data, &mut rng, true).unwrap();
                 assert_eq!(unit.attributes.details.combat_stats.ability_haste, haste);
                 let remaining = unit.abilities[0].as_ref().unwrap().last_used + cd - time;
-                assert_eq!(remaining, cd / 2.0);
-                assert_eq!(rng.calls(), calls);
+                assert!((cd * 0.3..cd * 0.7).contains(&remaining));
+                assert_eq!(rng.calls(), calls + 1);
             }
             let mut remaining_values = vec![];
             for _ in 0..16 {
                 let calls = rng.calls();
                 unit.reset(120e9, false, &data, &mut rng, false).unwrap();
                 let remaining = unit.abilities[0].as_ref().unwrap().last_used + cd - 120e9;
-                assert!(remaining >= cd / 2.0 && remaining < cd);
+                assert!((cd * 0.3..cd * 0.7).contains(&remaining));
                 assert_eq!(rng.calls(), calls + 1);
                 remaining_values.push(remaining);
             }

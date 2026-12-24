@@ -1,0 +1,314 @@
+{
+    "source": {
+        "url": "https://test.milkywayidle.com",
+        "versionTimestamp": "2026-12-22T11:21:12.287026858Z"
+    },
+    "maxSlotCount": 3,
+    "maxModifierCount": 4,
+    "maxGrade": 6,
+    "belts": {
+        "/items/dragon_belt": {
+            "hrid": "/items/dragon_belt",
+            "name": "Dragon Belt",
+            "description": "",
+            "categoryHrid": "/item_categories/equipment",
+            "sellPrice": 5000000,
+            "isTradable": true,
+            "itemLevel": 110,
+            "enhancementCosts": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 6
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 6
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 6
+                },
+                {
+                    "itemHrid": "/items/coin",
+                    "count": 18350
+                }
+            ],
+            "protectionItemHrids": [
+                "/items/dragon_claw"
+            ],
+            "alchemyDetail": {
+                "bulkMultiplier": 1,
+                "isCoinifiable": true,
+                "decomposeItems": [
+                    {
+                        "itemHrid": "/items/dragon_claw",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/eternal_cheese",
+                        "count": 750
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 750
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 750
+                    },
+                    {
+                        "itemHrid": "/items/talisman_belt",
+                        "count": 1
+                    }
+                ],
+                "transmuteSuccessRate": 0,
+                "transmuteDropTable": null
+            },
+            "equipmentDetail": {
+                "type": "/equipment_types/belt",
+                "levelRequirements": [
+                    {
+                        "skillHrid": "/skills/total_level",
+                        "level": 1250
+                    }
+                ],
+                "combatStats": {
+                    "talismanSlots": 2,
+                    "talismanPower": 0.15
+                },
+                "noncombatStats": {},
+                "combatEnhancementBonuses": {
+                    "talismanPower": 0.003
+                },
+                "noncombatEnhancementBonuses": {}
+            },
+            "sortIndex": 557
+        },
+        "/items/orions_belt": {
+            "hrid": "/items/orions_belt",
+            "name": "Orion's Belt",
+            "description": "",
+            "categoryHrid": "/item_categories/equipment",
+            "sellPrice": 10000000,
+            "isTradable": true,
+            "itemLevel": 120,
+            "enhancementCosts": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/coin",
+                    "count": 45400
+                }
+            ],
+            "protectionItemHrids": [
+                "/items/orions_star"
+            ],
+            "alchemyDetail": {
+                "bulkMultiplier": 1,
+                "isCoinifiable": true,
+                "decomposeItems": [
+                    {
+                        "itemHrid": "/items/orions_star",
+                        "count": 20
+                    },
+                    {
+                        "itemHrid": "/items/eternal_cheese",
+                        "count": 1000
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 1000
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 1000
+                    },
+                    {
+                        "itemHrid": "/items/dragon_belt",
+                        "count": 1
+                    }
+                ],
+                "transmuteSuccessRate": 0,
+                "transmuteDropTable": null
+            },
+            "equipmentDetail": {
+                "type": "/equipment_types/belt",
+                "levelRequirements": [
+                    {
+                        "skillHrid": "/skills/total_level",
+                        "level": 1500
+                    }
+                ],
+                "combatStats": {
+                    "talismanSlots": 3,
+                    "talismanPower": 0.2
+                },
+                "noncombatStats": {},
+                "combatEnhancementBonuses": {
+                    "talismanPower": 0.004
+                },
+                "noncombatEnhancementBonuses": {}
+            },
+            "sortIndex": 558
+        },
+        "/items/orions_belt_refined": {
+            "hrid": "/items/orions_belt_refined",
+            "name": "Orion's Belt ★",
+            "description": "",
+            "categoryHrid": "/item_categories/equipment",
+            "sellPrice": 10000000,
+            "isTradable": true,
+            "itemLevel": 120,
+            "enhancementCosts": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 8
+                },
+                {
+                    "itemHrid": "/items/coin",
+                    "count": 45400
+                }
+            ],
+            "protectionItemHrids": [
+                "/items/orions_star",
+                "/items/orions_belt"
+            ],
+            "baseItemHrids": [
+                "/items/orions_belt"
+            ],
+            "alchemyDetail": {
+                "bulkMultiplier": 1,
+                "isCoinifiable": true,
+                "decomposeItems": [
+                    {
+                        "itemHrid": "/items/constellation_refinement_shard",
+                        "count": 300
+                    },
+                    {
+                        "itemHrid": "/items/orions_belt",
+                        "count": 1
+                    }
+                ],
+                "transmuteSuccessRate": 0,
+                "transmuteDropTable": null,
+                "unrefineDetail": {
+                    "baseItemHrid": "/items/orions_belt",
+                    "shardReturn": {
+                        "itemHrid": "/items/constellation_refinement_shard",
+                        "count": 150
+                    }
+                }
+            },
+            "equipmentDetail": {
+                "type": "/equipment_types/belt",
+                "levelRequirements": [
+                    {
+                        "skillHrid": "/skills/total_level",
+                        "level": 1600
+                    }
+                ],
+                "combatStats": {
+                    "talismanSlots": 3,
+                    "talismanPower": 0.216
+                },
+                "noncombatStats": {},
+                "combatEnhancementBonuses": {
+                    "talismanPower": 0.00432
+                },
+                "noncombatEnhancementBonuses": {}
+            },
+            "sortIndex": 559
+        },
+        "/items/talisman_belt": {
+            "hrid": "/items/talisman_belt",
+            "name": "Talisman Belt",
+            "description": "",
+            "categoryHrid": "/item_categories/equipment",
+            "sellPrice": 1000000,
+            "isTradable": true,
+            "itemLevel": 100,
+            "enhancementCosts": [
+                {
+                    "itemHrid": "/items/eternal_cheese",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/dragon_leather",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/ethereal_fabric",
+                    "count": 4
+                },
+                {
+                    "itemHrid": "/items/coin",
+                    "count": 7490
+                }
+            ],
+            "alchemyDetail": {
+                "bulkMultiplier": 1,
+                "isCoinifiable": true,
+                "decomposeItems": [
+                    {
+                        "itemHrid": "/items/eternal_cheese",
+                        "count": 500
+                    },
+                    {
+                        "itemHrid": "/items/dragon_leather",
+                        "count": 500
+                    },
+                    {
+                        "itemHrid": "/items/ethereal_fabric",
+                        "count": 500
+                    }
+                ],
+                "transmuteSuccessRate": 0,
+                "transmuteDropTable": null
+            },
+            "equipmentDetail": {
+                "type": "/equipment_types/belt",
+                "levelRequirements": [
+                    {
+                        "skillHrid": "/skills/total_level",
+                        "level": 1000
+                    }
+                ],
+                "combatStats": {
+                    "talismanSlots": 1,
+                    "talismanPower": 0.1
+                },
+                "noncombatStats": {},
+                "combatEnhancementBonuses": {
+                    "talismanPower": 0.002
+                },
+                "noncombatEnhancementBonuses": {}
+            },
+            "guildCreditConversions": [
+                {
+                    "creditItemHrid": "/items/red_guild_credit",
+                    "itemCount": 1,
+                    "creditCount": 1500
+                }
+            ],
+            "sortIndex": 556
+        }
+    }
+}

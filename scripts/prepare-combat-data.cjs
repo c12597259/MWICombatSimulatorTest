@@ -14,11 +14,8 @@ function prepareData() {
     fs.mkdirSync(output, { recursive: true });
     fs.writeFileSync(path.join(output, 'combat-data.json'), bytes);
     const overlay = JSON.parse(fs.readFileSync(path.join(root, 'src/combatsimulator/testdata/testServerCombatData.json'), 'utf8'));
-    const talismans = JSON.parse(fs.readFileSync(path.join(root, 'src/combatsimulator/testdata/talismans.json'), 'utf8'));
     const testDefinitions = structuredClone(definitions);
     for (const [name, entries] of Object.entries(overlay.definitions)) Object.assign(testDefinitions[name] ||= {}, entries);
-    Object.assign(testDefinitions.itemDetailMap, talismans.belts);
-    testDefinitions.talismanModifierDetailMap = talismans.modifiers;
     const testFingerprint = sha256(JSON.stringify({ base: identity.gameDataSha256, definitions: testDefinitions }));
     const testBytes = JSON.stringify({ schemaVersion: 1, sourceSha256: testFingerprint, testServer: true, definitions: testDefinitions });
     fs.writeFileSync(path.join(output, 'test-combat-data.json'), testBytes);

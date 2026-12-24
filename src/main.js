@@ -667,8 +667,7 @@ let openingCombatDetails;
 function updateWeaponEffectHints() {
     for (const stat of ["parry", "mayhem", "pierce"]) {
         const row = document.getElementById("combatStat_" + stat).parentElement;
-        if (isTestServerMode()) row.title = i18next.t("testWeaponEffects." + stat);
-        else row.removeAttribute("title");
+        row.title = i18next.t("testWeaponEffects." + stat);
     }
 }
 
@@ -692,8 +691,7 @@ function updateCombatStatVisibility() {
     }
     const bulwark = player.equipment?.['/equipment_types/two_hand']?.hrid.includes('bulwark');
     for (const { stat, row } of combatStatFields) {
-        if (stat === "overallResistance") { row.classList.toggle("d-none", !isTestServerMode()); continue; }
-        if (stat === "finisher" && !isTestServerMode()) { row.classList.add("d-none"); continue; }
+        if (stat === "overallResistance") { row.classList.remove("d-none"); continue; }
         const value = stat === 'maxHitpoints' || stat === 'maxManapoints' ? details[stat] : (stats[stat] ?? details[stat]);
         let relevant = value !== 0 && (stat !== 'focusTraining' || Boolean(stats.focusTraining));
         const attack = /^(stab|slash|smash|ranged|magic)(AccuracyRating|MaxDamage)$/.exec(stat);
@@ -1711,7 +1709,7 @@ function initDungeons() {
 
 function updateTempleDetails() {
     const details = document.getElementById('templeDetails');
-    details.hidden = !isTestServerMode() || document.getElementById('selectDungeon').value !== '/actions/combat/constellation_temple';
+    details.hidden = document.getElementById('selectDungeon').value !== '/actions/combat/constellation_temple';
     if (details.hidden) return;
     const recipes = document.getElementById('templeRecipes');
     recipes.replaceChildren();
@@ -2742,7 +2740,7 @@ function createHistoryDungeonChestCell(record) {
     const players = record.players;
     const daily = players.reduce((sum, player) => sum + dungeonHistoryChestRate(record, player, dungeon), 0)
         * SIMULATION_HISTORY_DROP_COMPARISON_HOURS / players.length;
-    const ratio = getDungeonChestExpectations(record.difficulty, players.length, 0, record.testServer).refinementPerRegularChest;
+    const ratio = getDungeonChestExpectations(record.difficulty, players.length, 0, record.testServer || !!record.combatRulesVersion).refinementPerRegularChest;
     cell.replaceChildren();
     const estimate = players.some(p => !Number.isFinite(p.combatDropQuantity) && !Number.isFinite(p.expectedDropsPerHour?.[dungeon.itemHrid]));
     if (estimate) {
@@ -3213,10 +3211,10 @@ function createSimulationHistoryPlayerDetail(playerEntry, record) {
             inventory: true,
         },
     ));
-    if (record.testServer && record.mapType === "dungeon") {
+    if ((record.testServer || record.combatRulesVersion) && record.mapType === "dungeon") {
         const daily = Object.entries(playerEntry.expectedDropsPerHour ?? {})
             .map(([item, rate]) => [item, rate * SIMULATION_HISTORY_DROP_COMPARISON_HOURS]);
-        appendRuneEstimate(dropsColumn, "opening", getChestRuneYields(daily, true));
+        appendRuneEstimate(dropsColumn, "opening", getChestRuneYields(daily, record.testServer));
     }
     grid.appendChild(dropsColumn);
 
@@ -4744,7 +4742,7 @@ function createSimulationPlanPlayerSummary(player, index, groupId, onPreparation
         },
         {
             title: getSimulationPlanText("drops", "Expected Items"),
-            showChestYields: isTestServerMode(),
+            showChestYields: true,
             entries: Object.entries(player.expectedDrops ?? {}).sort((a, b) => b[1] - a[1]),
         },
         {
@@ -5598,17 +5596,15 @@ function showKills(simResult, playerToDisplay) {
 
     resultDiv.replaceChildren(...newChildren);
     dropsResultDiv.replaceChildren(...newDropChildren);
-    if (simResult.testServer) {
-        if (simResult.isLabyrinth) {
-            dropsResultDiv.append(createLabyrinthRuneEstimate());
-        } else if (simResult.simulatedTime > 0) {
-            // Use the same elapsed time as saved drop rates, including incomplete runs.
-            const elapsedHours = simResult.simulatedTime / ONE_HOUR;
-            const rates = dropRows.filter(row => row.key.endsWith("_rune"))
-                .map(({ key, value }) => [key, value / elapsedHours]);
-            appendRuneEstimate(dropsResultDiv, "hourly", new Map(rates));
-            if (simResult.isDungeon) appendRuneEstimate(dropsResultDiv, "opening", getChestRuneYields(expectedDropMap, true));
-        }
+    if (simResult.isLabyrinth) {
+        dropsResultDiv.append(createLabyrinthRuneEstimate());
+    } else if (simResult.simulatedTime > 0) {
+        // Use the same elapsed time as saved drop rates, including incomplete runs.
+        const elapsedHours = simResult.simulatedTime / ONE_HOUR;
+        const rates = dropRows.filter(row => row.key.endsWith("_rune"))
+            .map(({ key, value }) => [key, value / elapsedHours]);
+        appendRuneEstimate(dropsResultDiv, "hourly", new Map(rates));
+        if (simResult.isDungeon) appendRuneEstimate(dropsResultDiv, "opening", getChestRuneYields(expectedDropMap, simResult.testServer));
     }
     showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, hoursSimulated);
 }
@@ -9332,7 +9328,6 @@ function updateContent() {
 
 talismanPanel = createTalismanPanel(document.getElementById("talismanPanel"), {
     onChange: config => { player.talismans = config; updateState(); updateUI(); },
-    isEnabled: isTestServerMode,
     getLanguage: () => String(i18next.language || "zh"),
 });
 i18next.on("languageChanged", () => talismanPanel.updateLanguage());

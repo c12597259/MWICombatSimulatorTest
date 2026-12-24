@@ -74,12 +74,12 @@ const ALL_MAPS = Object.freeze([
         mapKey: "zone:/actions/combat/infernal_abyss",
         fragmentItemHrid: "/items/burning_key_fragment",
     },
-    { code: "图12", mapKey: "zone:/actions/combat/dragon_planet", fragmentItemHrid: "/items/dragon_key_fragment", testOnly: true },
+    { code: "图12", mapKey: "zone:/actions/combat/dragon_planet", fragmentItemHrid: "/items/dragon_key_fragment" },
     { code: "D1", mapKey: "dungeon:/actions/combat/chimerical_den" },
     { code: "D2", mapKey: "dungeon:/actions/combat/sinister_circus" },
     { code: "D3", mapKey: "dungeon:/actions/combat/enchanted_fortress" },
     { code: "D4", mapKey: "dungeon:/actions/combat/pirate_cove" },
-    { code: "D5", mapKey: "dungeon:/actions/combat/constellation_temple", testOnly: true },
+    { code: "D5", mapKey: "dungeon:/actions/combat/constellation_temple" },
 ].map((definition, index) => Object.freeze({
     ...definition,
     order: index,
@@ -160,7 +160,6 @@ const KEY_TARGETS = [
         id: "/items/constellation_chest_key",
         type: "key",
         code: "D5",
-        testOnly: true,
         itemHrid: "/items/constellation_chest_key",
         sourceMapKeys: [
             "zone:/actions/combat/golem_cave",
@@ -219,7 +218,6 @@ const DUNGEON_TARGETS = [
         id: "/items/constellation_chest",
         type: "dungeon",
         code: "D5",
-        testOnly: true,
         itemHrid: "/items/constellation_chest",
         refinementItemHrid: "/items/constellation_refinement_chest",
         keyItemHrid: "/items/constellation_chest_key",
@@ -357,13 +355,13 @@ export function getDungeonTarget(mapKey) {
     return DUNGEON_TARGETS.find(target => target.mapKey === mapKey?.replace(/^test:/, ""));
 }
 
-export function getDungeonChestExpectations(difficulty, partySize, dropQuantity = 0, testServer = false) {
+export function getDungeonChestExpectations(difficulty, partySize, dropQuantity = 0, currentRules = true) {
     const normalizedDifficulty = Math.max(0, Math.trunc(toFiniteNumber(difficulty)));
     const regularChestPerCompletion = 5 / Math.max(1, partySize) * (1 + dropQuantity);
     const refinementPerRegularChest = normalizedDifficulty >= 2
         ? 1
         : normalizedDifficulty >= 1
-            ? (testServer ? 0.36 : 0.33)
+            ? (currentRules ? 0.36 : 0.33)
             : 0;
     return {
         regularChestPerCompletion,
@@ -408,7 +406,7 @@ export function createSimulationPlanHistorySource(record, { startingLevelsBySlot
         difficulty: Math.max(0, Math.trunc(toFiniteNumber(record.difficulty))),
         itemHrid,
         refinementPerRegularChest: isDungeon
-            ? getDungeonChestExpectations(record.difficulty, record.players.length, 0, record.testServer).refinementPerRegularChest
+            ? getDungeonChestExpectations(record.difficulty, record.players.length, 0, record.testServer || !!record.combatRulesVersion).refinementPerRegularChest
             : 0,
         ...(isDungeon && { dungeonRewardVersion: DUNGEON_REWARD_VERSION, estimatedDungeonQuantity: record.players.some(p => !Number.isFinite(p.combatDropQuantity)
             && !Number.isFinite(p.expectedDropsPerHour?.[itemHrid])) }),
@@ -743,7 +741,7 @@ function normalizeHistorySource(value, expectedMapKey) {
             // Unversioned plans used 4/3 per clear. Version 1 already accounted for party size.
             const multiplier = value.dungeonRewardVersion
                 ? 1 + LEGACY_DUNGEON_DROP_QUANTITY
-                : getDungeonChestExpectations(value.difficulty, players.length, LEGACY_DUNGEON_DROP_QUANTITY)
+                : getDungeonChestExpectations(value.difficulty, players.length, LEGACY_DUNGEON_DROP_QUANTITY, false)
                     .regularChestPerCompletion / (4 / 3);
             for (const player of players) player.itemRatePerHour = roundNumber(player.itemRatePerHour * multiplier);
         }

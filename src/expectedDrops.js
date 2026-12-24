@@ -2,11 +2,11 @@ import { getCombatDefinition } from "./combatsimulator/combatDataProfile.js";
 import { monsterDropMultiplier } from "./combatsimulator/combatRules.js";
 import { getDungeonChestExpectations, getDungeonTarget } from "./simulationPlan.js";
 
-function tierRate(drop, tier, testServer) {
+function tierRate(drop, tier) {
     const base = drop.dropRate + (drop.dropRatePerDifficultyTier ?? 0) * tier;
     // A negative base can cancel the tier bonus exactly, up to floating point error.
     if (base <= Number.EPSILON || tier < drop.minDifficultyTier) return 0;
-    return Math.min(1, base * monsterDropMultiplier(tier, testServer));
+    return Math.min(1, base * monsterDropMultiplier(tier));
 }
 
 function addDrop(drops, drop, rate, rolls) {
@@ -23,7 +23,7 @@ export function calcExpectedDropMap(result, player) {
     if (result.isDungeon) {
         const dungeon = getDungeonTarget("dungeon:" + result.zoneName);
         if (!dungeon || !result.dungeonsCompleted) return drops;
-        const rewards = getDungeonChestExpectations(tier, result.numberOfPlayers, quantity, testServer);
+        const rewards = getDungeonChestExpectations(tier, result.numberOfPlayers, quantity);
         const rolls = result.dungeonsCompleted * rewards.regularChestPerCompletion;
         drops.set(dungeon.itemHrid, rolls);
         if (rewards.refinementPerRegularChest) {
@@ -33,7 +33,7 @@ export function calcExpectedDropMap(result, player) {
         // Rune rewards roll independently of refinement chests and monster luck.
         const zone = getCombatDefinition("actionDetailMap", result.zoneName, testServer);
         for (const drop of zone?.combatZoneInfo?.dungeonInfo?.rewardDropTable ?? []) {
-            if (drop.itemHrid.endsWith("_rune")) addDrop(drops, drop, tierRate(drop, tier, testServer), rolls);
+            if (drop.itemHrid.endsWith("_rune")) addDrop(drops, drop, tierRate(drop, tier), rolls);
         }
         return drops;
     }
@@ -44,7 +44,7 @@ export function calcExpectedDropMap(result, player) {
         if (!detail) continue;
         const rolls = result.deaths[monster] * share;
         for (const drop of detail.dropTable ?? []) {
-            const rate = tierRate(drop, tier, testServer) * (result.dropRateMultiplier?.[player] ?? 1);
+            const rate = tierRate(drop, tier) * (result.dropRateMultiplier?.[player] ?? 1);
             addDrop(drops, drop, Math.min(1, rate), rolls);
         }
         for (const drop of detail.rareDropTable ?? []) {

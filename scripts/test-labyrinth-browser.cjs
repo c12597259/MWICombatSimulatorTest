@@ -118,6 +118,7 @@ async function main() {
             return { result, ms: performance.now() - start };
         }, player);
         assert.equal(gameResult.result.execution.engine, 'rust-wasm-worker');
+        await game.close();
         report.checks.push('Actual calculator cross-origin fetch -> Blob Worker -> WASM assets');
         // Calculator bridge applies all levels to the actual UI, with missing fields reset.
         await page.addScriptTag({ content: userscript });

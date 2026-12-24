@@ -1,6 +1,8 @@
-import data from './combatsimulator/testdata/talismans.json';
+import config from './combatsimulator/talismans.json';
+import modifiers from './combatsimulator/data/talismanModifierDetailMap.json';
 import enhancementMultipliers from './combatsimulator/data/enhancementLevelTotalBonusMultiplierTable.json';
 
+const data = { ...config, modifiers };
 export const TALISMAN_DATA = data;
 export const TALISMAN_SPECIAL_STATS = ['smite', 'shatter', 'overkill', 'echo', 'fortify', 'consistency'];
 const integer = (value, min, max) => Math.max(min, Math.min(max, Math.trunc(Number(value) || 0)));
@@ -63,15 +65,26 @@ export function talismanBeltDetails(raw) {
 
 export function calculateTalismanStats(raw) {
     const config = normalizeTalismans(raw);
-    const belt = talismanBeltDetails(config), stats = {};
+    const belt = talismanBeltDetails(config), stats = {}, specialBest = new Map();
     for (const stone of config.slots.slice(0, belt.slots)) {
         for (const modifier of stone.modifiers) {
             const detail = data.modifiers[modifier.hrid];
             const value = detail.gradeValues[modifier.grade - 1] * (1 + belt.power);
+            if (detail.groupHrid === '/talisman_modifier_groups/special') {
+                const prev = specialBest.get(modifier.hrid);
+                if (!prev || modifier.grade > prev.grade) specialBest.set(modifier.hrid, { detail, grade: modifier.grade, value });
+                continue;
+            }
             for (const key of detail.keys) {
                 const stat = lowerFirst(key);
                 stats[stat] = (stats[stat] ?? 0) + value;
             }
+        }
+    }
+    for (const { detail, value } of specialBest.values()) {
+        for (const key of detail.keys) {
+            const stat = lowerFirst(key);
+            stats[stat] = (stats[stat] ?? 0) + value;
         }
     }
     return stats;

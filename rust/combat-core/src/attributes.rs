@@ -714,7 +714,7 @@ impl AttributeUnit {
                     let multiplier = 1.0
                         + (if *key == "defense" {
                             0.15
-                        } else if data.test_server() && *key == "stamina" {
+                        } else if *key == "stamina" {
                             0.5
                         } else {
                             0.25
@@ -723,13 +723,7 @@ impl AttributeUnit {
                         * (number(&raw["combatDetails"], &format!("{key}Level")) + 20.0 * tier)
                         * scale;
                 }
-                self.experience = (1.0
-                    + (if data.test_server() { 0.6 } else { 0.5 }) * tier
-                    + if data.test_server() {
-                        0.15 * tier * (tier - 1.0)
-                    } else {
-                        0.0
-                    })
+                self.experience = (1.0 + 0.6 * tier + 0.15 * tier * (tier - 1.0))
                     * (number(raw, "experience") + 5.0 * tier);
                 let combat = &raw["combatDetails"]["combatStats"];
                 for key in MONSTER_ZERO_STATS {
@@ -792,10 +786,8 @@ impl AttributeUnit {
         self.sync_buff_masks();
         self.initialized = true;
         let mut stats = self.initial_stats(data)?;
-        if data.test_server() {
-            if let UnitInput::Player(player) = self.input.as_ref() {
-                crate::talismans::apply(&player.talismans, data, &mut stats)?;
-            }
+        if let UnitInput::Player(player) = self.input.as_ref() {
+            crate::talismans::apply(&player.talismans, data, &mut stats)?;
         }
         // This index lives only for this recalculation, so refresh/removal and
         // shared buff timestamps keep their original update timing.
@@ -842,11 +834,9 @@ impl AttributeUnit {
             .floor();
         let accuracy = buffs.total(Accuracy).0;
         let damage = buffs.total(Damage).0;
-        if data.test_server() {
-            details.dragonbreath_accuracy_rating = 10.0 + levels[2];
-            details.dragonbreath_max_damage = 10.0 + levels[2];
-            details.dragonbreath_evasion_rating = 10.0 + levels[4];
-        }
+        details.dragonbreath_accuracy_rating = 10.0 + levels[2];
+        details.dragonbreath_max_damage = 10.0 + levels[2];
+        details.dragonbreath_evasion_rating = 10.0 + levels[4];
         let mut ratings = [(0.0, 0.0, 0.0); 5];
         for (index, (base_accuracy, base_damage, base_evasion)) in [
             (stats.stab_accuracy, stats.stab_damage, stats.stab_evasion),
@@ -909,11 +899,7 @@ impl AttributeUnit {
         details.magic_accuracy_rating = ratings[4].0;
         details.magic_max_damage = ratings[4].1;
         details.magic_evasion_rating = ratings[4].2;
-        stats.damage_taken = (if data.test_server() {
-            stats.damage_taken
-        } else {
-            0.0
-        }) + buffs.total(DamageTaken).1;
+        stats.damage_taken += buffs.total(DamageTaken).1;
         stats.dragonbreath_resistance += buffs.total(DragonbreathResistance).1;
         for (value, kind) in [
             (&mut stats.numeric.physical_amplify, PhysicalAmplify),

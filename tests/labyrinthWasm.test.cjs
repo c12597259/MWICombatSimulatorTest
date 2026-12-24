@@ -22,7 +22,7 @@ process.on('exit', () => { engine?.free(); });
 const dto = (level = 100) => ({ hrid: 'player1', ...Object.fromEntries(['stamina','intelligence','attack','melee','defense','ranged','magic'].map(name => [name + 'Level', level])), equipment: {}, food: [], drinks: [], abilities: [], houseRooms: {}, achievements: {}, guildCombatBuffLevels: {} });
 const request = player => ({ players: [player], labyrinth: { labyrinthHrid: '/monsters/giant_scorpion', roomLevel: 20, crates: [] }, simulationTimeLimit: 1200e9, extra: {} });
 
-test('monster openings use half cooldown only in labyrinth, including restarts and haste', async () => {
+test('monster openings randomize cooldowns in all rooms, including restarts and haste', async () => {
     await ready;
     const monster = new api.Labyrinth('/monsters/giant_scorpion', 100).getMonster()[0];
     monster.reset();
@@ -31,23 +31,17 @@ test('monster openings use half cooldown only in labyrinth, including restarts a
         for (const haste of [0, 100]) {
             monster.combatDetails.combatStats.abilityHaste = haste;
             for (const time of [0, 120e9, 240e9]) {
-                Math.random = () => { throw new Error('Fixed openings must not draw RNG'); };
-                monster.resetCooldowns(time, true);
-                for (const ability of monster.abilities.filter(Boolean)) {
-                    const cd = ability.cooldownDuration * 100 / (100 + haste);
-                    assert.equal(ability.lastUsed + cd - time, cd - Math.floor(cd / 2));
-                }
-                for (const roll of [0, 0.5, 0.999999]) {
+                for (const labyrinth of [true, false]) for (const roll of [0, 0.5, 0.999999]) {
                     let calls = 0;
                     Math.random = () => { calls++; return roll; };
-                    monster.resetCooldowns(time);
+                    monster.resetCooldowns(time, labyrinth);
                     const abilities = monster.abilities.filter(Boolean);
                     assert.equal(calls, abilities.length);
                     for (const ability of abilities) {
                         const cd = ability.cooldownDuration * 100 / (100 + haste);
                         const remaining = ability.lastUsed + cd - time;
-                        assert(remaining >= cd / 2 && remaining <= cd);
-                        if (roll > 0) assert(remaining > cd / 2);
+                        const quick = /(_aura|insanity|invincible|promote|revive)$/.test(ability.hrid);
+                        assert.equal(remaining, Math.floor(cd * (quick ? 0.1 + roll * 0.3 : 0.3 + roll * 0.4)));
                     }
                 }
             }
@@ -58,7 +52,7 @@ test('monster openings use half cooldown only in labyrinth, including restarts a
     } finally { Math.random = originalRandom; }
 });
 
-test('a promoted labyrinth pawn keeps the fixed opening cooldown and JS random stream', async () => {
+test('a promoted labyrinth pawn uses randomized opening cooldowns and JS random stream', async () => {
     await ready;
     const playerDto = dto(190);
     playerDto.staminaLevel = 2000;
@@ -78,8 +72,8 @@ test('a promoted labyrinth pawn keeps the fixed opening cooldown and JS random s
         const calls = random.count();
         const piece = promote(pawn);
         assert.notEqual(piece, pawn);
-        // Choosing the piece draws once. Labyrinth opening cooldowns draw nothing.
-        assert.equal(random.count() - calls, 1);
+        // Choosing the piece draws once. Each newly spawned ability draws its own delay.
+        assert.equal(random.count() - calls, 1 + piece.abilities.filter(Boolean).length);
         promotions++;
         return piece;
     };
@@ -155,7 +149,9 @@ for (const [name, level, roomLevel, timeLimit, defense] of [
             for (const ability of enemy.abilities.filter(Boolean)) {
                 const haste = enemy.combatDetails.combatStats.abilityHaste;
                 const cd = ability.cooldownDuration * 100 / (100 + Math.max(0, haste));
-                assert(Math.abs((ability.lastUsed + cd - start) - (cd - Math.floor(cd / 2))) < 1, 'Opening cooldown differs by at least 1 ns');
+                const fraction = (ability.lastUsed + cd - start) / cd;
+                const quick = /(_aura|insanity|invincible|promote|revive)$/.test(ability.hrid);
+                assert(quick ? fraction >= .1 && fraction <= .4 : fraction >= .3 && fraction <= .7);
             }
         }
         return result;

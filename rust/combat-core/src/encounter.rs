@@ -1604,12 +1604,10 @@ impl EncounterRun {
             let chance = unit.attributes.details.combat_stats.parry;
             if unit.alive() && chance > 0.0 {
                 if self.rng.next_f64() < chance {
-                    if self.data.test_server() {
-                        if let Some(ally) = self.lowest_hp_ally(targets) {
-                            let restored = self.unit_mut(ally).add_hp(100.0);
-                            if restored > 0.0 {
-                                self.emit(ResultOp::Hp(ally, 1, restored)); // parry
-                            }
+                    if let Some(ally) = self.lowest_hp_ally(targets) {
+                        let restored = self.unit_mut(ally).add_hp(100.0);
+                        if restored > 0.0 {
+                            self.emit(ResultOp::Hp(ally, 1, restored)); // parry
                         }
                     }
                     return Some(id);
@@ -1654,7 +1652,7 @@ impl EncounterRun {
                 self.rating_powers.power(v)
             })?
         };
-        if self.data.test_server() && !matches!(mode, AttackMode::Counter | AttackMode::Echo) {
+        if !matches!(mode, AttackMode::Counter | AttackMode::Echo) {
             self.test_hit_buffs(source, target, &result)?;
         }
         Ok(result)
@@ -2042,7 +2040,7 @@ impl EncounterRun {
         let blaze = (blaze > 0.0 && self.rng.next_f64() < blaze).then(|| self.blaze.clone());
         let bloom = (bloom > 0.0 && self.rng.next_f64() < bloom).then(|| self.bloom.clone());
         let echo = self.unit(source).attributes.details.combat_stats.echo;
-        let echoed = self.data.test_server() && echo > 0.0 && self.rng.next_f64() < echo;
+        let echoed = echo > 0.0 && self.rng.next_f64() < echo;
         let cast_ability = ability.clone();
 
         for ability in [Some(ability), blaze, bloom].into_iter().flatten() {

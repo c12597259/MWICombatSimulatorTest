@@ -33,7 +33,7 @@ test('WASM prototype', async t => {
     t.after(() => engine?.free());
 
     await t.test('actual WASM initializes all public definitions and version fingerprints', () => {
-        assert.equal(JSON.parse(engine.info()).definitionCount, 16);
+        assert.equal(JSON.parse(engine.info()).definitionCount, 17);
         assert.equal(JSON.parse(wasm.module_info()).dataFingerprint, manifest.dataFingerprint);
         assert.equal(JSON.parse(wasm.module_info()).rngVersion, vectors.rngVersion);
         assert.equal(JSON.parse(wasm.module_info()).interfaceVersion, 1);

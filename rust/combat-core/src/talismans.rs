@@ -8,7 +8,13 @@ use serde_json::Value;
 // Input carries selections only. Definitions, belt enhancement and every modifier
 // are calculated here, using the same data snapshot as monsters and abilities.
 pub fn apply(config: &Value, data: &DefinitionSet, stats: &mut CombatStats) -> Result<(), String> {
-    let belt_hrid = config["belt"]["hrid"].as_str().unwrap_or("");
+    // Old snapshots and direct engine requests can predate the belt rename.
+    let belt_hrid = match config["belt"]["hrid"].as_str().unwrap_or("") {
+        "/items/small_talisman_belt" => "/items/talisman_belt",
+        "/items/medium_talisman_belt" => "/items/dragon_belt",
+        "/items/large_talisman_belt" => "/items/orions_belt",
+        hrid => hrid,
+    };
     if belt_hrid.is_empty() {
         return Ok(());
     }
@@ -24,6 +30,8 @@ pub fn apply(config: &Value, data: &DefinitionSet, stats: &mut CombatStats) -> R
     let power = number(&belt["combatStats"], "talismanPower")
         + multiplier * number(&belt["combatEnhancementBonuses"], "talismanPower");
     let mut seen_slots = std::collections::HashSet::new();
+    let mut special_best: std::collections::HashMap<&str, (u64, f64, &Value)> =
+        std::collections::HashMap::new();
     for stone in config["slots"].as_array().into_iter().flatten() {
         let slot = stone["slotIndex"].as_u64().unwrap_or(0);
         if slot == 0 || slot > slots || !seen_slots.insert(slot) {
@@ -52,12 +60,29 @@ pub fn apply(config: &Value, data: &DefinitionSet, stats: &mut CombatStats) -> R
                 .as_f64()
                 .ok_or("Invalid talisman values")?
                 * (1.0 + power);
+            if detail["groupHrid"].as_str() == Some("/talisman_modifier_groups/special") {
+                match special_best.get(hrid) {
+                    Some((prev_grade, _, _)) if *prev_grade >= grade => {}
+                    _ => {
+                        special_best.insert(hrid, (grade, value, detail));
+                    }
+                }
+                continue;
+            }
             for key in detail["keys"].as_array().ok_or("Invalid talisman keys")? {
                 let key = key.as_str().ok_or("Invalid talisman key")?;
                 let mut name = key.to_string();
                 name[..1].make_ascii_lowercase();
                 stats.set(&name, stats.get(&name) + value);
             }
+        }
+    }
+    for (_, value, detail) in special_best.values() {
+        for key in detail["keys"].as_array().ok_or("Invalid talisman keys")? {
+            let key = key.as_str().ok_or("Invalid talisman key")?;
+            let mut name = key.to_string();
+            name[..1].make_ascii_lowercase();
+            stats.set(&name, stats.get(&name) + *value);
         }
     }
     Ok(())

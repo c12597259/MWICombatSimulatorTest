@@ -17,10 +17,10 @@ const actionDetailMap = JSON.parse(await readFile(
     "utf8",
 ));
 
-test("shows only the eleven complete maps when solo selection is disabled", () => {
+test("shows only the twelve complete maps when solo selection is disabled", () => {
     const zones = getSelectableCombatZones(actionDetailMap, false);
 
-    assert.equal(zones.length, 11);
+    assert.equal(zones.length, 12);
     assert.ok(zones.every(isFullMapCombatAction));
     assert.ok(zones.every((zone, index) => index === 0 || zones[index - 1].sortIndex <= zone.sortIndex));
 });
@@ -29,7 +29,7 @@ test("adds all single-monster actions when solo selection is enabled", () => {
     const zones = getSelectableCombatZones(actionDetailMap, true);
     const soloZones = zones.filter(isSingleMonsterCombatAction);
 
-    assert.equal(soloZones.length, 44);
-    assert.equal(zones.length, 55);
+    assert.equal(soloZones.length, 47);
+    assert.equal(zones.length, 59);
     assert.ok(zones.some((zone) => zone.hrid === "/actions/combat/granite_golem"));
 });
