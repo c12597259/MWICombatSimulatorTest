@@ -116,6 +116,7 @@ import { normalizeAbilityLevels, normalizeLearnedAbilityLevels } from './ability
 import { attachAbilityPicker, createAbilityIcon } from './abilityPicker.js';
 import { inferAbilityWeaponProfile, isAbilityRecommended } from './abilityRecommendations.js';
 import { createDropIcon, createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
+import { createMonsterIcon } from './monsterIcons.js';
 import { drinkQualityTarget, refinementTargets } from './itemQuickSwitch.js';
 
 let equipmentRefinementTargets = refinementTargets(itemDetailMap);
@@ -5582,10 +5583,10 @@ function showKills(simResult, playerToDisplay) {
         .forEach(monster => {
             let killsPerHour = (simResult.deaths[monster] / hoursSimulated).toFixed(1);
             let monsterRow = createRow(
-                ["col-md-6", "col-md-6 text-end"],
-                [combatMonsterDetailMap[monster].name, killsPerHour]
+                ["col-8", "col-4 text-end"],
+                ["", killsPerHour]
             );
-            monsterRow.firstElementChild.setAttribute("data-i18n", "monsterNames." + monster);
+            renderMonsterSource(monsterRow.firstElementChild, monster);
             newChildren.push(monsterRow);
         });
 
@@ -5613,16 +5614,52 @@ function showKills(simResult, playerToDisplay) {
     showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, hoursSimulated);
 }
 
+function getSimulationPlayerKeys(simResult, fallbackPlayerKey) {
+    const participating = new Set(
+        Object.keys(simResult?.dropRateMultiplier || {}).filter((key) => /^player[1-5]$/.test(key))
+    );
+    if (participating.size === 0) {
+        return fallbackPlayerKey ? [fallbackPlayerKey] : [];
+    }
+    const ordered = [];
+    for (const slot of selectedPlayers) {
+        const key = `player${slot}`;
+        if (participating.delete(key)) ordered.push(key);
+    }
+    for (const key of [...participating].sort()) {
+        ordered.push(key);
+    }
+    return ordered;
+}
+
+function getSimulationPlayerDisplayName(playerKey) {
+    const slot = String(playerKey).replace(/^player/, "");
+    const tabName = document.getElementById(`${playerKey}-tab`)?.textContent?.trim();
+    if (tabName) return tabName;
+    try {
+        const parsed = JSON.parse(playerDataMap[slot] || "null");
+        const savedName = parsed?.characterName || parsed?.characterMeta?.name;
+        if (typeof savedName === "string" && savedName.trim()) return savedName.trim();
+    } catch {
+        // Ignore malformed local snapshot and fall back to slot label.
+    }
+    return `Player ${slot}`;
+}
+
 function showDeaths(simResult, playerToDisplay) {
     let resultDiv = document.getElementById("simulationResultPlayerDeaths");
-
     let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
-    let playerDeaths = simResult.deaths[playerToDisplay] ?? 0;
-    let deathsPerHour = (playerDeaths / hoursSimulated).toFixed(2);
-
-    let deathRow = createRow(["col-md-6", "col-md-6 text-end"], ["Player", deathsPerHour]);
-    deathRow.firstElementChild.setAttribute("data-i18n", "common:player");
-    resultDiv.replaceChildren(deathRow);
+    const playerKeys = getSimulationPlayerKeys(simResult, playerToDisplay);
+    const rows = playerKeys.map((playerKey) => {
+        const playerDeaths = simResult.deaths[playerKey] ?? 0;
+        const deathsPerHour = hoursSimulated > 0 ? (playerDeaths / hoursSimulated).toFixed(2) : "0.00";
+        const displayName = getSimulationPlayerDisplayName(playerKey);
+        const deathRow = createRow(["col-7 text-truncate", "col-5 text-end"], [displayName, deathsPerHour]);
+        deathRow.firstElementChild.title = displayName;
+        deathRow.lastElementChild.title = `${deathsPerHour}/h (${playerDeaths})`;
+        return deathRow;
+    });
+    resultDiv.replaceChildren(...rows);
 }
 
 function interpolateExperienceLevelText(fallback, values = {}) {
@@ -6199,23 +6236,64 @@ function showManapointsGained(simResult, playerToDisplay) {
     resultDiv.replaceChildren(...newChildren);
 }
 
+function renderMonsterSource(cell, monsterHrid) {
+    const icon = createMonsterIcon(monsterHrid);
+    cell.classList.add("recovery-source");
+    if (icon) cell.append(icon);
+    const label = document.createElement("span");
+    const monster = combatMonsterDetailMap[monsterHrid];
+    const translation = monster ? "monsterNames." + monsterHrid : null;
+    if (translation) label.dataset.i18n = translation;
+    const translated = translation ? i18next.t(translation) : null;
+    label.textContent = translated && translated !== translation ? translated : (monster?.name ?? monsterHrid);
+    cell.append(label);
+}
+
+function renderDungeonBossWave(cell, waveName, monsterHrids) {
+    cell.classList.add("recovery-source", "boss-wave-label");
+    const waveLabel = document.createElement("span");
+    waveLabel.textContent = waveName;
+    cell.append(waveLabel);
+    const uniqueMonsters = [...new Set(monsterHrids.filter(Boolean))];
+    const titles = [];
+    for (const monsterHrid of uniqueMonsters) {
+        const monster = combatMonsterDetailMap[monsterHrid];
+        const translation = monster ? "monsterNames." + monsterHrid : null;
+        const translated = translation ? i18next.t(translation) : null;
+        const displayName = translated && translated !== translation ? translated : (monster?.name ?? monsterHrid);
+        titles.push(displayName);
+        const icon = createMonsterIcon(monsterHrid);
+        if (icon) {
+            const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "title");
+            titleEl.textContent = displayName;
+            icon.append(titleEl);
+            cell.append(icon);
+        }
+    }
+    if (titles.length > 0) {
+        cell.title = `${waveName} ${titles.join(" / ")}`;
+    }
+}
+
 function showBossTime(simResult) {
     const rows = [];
     for (const boss of simResult.bossSpawns) {
-        const name = simResult.isDungeon ? boss.split(",")[0] : boss;
+        const [name, ...bossMonsters] = simResult.isDungeon ? boss.split(",") : [boss];
         const entry = simResult.timeSpentAlive.find(entry => entry.name === name);
         if (!entry) continue;
         if (simResult.isDungeon) {
             if (!entry.count) continue;
             const averageSeconds = entry.timeSpentAlive / ONE_SECOND / entry.count;
-            rows.push(createRow(["col-md-6", "col-md-2", "col-md-4 text-end"], [name, entry.count, averageSeconds.toFixed(1) + "s"]));
+            const row = createRow(["col-6", "col-2", "col-4 text-end"], ["", entry.count, averageSeconds.toFixed(1) + "s"]);
+            renderDungeonBossWave(row.firstElementChild, name, bossMonsters);
+            rows.push(row);
         } else {
             // Completed lives are accumulated at death. The last life may still be open.
             const elapsed = entry.timeSpentAlive + (entry.alive ? simResult.simulatedTime - entry.spawnedAt : 0);
             const hours = (elapsed / ONE_HOUR).toFixed(2);
             const percent = (100 * elapsed / simResult.simulatedTime).toFixed(2);
-            const row = createRow(["col-md-6", "col-md-6 text-end"], [combatMonsterDetailMap[name].name, `${hours}h(${percent}%)`]);
-            row.firstElementChild.setAttribute("data-i18n", "monsterNames." + name);
+            const row = createRow(["col-6", "col-6 text-end"], ["", `${hours}h(${percent}%)`]);
+            renderMonsterSource(row.firstElementChild, name);
             rows.push(row);
         }
     }

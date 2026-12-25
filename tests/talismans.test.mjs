@@ -383,3 +383,15 @@ test('all Dec 24 achievements, items, monsters, and combat zones have i18n entri
         assert.ok(matches >= 2, `Expected EN/ZH i18n entries for ${hrid}, found ${matches}`);
     }
 });
+
+test('all combat monsters have matching entries in combat-monster-icons.json and combat-monsters.svg', async () => {
+    const monsterMap = JSON.parse(await readFile(new URL('../src/combatsimulator/data/combatMonsterDetailMap.json', import.meta.url), 'utf8'));
+    const iconIds = new Set(JSON.parse(await readFile(new URL('../src/assets/combat-monster-icons.json', import.meta.url), 'utf8')));
+    const sprite = await readFile(new URL('../src/assets/combat-monsters.svg', import.meta.url), 'utf8');
+    const spriteIds = new Set([...sprite.matchAll(/<symbol[^>]*\bid="([^"]+)"/g)].map(match => match[1]));
+    for (const hrid of Object.keys(monsterMap)) {
+        const iconName = hrid.split('/').pop();
+        assert.ok(iconIds.has(iconName), `Missing monster icon ID in JSON: ${iconName}`);
+        assert.ok(spriteIds.has(iconName), `Missing monster symbol in SVG sprite: ${iconName}`);
+    }
+});
