@@ -1,7 +1,9 @@
 # Drop item icons
 
 `drop-items.svg` covers monster drops, dungeon rewards, and live
-items including Temple loot, runes, talisman cores and orbs.
+items including Temple loot, runes, talisman cores and orbs. It also includes the foods
+and weapons used in the HP and MP recovery breakdowns. The stamina and intelligence
+symbols reuse the heart and brain from the corresponding coffee icons.
 
 Source: Milky Way Idle's official item sprite,
 https://www.milkywayidle.com/static/media/items_sprite.98a5518f.svg

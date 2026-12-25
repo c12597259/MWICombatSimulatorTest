@@ -113,7 +113,7 @@ import {
 
 import patchNote from "../patchNote.json";
 import { normalizeAbilityLevels, normalizeLearnedAbilityLevels } from './abilityLevels.js';
-import { attachAbilityPicker } from './abilityPicker.js';
+import { attachAbilityPicker, createAbilityIcon } from './abilityPicker.js';
 import { inferAbilityWeaponProfile, isAbilityRecommended } from './abilityRecommendations.js';
 import { createDropIcon, createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
 import { drinkQualityTarget, refinementTargets } from './itemQuickSwitch.js';
@@ -6053,30 +6053,40 @@ function showHpSpent(simResult, playerToDisplay) {
     }
 }
 
+let consumablesPeriodHours = 1;
+
+function formatConsumableUsage(perHour) {
+    return (perHour * consumablesPeriodHours).toFixed(consumablesPeriodHours === 1 ? 1 : 0);
+}
+
+function toggleConsumablesPeriod() {
+    const daily = consumablesPeriodHours === 1;
+    consumablesPeriodHours = daily ? 24 : 1;
+    const heading = document.getElementById("consumablesUsedHeading");
+    const button = document.getElementById("buttonConsumablesPeriod");
+    heading.dataset.i18n = daily ? "common:simulationResults.consumablesUsedPer24Hours" : "common:simulationResults.consumablesUsedPerHour";
+    button.dataset.i18n = daily ? "common:simulationResults.showHourly" : "common:simulationResults.show24Hours";
+    heading.textContent = i18next.t(heading.dataset.i18n);
+    button.textContent = i18next.t(button.dataset.i18n);
+    for (const cell of document.querySelectorAll("#simulationResultConsumablesUsed [data-per-hour]")) {
+        cell.textContent = formatConsumableUsage(Number(cell.dataset.perHour));
+    }
+}
+
 function showConsumablesUsed(simResult, playerToDisplay) {
-    let resultDiv = document.getElementById("simulationResultConsumablesUsed");
-    let newChildren = [];
-
-    let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
-
-    if (!simResult.consumablesUsed[playerToDisplay]) {
-        resultDiv.replaceChildren(...newChildren);
-        return;
-    }
-
-    let consumablesUsed = Object.entries(simResult.consumablesUsed[playerToDisplay]).sort((a, b) => b[1] - a[1]);
-
-    for (const [consumable, amount] of consumablesUsed) {
-        let consumablesPerHour = (amount / hoursSimulated).toFixed(0);
-        let consumableRow = createRow(
-            ["col-md-6", "col-md-6 text-end"],
-            [itemDetailMap[consumable].name, consumablesPerHour]
+    const hoursSimulated = simResult.simulatedTime / ONE_HOUR;
+    const consumables = Object.entries(simResult.consumablesUsed[playerToDisplay] ?? {}).sort((a, b) => b[1] - a[1]);
+    const rows = consumables.map(([consumable, amount]) => {
+        const perHour = amount / hoursSimulated;
+        const row = createRow(
+            ["col-7", "col-5 text-end"],
+            [itemDetailMap[consumable].name, formatConsumableUsage(perHour)]
         );
-        consumableRow.firstElementChild.setAttribute("data-i18n", "itemNames." + consumable);
-        newChildren.push(consumableRow);
-    }
-
-    resultDiv.replaceChildren(...newChildren);
+        row.firstElementChild.dataset.i18n = "itemNames." + consumable;
+        row.lastElementChild.dataset.perHour = perHour;
+        return row;
+    });
+    document.getElementById("simulationResultConsumablesUsed").replaceChildren(...rows);
 }
 
 function showManaUsed(simResult, playerToDisplay) {
@@ -6109,136 +6119,64 @@ function showManaUsed(simResult, playerToDisplay) {
     resultDiv.replaceChildren(...newChildren);
 }
 
+const recoverySources = {
+    hpRegen: ["combatStats.hpRegenPer10", "/skills/stamina"],
+    mpRegen: ["combatStats.mpRegenPer10", "/skills/intelligence"],
+    lifesteal: ["combatStats.lifeSteal", "/abilities/vampirism"],
+    parry: ["testWeaponEffects.parryHeal", "/items/regal_sword"],
+    bloom: ["combatStats.bloom", "/items/blooming_trident"],
+    manaLeech: ["combatStats.manaLeech", "/items/soul_hunter_crossbow"],
+    ripple: ["combatStats.ripple", "/items/rippling_trident"],
+};
+
+function renderRecoverySource(cell, source, resource) {
+    const key = source === "regen" ? resource + "Regen" : source.replace(/^\/abilities\//, "");
+    const [translation, iconHrid] = recoverySources[key] ?? [
+        itemDetailMap[source] ? "itemNames." + source : abilityDetailMap[source] ? "abilityNames." + source : null,
+        source,
+    ];
+    const icon = abilityDetailMap[iconHrid] ? createAbilityIcon(iconHrid) : createDropIcon(iconHrid);
+    cell.classList.add("recovery-source");
+    if (icon) cell.append(icon);
+    const label = document.createElement("span");
+    if (translation) label.dataset.i18n = translation;
+    label.textContent = translation ? i18next.t(translation) : source;
+    cell.append(label);
+}
+
+function createRecoveryRows(gained, secondsSimulated, resource) {
+    if (!gained) return [];
+    const entries = Object.entries(gained).sort((a, b) => b[1] - a[1]);
+    const total = entries.reduce((sum, [, amount]) => sum + amount, 0);
+    const columns = ["col-6", "col-3 text-end", "col-3 text-end"];
+    const totalRow = createRow(columns, ["Total", (total / secondsSimulated).toFixed(2), "100%"]);
+    totalRow.firstElementChild.dataset.i18n = "common:total";
+    const rows = [totalRow];
+    for (const [source, amount] of entries) {
+        if (amount === 0) continue;
+        const row = createRow(columns, ["", (amount / secondsSimulated).toFixed(2), (100 * amount / total).toFixed(0) + "%"]);
+        renderRecoverySource(row.firstElementChild, source, resource);
+        rows.push(row);
+    }
+    return rows;
+}
+
 function showHitpointsGained(simResult, playerToDisplay) {
-    let resultDiv = document.getElementById("simulationResultHealthRestored");
-    let newChildren = [];
-
-    let secondsSimulated = simResult.simulatedTime / ONE_SECOND;
-
-    if (!simResult.hitpointsGained[playerToDisplay]) {
-        resultDiv.replaceChildren(...newChildren);
-        return;
-    }
-
-    let hitpointsGained = Object.entries(simResult.hitpointsGained[playerToDisplay]).sort((a, b) => b[1] - a[1]);
-
-    let totalHitpointsGained = hitpointsGained.reduce((prev, cur) => prev + cur[1], 0);
-    let totalHitpointsPerSecond = (totalHitpointsGained / secondsSimulated).toFixed(2);
-    let totalRow = createRow(
-        ["col-md-6", "col-md-3 text-end", "col-md-3 text-end"],
-        ["Total", totalHitpointsPerSecond, "100%"]
-    );
-    totalRow.firstElementChild.setAttribute("data-i18n", "common:total");
-    newChildren.push(totalRow);
-
-    for (const [source, amount] of hitpointsGained) {
-        if (amount == 0) {
-            continue;
-        }
-
-        let sourceText;
-        let sourceFullHrid;
-        switch (source) {
-            case "regen":
-                sourceText = "Regen";
-                sourceFullHrid = "combatStats.hpRegenPer10";
-                break;
-            case "lifesteal":
-                sourceText = "Life Steal";
-                sourceFullHrid = "combatStats.lifeSteal";
-                break;
-            case "parry":
-                sourceText = "Parry healing";
-                sourceFullHrid = "testWeaponEffects.parryHeal";
-                break;
-            case "bloom":
-                sourceText = "Bloom";
-                sourceFullHrid = "combatStats.bloom";
-                break;
-            default:
-                if (itemDetailMap[source]) {
-                    sourceText = itemDetailMap[source].name;
-                    sourceFullHrid = "itemNames." + source;
-                } else if (abilityDetailMap[source]) {
-                    sourceText = abilityDetailMap[source].name;
-                    sourceFullHrid = "abilityNames." + source;
-                }
-                break;
-        }
-        let hitpointsPerSecond = (amount / secondsSimulated).toFixed(2);
-        let percentage = ((100 * amount) / totalHitpointsGained).toFixed(0);
-
-        let row = createRow(
-            ["col-md-6", "col-md-3 text-end", "col-md-3 text-end"],
-            [sourceText, hitpointsPerSecond, percentage + "%"]
-        );
-        row.firstElementChild.setAttribute("data-i18n", sourceFullHrid);
-        newChildren.push(row);
-    }
-
-    resultDiv.replaceChildren(...newChildren);
+    const rows = createRecoveryRows(simResult.hitpointsGained[playerToDisplay], simResult.simulatedTime / ONE_SECOND, "hp");
+    document.getElementById("simulationResultHealthRestored").replaceChildren(...rows);
 }
 
 function showManapointsGained(simResult, playerToDisplay) {
-    let resultDiv = document.getElementById("simulationResultManaRestored");
-    let newChildren = [];
-
-    let secondsSimulated = simResult.simulatedTime / ONE_SECOND;
-
-    if (!simResult.manapointsGained[playerToDisplay]) {
-        resultDiv.replaceChildren(...newChildren);
+    const resultDiv = document.getElementById("simulationResultManaRestored");
+    const gained = simResult.manapointsGained[playerToDisplay];
+    if (!gained) {
+        resultDiv.replaceChildren();
         return;
     }
-
-    let manapointsGained = Object.entries(simResult.manapointsGained[playerToDisplay]).sort((a, b) => b[1] - a[1]);
-
-    let totalManapointsGained = manapointsGained.reduce((prev, cur) => prev + cur[1], 0);
-    let totalManapointsPerSecond = (totalManapointsGained / secondsSimulated).toFixed(2);
-    let totalRow = createRow(
-        ["col-md-6", "col-md-3 text-end", "col-md-3 text-end"],
-        ["Total", totalManapointsPerSecond, "100%"]
-    );
-    totalRow.firstElementChild.setAttribute("data-i18n", "common:total");
-    newChildren.push(totalRow);
-
-    for (const [source, amount] of manapointsGained) {
-        if (amount == 0) {
-            continue;
-        }
-
-        let sourceText;
-        let sourceFullHrid;
-        switch (source) {
-            case "regen":
-                sourceText = "Regen";
-                sourceFullHrid = "combatStats.mpRegenPer10";
-                break;
-            case "manaLeech":
-                sourceText = "Mana Leech";
-                sourceFullHrid = "combatStats.manaLeech";
-                break;
-            case "ripple":
-                sourceText = "Ripple";
-                sourceFullHrid = "combatStats.ripple";
-                break;
-            default:
-                sourceText = itemDetailMap[source].name;
-                sourceFullHrid = "itemNames." + source;
-                break;
-        }
-        let manapointsPerSecond = (amount / secondsSimulated).toFixed(2);
-        let percentage = ((100 * amount) / totalManapointsGained).toFixed(0);
-
-        let row = createRow(
-            ["col-md-6", "col-md-3 text-end", "col-md-3 text-end"],
-            [sourceText, manapointsPerSecond, percentage + "%"]
-        );
-        row.firstElementChild.setAttribute("data-i18n", sourceFullHrid);
-        newChildren.push(row);
-    }
+    const newChildren = createRecoveryRows(gained, simResult.simulatedTime / ONE_SECOND, "mp");
 
     let ranOutOfManaText = simResult.playerRanOutOfMana[playerToDisplay] ? "Yes" : "No";
-    let ranOutOfManaRow = createRow(["col-md-6", "col-md-6 text-end"], ["Ran out of mana", ranOutOfManaText]);
+    let ranOutOfManaRow = createRow(["col-6", "col-6 text-end"], ["Ran out of mana", ranOutOfManaText]);
     ranOutOfManaRow.firstElementChild.setAttribute("data-i18n", "common:simulationResults.ranOutOfMana");
     ranOutOfManaRow.lastElementChild.setAttribute("data-i18n", "common:simulationResults." + ranOutOfManaText);
     newChildren.push(ranOutOfManaRow);
@@ -6248,7 +6186,7 @@ function showManapointsGained(simResult, playerToDisplay) {
         let totalTimeForOut = ranOutOfManaStat.totalTimeForOutOfMana + (ranOutOfManaStat.isOutOfMana ? (simResult.simulatedTime - ranOutOfManaStat.startTimeForOutOfMana) : 0);
 
         let ranOutOfManaStatRow = createRow(
-            ["col-md-6", "col-md-6 text-end"],
+            ["col-6", "col-6 text-end"],
             [
                 "Run Out Ratio",
                 (totalTimeForOut / simResult.simulatedTime * 100).toFixed(2) + "%"
@@ -6805,6 +6743,7 @@ document.querySelectorAll('#playerTab .nav-link').forEach(tab => {
 initPlayerTabReordering();
 
 function initSimulationControls() {
+    document.getElementById("buttonConsumablesPeriod").addEventListener("click", toggleConsumablesPeriod);
     let simulationTimeInput = document.getElementById("inputSimulationTime");
     simulationTimeInput.value = 24;
 

@@ -3,6 +3,16 @@ import spriteUrl from './assets/abilities.svg?asset';
 
 const learnedPreferenceKey = 'mwiAbilityPickerLearnedOnly';
 const recommendationPreferenceKey = 'mwiAbilityPickerRecommendedOnly';
+export function createAbilityIcon(hrid) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 50 50');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', `${spriteUrl}#${hrid.split('/').pop()}`);
+    svg.append(use);
+    return svg;
+}
+
 export function attachAbilityPicker(select, { getName, getLevels, getLearnedLevels, getRecommendation, getDescription, getDetails, effectLabel, labels }) {
     const wrap = document.createElement('div');
     wrap.className = 'ability-selection';
@@ -12,22 +22,13 @@ export function attachAbilityPicker(select, { getName, getLevels, getLearnedLeve
     button.className = 'ability-picker-button';
     button.setAttribute('aria-haspopup', 'dialog');
     wrap.append(button, select);
-    const makeIcon = hrid => {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('viewBox', '0 0 50 50');
-        svg.setAttribute('aria-hidden', 'true');
-        const use = document.createElementNS(svg.namespaceURI, 'use');
-        use.setAttribute('href', `${spriteUrl}#${hrid.split('/').pop()}`);
-        svg.append(use);
-        return svg;
-    };
     let dialog;
     const refresh = () => {
         button.disabled = select.disabled;
         button.title = labels().choose;
         button.setAttribute('aria-label', `${labels().choose}: ${getName(select.value)}`);
         button.replaceChildren();
-        if (select.value && select.value !== '/abilities/promote') button.append(makeIcon(select.value));
+        if (select.value && select.value !== '/abilities/promote') button.append(createAbilityIcon(select.value));
         else button.textContent = '+';
         if (dialog?.open) dialog.close();
     };
@@ -136,7 +137,7 @@ export function attachAbilityPicker(select, { getName, getLevels, getLearnedLeve
             choice.setAttribute('aria-describedby', tooltip.id);
             choice.setAttribute('aria-pressed', String(hrid === select.value));
             if (hrid) {
-                choice.append(makeIcon(hrid));
+                choice.append(createAbilityIcon(hrid));
                 const level = document.createElement('small'); level.textContent = `Lv.${levels[hrid] ?? 1}`; choice.append(level);
             } else choice.textContent = name;
             choice.addEventListener('pointerenter', () => showTooltip(choice, hrid));
