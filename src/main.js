@@ -117,6 +117,7 @@ import { attachAbilityPicker, createAbilityIcon } from './abilityPicker.js';
 import { inferAbilityWeaponProfile, isAbilityRecommended } from './abilityRecommendations.js';
 import { createDropIcon, createDropInventory, updateDropInventoryLabels } from './dropInventory.js';
 import { createMonsterIcon } from './monsterIcons.js';
+import { createSkillIcon } from './skillIcons.js';
 import { drinkQualityTarget, refinementTargets } from './itemQuickSwitch.js';
 
 let equipmentRefinementTargets = refinementTargets(itemDetailMap);
@@ -5646,6 +5647,28 @@ function getSimulationPlayerDisplayName(playerKey) {
     return `Player ${slot}`;
 }
 
+function getSimulationPlayerWeaponHrid(playerKey) {
+    const slot = String(playerKey).replace(/^player/, "");
+    const rawSnapshot = lastSimulationExperienceSnapshot[slot] || playerDataMap[slot];
+    if (!rawSnapshot) return null;
+    try {
+        const parsed = JSON.parse(rawSnapshot);
+        const equipment = parsed?.player?.equipment;
+        if (Array.isArray(equipment)) {
+            const weapon = equipment.find((item) =>
+                item?.itemHrid &&
+                typeof item.itemLocationHrid === "string" &&
+                (item.itemLocationHrid.endsWith("/main_hand") ||
+                    item.itemLocationHrid.endsWith("/two_hand"))
+            );
+            return weapon?.itemHrid ?? null;
+        }
+    } catch {
+        // Ignore malformed local snapshot.
+    }
+    return null;
+}
+
 function showDeaths(simResult, playerToDisplay) {
     let resultDiv = document.getElementById("simulationResultPlayerDeaths");
     let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
@@ -5654,8 +5677,30 @@ function showDeaths(simResult, playerToDisplay) {
         const playerDeaths = simResult.deaths[playerKey] ?? 0;
         const deathsPerHour = hoursSimulated > 0 ? (playerDeaths / hoursSimulated).toFixed(2) : "0.00";
         const displayName = getSimulationPlayerDisplayName(playerKey);
-        const deathRow = createRow(["col-7 text-truncate", "col-5 text-end"], [displayName, deathsPerHour]);
-        deathRow.firstElementChild.title = displayName;
+        const weaponHrid = getSimulationPlayerWeaponHrid(playerKey);
+        const deathRow = createRow(["col-8", "col-4 text-end"], ["", deathsPerHour]);
+        const nameCell = deathRow.firstElementChild;
+        nameCell.classList.add("recovery-source", "death-player-label");
+        if (weaponHrid) {
+            const icon = createDropIcon(weaponHrid);
+            if (icon) {
+                const weaponItem = itemDetailMap[weaponHrid];
+                const weaponTranslation = weaponItem ? "itemNames." + weaponHrid : null;
+                const translatedWeapon = weaponTranslation ? i18next.t(weaponTranslation) : null;
+                const weaponName = translatedWeapon && translatedWeapon !== weaponTranslation
+                    ? translatedWeapon
+                    : (weaponItem?.name ?? weaponHrid);
+                const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "title");
+                titleEl.textContent = weaponName;
+                icon.append(titleEl);
+                nameCell.append(icon);
+            }
+        }
+        const nameLabel = document.createElement("span");
+        nameLabel.className = "text-truncate";
+        nameLabel.textContent = displayName;
+        nameCell.append(nameLabel);
+        nameCell.title = displayName;
         deathRow.lastElementChild.title = `${deathsPerHour}/h (${playerDeaths})`;
         return deathRow;
     });
@@ -6026,6 +6071,18 @@ function initExperienceLevelCalculator() {
     }
 }
 
+function renderSkillSource(cell, skillKey, fallbackLabel = skillKey) {
+    const icon = createSkillIcon(skillKey);
+    cell.classList.add("recovery-source");
+    if (icon) cell.append(icon);
+    const label = document.createElement("span");
+    const translation = "leaderboardCategoryNames." + skillKey;
+    label.dataset.i18n = translation;
+    const translated = i18next.t(translation);
+    label.textContent = translated && translated !== translation ? translated : fallbackLabel;
+    cell.append(label);
+}
+
 function showExperienceGained(simResult, playerToDisplay) {
     let resultDiv = document.getElementById("simulationResultExperienceGain");
     let newChildren = [];
@@ -6037,7 +6094,7 @@ function showExperienceGained(simResult, playerToDisplay) {
         totalExperience = Object.values(simResult.experienceGained[playerToDisplay]).reduce((prev, cur) => prev + cur, 0);
     }
     let totalExperiencePerHour = (totalExperience / hoursSimulated).toFixed(0);
-    let totalRow = createRow(["col-md-6", "col-md-6 text-end"], ["Total", totalExperiencePerHour]);
+    let totalRow = createRow(["col-6", "col-6 text-end"], ["Total", totalExperiencePerHour]);
     totalRow.firstElementChild.setAttribute("data-i18n", "common:total");
     newChildren.push(totalRow);
 
@@ -6051,8 +6108,8 @@ function showExperienceGained(simResult, playerToDisplay) {
         const rawExperiencePerHour = experience / hoursSimulated;
         rates[skillKey] = rawExperiencePerHour;
         let experiencePerHour = rawExperiencePerHour.toFixed(0);
-        let experienceRow = createRow(["col-md-6", "col-md-6 text-end"], [skill, experiencePerHour]);
-        experienceRow.firstElementChild.setAttribute("data-i18n", "leaderboardCategoryNames." + skillKey);
+        let experienceRow = createRow(["col-6", "col-6 text-end"], ["", experiencePerHour]);
+        renderSkillSource(experienceRow.firstElementChild, skillKey, skill);
         newChildren.push(experienceRow);
     });
 

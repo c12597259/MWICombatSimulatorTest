@@ -395,3 +395,22 @@ test('all combat monsters have matching entries in combat-monster-icons.json and
         assert.ok(spriteIds.has(iconName), `Missing monster symbol in SVG sprite: ${iconName}`);
     }
 });
+
+test('all combat weapons and combat skills have matching SVG sprite symbols', async () => {
+    const itemMap = JSON.parse(await readFile(new URL('../src/combatsimulator/data/itemDetailMap.json', import.meta.url), 'utf8'));
+    const dropIconIds = new Set(JSON.parse(await readFile(new URL('../src/assets/drop-item-icons.json', import.meta.url), 'utf8')));
+    const dropSprite = await readFile(new URL('../src/assets/drop-items.svg', import.meta.url), 'utf8');
+    const dropSpriteIds = new Set([...dropSprite.matchAll(/<symbol[^>]*\bid="([^"]+)"/g)].map(match => match[1]));
+    for (const [hrid, item] of Object.entries(itemMap)) {
+        const type = item.equipmentDetail?.type;
+        if (type !== '/equipment_types/main_hand' && type !== '/equipment_types/two_hand') continue;
+        const iconName = hrid.split('/').pop();
+        assert.ok(dropIconIds.has(iconName), `Missing weapon icon ID in JSON: ${iconName}`);
+        assert.ok(dropSpriteIds.has(iconName), `Missing weapon symbol in drop-items.svg: ${iconName}`);
+    }
+    const skillSprite = await readFile(new URL('../src/assets/skills.svg', import.meta.url), 'utf8');
+    const skillIds = new Set([...skillSprite.matchAll(/<symbol[^>]*\bid="([^"]+)"/g)].map(match => match[1]));
+    for (const skill of ['stamina', 'intelligence', 'attack', 'melee', 'defense', 'ranged', 'magic']) {
+        assert.ok(skillIds.has(skill), `Missing combat skill symbol in skills.svg: ${skill}`);
+    }
+});
