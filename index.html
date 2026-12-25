@@ -510,6 +510,96 @@
         body.dark-mode #playerTab .player-tab-drag-handle {
             color: #c8c8c8;
         }
+
+        .outlined-box {
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 10px 12px;
+        }
+        body.dark-mode .outlined-box {
+            border-color: #555;
+        }
+
+        /* Player tab build score badge (MWITools screenshot style) */
+        #playerTab .nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .player-score-badge {
+            display: inline-block;
+            background-color: #fff3cd;
+            color: #d98200;
+            border: 1px solid #ffe08a;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 0.85em;
+            font-weight: 700;
+            line-height: 1.3;
+            font-variant-numeric: tabular-nums;
+            user-select: none;
+        }
+        body.dark-mode .player-score-badge {
+            background-color: rgba(245, 184, 46, 0.18);
+            color: #f5b82e;
+            border-color: rgba(245, 184, 46, 0.45);
+        }
+
+        /* Dark summary banner under player tabs */
+        #buildScoreBanner {
+            background-color: #464e56;
+            color: #cfd6de;
+            border-radius: 8px;
+            padding: 10px 18px;
+            margin-top: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 14px;
+            font-size: 0.95rem;
+            font-variant-numeric: tabular-nums;
+        }
+        #buildScoreBanner .build-score-item {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+        #buildScoreBanner .build-score-value {
+            color: #f5b82e;
+            font-weight: 700;
+            font-size: 1.05rem;
+        }
+        #buildScoreBanner .build-score-total .build-score-value {
+            font-size: 1.28rem;
+        }
+        body.dark-mode #buttonPartyTriggerOptimizer.btn-outline-secondary {
+            color: #e0e0e0;
+            border-color: #90949a;
+        }
+        body.dark-mode #buttonPartyTriggerOptimizer.btn-outline-secondary:hover {
+            background-color: #555b62;
+            color: #fff;
+        }
+        body.dark-mode #buttonJigsOptimizer.btn-outline-info {
+            color: #7ee2f5;
+            border-color: #5bc0de;
+        }
+        .profit-summary-card {
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-top: 10px;
+            margin-bottom: 6px;
+            background-color: rgba(0, 0, 0, 0.02);
+        }
+        body.dark-mode .profit-summary-card {
+            border-color: #555;
+            background-color: rgba(255, 255, 255, 0.04);
+        }
+        body.dark-mode #expensesTable,
+        body.dark-mode #noRngRevenueTable {
+            color: #f0f0f0;
+        }
     </style>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -552,6 +642,29 @@
                 <label class="form-check-label" for="saveSimulationResultsToggle" data-i18n="common:simulationHistory.saveResults">保存模拟结果</label>
             </div>
         </div>
+        </div>
+        <div id="buildScoreBanner" class="d-none" role="status" aria-live="polite">
+            <span class="build-score-item build-score-total">
+                <span id="buildScorePlayerName"></span>
+                <span>战力打造分:</span>
+                <span id="buildScoreTotal" class="build-score-value">0</span>
+            </span>
+            <span class="build-score-item">
+                <span>房子分:</span>
+                <span id="buildScoreHouse" class="build-score-value">0</span>
+            </span>
+            <span class="build-score-item">
+                <span>技能分:</span>
+                <span id="buildScoreAbility" class="build-score-value">0</span>
+            </span>
+            <span class="build-score-item">
+                <span>装备分:</span>
+                <span id="buildScoreEquipment" class="build-score-value">0</span>
+            </span>
+            <span class="build-score-item">
+                <span>战斗神龛分:</span>
+                <span id="buildScoreShrine" class="build-score-value">—</span>
+            </span>
         </div>
         <div class="row pt-3">
             <div class="col-md-5">
@@ -898,6 +1011,36 @@
                             </div>
                         </div>
                         <div class="row pt-3">
+                            <div class="col-12 mb-2">
+                                <b data-i18n="common:priceSettings.title">Price Settings</b>
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label for="selectPrices_consumables" class="form-label small mb-1" data-i18n="common:priceSettings.consumablePrices">Consumable Prices</label>
+                                <select id="selectPrices_consumables" class="form-select form-select-sm">
+                                    <option value="ask" selected data-i18n="marketplacePanel.bestAskPrice">Ask (SO)</option>
+                                    <option value="bid" data-i18n="marketplacePanel.bestBidPrice">Bid (BO)</option>
+                                </select>
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label for="selectPrices_drops" class="form-label small mb-1" data-i18n="common:priceSettings.dropPrices">Drop Prices</label>
+                                <select id="selectPrices_drops" class="form-select form-select-sm">
+                                    <option value="bid" selected data-i18n="marketplacePanel.bestBidPrice">Bid (BO)</option>
+                                    <option value="ask" data-i18n="marketplacePanel.bestAskPrice">Ask (SO)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-auto mb-1">
+                                <button id="buttonGetPrices" class="btn btn-primary btn-sm" type="button" data-i18n="common:getPrices">
+                                    Get Prices
+                                </button>
+                            </div>
+                            <div class="col-md-auto mb-1">
+                                <button id="buttonEditPrices" class="btn btn-primary btn-sm" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#editPricesModal" data-i18n="common:editPrices">
+                                    Edit Prices
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row pt-3">
                             <div class="col-md-auto">
                                 <button id="buttonPatchNotes" class="btn btn-primary" type="button"
                                     data-bs-toggle="modal" data-bs-target="#patchNotesModal" data-i18n="common:patchNotes">
@@ -1090,7 +1233,36 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="row mb-2 pt-3">
+                        <div class="row mb-2 pt-3 g-2">
+                            <div class="col-md-auto">
+                                <button id="buttonMwitoolsImport" class="btn btn-warning" type="button"
+                                    data-i18n="common:controls.mwitoolsImport">
+                                    插件导入
+                                </button>
+                            </div>
+                            <div class="col-md-auto">
+                                <button id="buttonTalismanOptimizer" class="btn btn-success" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#talismanOptimizerModal"
+                                    data-i18n="common:controls.talismanOptimizer">
+                                    符石模拟
+                                </button>
+                            </div>
+                            <div class="col-md-auto">
+                                <button id="buttonPartyTriggerOptimizer" class="btn btn-outline-secondary" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#partyTriggerOptimizerModal"
+                                    data-i18n="common:controls.partyTriggerOptimizer">
+                                    Trigger优化
+                                </button>
+                            </div>
+                            <div class="col-md-auto">
+                                <button id="buttonJigsOptimizer" class="btn btn-outline-info" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#jigsOptimizerModal"
+                                    data-i18n="common:controls.jigsOptimizer">
+                                    JIGS优化
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row mb-2 pt-2">
                             <div class="col-md-auto">
                                 <button id="buttonShowAllSimData" class="btn btn-primary" type="button"
                                     data-bs-toggle="modal" data-bs-target="#allSimsModal" style="display: none;" data-i18n="common:allZonesData">
@@ -1504,6 +1676,18 @@
                                 <div id="simulationResultDamageTakenDetails"></div>
                             </div>
                         </div>
+                        <div class="profit-summary-card" id="profitSummaryCard">
+                            <div class="row g-1 small">
+                                <div class="col-6"><b><span data-i18n="common:noRNGRevenue">No RNG Revenue</span>:</b> <span id="noRngRevenuePreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:dailyNoRNGRevenue">期望日利 (24h)</span>:</b> <span id="dailyNoRngRevenuePreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:expense">Expenses</span>:</b> <span id="expensesPreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:dailyExpenses">吃喝消耗 (24h)</span>:</b> <span id="dailyExpensesPreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:noRNGProfit">No RNG Profit</span>:</b> <span id="noRngProfitPreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:dailyNoRNGProfit">期望利润 (24h)</span>:</b> <span id="dailyNoRngProfitPreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:afterTaxNoRNGProfit">税后期望利润</span>:</b> <span id="noRngAfterTaxProfitPreview">-</span></div>
+                                <div class="col-6"><b><span data-i18n="common:dailyAfterTaxNoRNGProfit">税后期望日利 (24h)</span>:</b> <span id="dailyNoRngAfterTaxProfitPreview">-</span></div>
+                            </div>
+                        </div>
                         <div class="row pt-2">
                             <b data-i18n="common:expectedDropsTotal">Expected Drops (Total)</b>
                         </div>
@@ -1819,6 +2003,29 @@
                                     <input type="number" id="inputSimulationTime" class="form-control" value="100"
                                         min="1" max="2500" required />
                                     <span class="input-group-text" data-i18n="settingsPanel.hours">hours</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mb-1">
+                            <label for="inputSimulationRuns" class="col-md-3 col-form-label" data-i18n="common:controls.simulationRuns">模拟次数</label>
+                            <div class="col-md">
+                                <div class="input-group">
+                                    <input type="number" id="inputSimulationRuns" class="form-control" value="1"
+                                        min="1" max="500" step="1" required />
+                                    <span class="input-group-text" data-i18n="common:controls.runsUnit">次</span>
+                                </div>
+                                <div id="simulationTotalDurationHint" class="form-text mt-1 d-none"></div>
+                            </div>
+                        </div>
+                        <div class="row mb-1">
+                            <label for="inputSimulationSeed" class="col-md-3 col-form-label" data-i18n="common:controls.fixedSeed">固定种子</label>
+                            <div class="col-md">
+                                <div class="input-group">
+                                    <div class="input-group-text">
+                                        <input class="form-check-input mt-0" type="checkbox" id="fixedSeedToggle" checked aria-label="Fixed seed" />
+                                    </div>
+                                    <input type="number" id="inputSimulationSeed" class="form-control" value="2026"
+                                        min="0" max="4294967295" step="1" />
                                 </div>
                             </div>
                         </div>
@@ -2643,6 +2850,392 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
                         data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="editPricesModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="common:editPrices">Edit Prices</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <h6><span data-i18n="common:expense">Expenses</span>: <span id="expensesSpan">0</span></h6>
+                        <table id="expensesTable" class="table table-sm table-bordered profit-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="marketplacePanel.item">Item</th>
+                                    <th class="text-end" data-i18n="marketplacePanel.price">Price</th>
+                                    <th class="text-end" data-i18n="common:amount">Amount</th>
+                                    <th class="text-end" data-i18n="common:total">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h6>
+                            <span data-i18n="common:noRNGRevenue">No RNG Revenue</span>: <span id="noRngRevenueSpan">0</span>
+                            · <span data-i18n="common:noRNGProfit">Profit</span>: <span id="noRngProfitSpan">0</span>
+                            · <span data-i18n="common:afterTaxNoRNGProfit">税后期望利润</span>: <span id="noRngAfterTaxProfitSpan">0</span>
+                        </h6>
+                        <table id="noRngRevenueTable" class="table table-sm table-bordered profit-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="marketplacePanel.item">Item</th>
+                                    <th class="text-end" data-i18n="marketplacePanel.price">Price</th>
+                                    <th class="text-end" data-i18n="common:amount">Amount</th>
+                                    <th class="text-end" data-i18n="common:total">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="mwitoolsImportModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">从 MWITools / 插件导入当前数据</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="mwitoolsBridgeStatus" class="alert alert-secondary py-2 small">检测桥接脚本中…</div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" id="buttonMwitoolsBridgePull" class="btn btn-success btn-sm d-none">一键从桥接脚本导入</button>
+                        <button type="button" id="buttonMwitoolsPasteClipboard" class="btn btn-primary btn-sm">从剪贴板读取并导入</button>
+                        <a href="userscripts/mwi-sim-bridge.user.js" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">安装配套桥接油猴脚本</a>
+                    </div>
+                    <label for="mwitoolsBridgeTextarea" class="form-label small mb-1">或直接粘贴单人 / 组队 JSON：</label>
+                    <textarea id="mwitoolsBridgeTextarea" class="form-control form-control-sm font-monospace" rows="6" placeholder='{"1":"...","2":"..."}'></textarea>
+                    <div class="form-text mt-2">
+                        如使用原版 <strong>MWITools</strong>，也可在油猴脚本设置的用户匹配中添加本模拟器地址（如 <code>http://localhost:9000/*</code>），页面会自动兼容 MWITools 原生注入按钮。
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="buttonMwitoolsApplyJson" class="btn btn-primary btn-sm">导入上述 JSON</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="talismanOptimizerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="common:talismanOptimizer.title">符石组合自动测算</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div class="outlined-box mb-3">
+                            <div class="row g-2 align-items-center small">
+                                <div class="col-md-3"><span class="text-muted" data-i18n="common:talismanOptimizer.targetPlayer">优化对象</span>:<strong id="talismanOptTargetPlayer" class="ms-1">-</strong></div>
+                                <div class="col-md-3"><span class="text-muted" data-i18n="common:talismanOptimizer.currentZone">当前区域</span>:<strong id="talismanOptCurrentZone" class="ms-1">-</strong></div>
+                                <div class="col-md-3"><span class="text-muted" data-i18n="common:talismanOptimizer.belt">当前腰带</span>:<strong id="talismanOptBeltName" class="ms-1">-</strong></div>
+                                <div class="col-md-3"><span class="text-muted" data-i18n="common:talismanOptimizer.slotsAndPower">槽位 / 威力</span>:<strong id="talismanOptSlotsPower" class="ms-1">-</strong></div>
+                            </div>
+                        </div>
+                        <div id="talismanOptNoBeltAlert" class="alert alert-warning d-none py-2 mb-3" data-i18n="common:talismanOptimizer.noBeltWarning">当前角色未装备腰带（解锁槽位为 0），请先为角色装备腰带后再进行测算。</div>
+                        <div id="talismanOptNoticeAlert" class="alert alert-success d-none py-2 mb-3"></div>
+                        <div class="outlined-box mb-3">
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="col-md-3">
+                                    <label for="talismanOptSortMetric" class="form-label small mb-1" data-i18n="common:talismanOptimizer.sortMetric">排序指标</label>
+                                    <select id="talismanOptSortMetric" class="form-select form-select-sm">
+                                        <option value="dps" data-i18n="common:talismanOptimizer.metricDps">DPS（总秒伤）</option>
+                                        <option value="eph" data-i18n="common:talismanOptimizer.metricEph">EPH（每小时总经验）</option>
+                                        <option value="kph" data-i18n="common:talismanOptimizer.metricKph">KPH（每小时击杀数）</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="talismanOptGrade" class="form-label small mb-1" data-i18n="common:talismanOptimizer.grade">词条等级</label>
+                                    <select id="talismanOptGrade" class="form-select form-select-sm">
+                                        <option value="1">G1</option><option value="2">G2</option><option value="3">G3</option>
+                                        <option value="4">G4</option><option value="5">G5</option><option value="6" selected>G6</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="talismanOptDurationHours" class="form-label small mb-1" data-i18n="common:talismanOptimizer.durationHours">单次模拟时长</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" id="talismanOptDurationHours" class="form-control" value="12" min="1" max="200" />
+                                        <span class="input-group-text" data-i18n="common:talismanOptimizer.hoursUnit">小时</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="talismanOptSeed" class="form-label small mb-1" data-i18n="common:talismanOptimizer.seed">固定随机种子</label>
+                                    <input type="number" id="talismanOptSeed" class="form-control form-control-sm" value="20261206" min="0" max="4294967295" />
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-center pt-1">
+                                <div class="col-12">
+                                    <label class="form-label small mb-1 me-3 fw-bold" data-i18n="common:talismanOptimizer.searchMode">搜索模式</label>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="talismanOptSearchMode" id="talismanOptModeFast" value="fast" checked />
+                                        <label class="form-check-label small" for="talismanOptModeFast" data-i18n="common:talismanOptimizer.modeFast">快速模式（推荐）— 单词条边际排行 + 自动拼装 Top 组合</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="talismanOptSearchMode" id="talismanOptModeExact" value="exact" />
+                                        <label class="form-check-label small" for="talismanOptModeExact" data-i18n="common:talismanOptimizer.modeExact">精确模式 — 候选词条组合遍历</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="talismanOptExactOptions" class="row g-2 align-items-center mt-1 pt-2 border-top d-none">
+                                <div class="col-md-4">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" id="talismanOptAllowNormalRepeat" checked />
+                                        <label class="form-check-label small" for="talismanOptAllowNormalRepeat" data-i18n="common:talismanOptimizer.allowNormalRepeat">允许跨槽重复普通词条</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text" data-i18n="common:talismanOptimizer.maxCombosLimit">最大组合数上限</span>
+                                        <input type="number" id="talismanOptMaxCombos" class="form-control" value="300" min="1" max="5000" />
+                                    </div>
+                                </div>
+                                <div class="col-md-4 small"><span class="text-muted" data-i18n="common:talismanOptimizer.estimatedCombos">预计组合数</span>:<strong id="talismanOptEstimatedCombos" class="ms-1">0</strong></div>
+                            </div>
+                        </div>
+                        <div class="outlined-box mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <strong class="small" data-i18n="common:talismanOptimizer.candidatePool">候选战斗词条</strong>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" id="talismanOptBtnRecommend" class="btn btn-sm btn-outline-primary" data-i18n="common:talismanOptimizer.btnRecommendStyle">仅推荐进攻+Special（按当前武器流派自动筛）</button>
+                                    <button type="button" id="talismanOptBtnSelectOffense" class="btn btn-sm btn-outline-secondary" data-i18n="common:talismanOptimizer.btnSelectOffenseSpecial">全选进攻+Special</button>
+                                    <button type="button" id="talismanOptBtnClear" class="btn btn-sm btn-outline-secondary" data-i18n="common:talismanOptimizer.btnClear">清空</button>
+                                </div>
+                            </div>
+                            <div id="talismanOptModifierPool" class="row g-2"></div>
+                        </div>
+                        <div class="row g-2 align-items-center mb-3">
+                            <div class="col-md-auto d-flex gap-2">
+                                <button type="button" id="talismanOptBtnStart" class="btn btn-success btn-sm" data-i18n="common:talismanOptimizer.btnStart">开始测算</button>
+                                <button type="button" id="talismanOptBtnStop" class="btn btn-danger btn-sm d-none" data-i18n="common:talismanOptimizer.btnStop">中止测算</button>
+                            </div>
+                            <div class="col">
+                                <div class="progress" style="height: 22px;"><div id="talismanOptProgressBar" class="progress-bar" role="progressbar" style="width: 0%;">0 / 0</div></div>
+                            </div>
+                            <div class="col-md-auto small text-muted" id="talismanOptStatusText"></div>
+                        </div>
+                        <div id="talismanOptMarginalBox" class="outlined-box mb-3 d-none">
+                            <div class="small fw-bold mb-2" data-i18n="common:talismanOptimizer.marginalTitle">单词条边际增益（相对无符石基线）</div>
+                            <div id="talismanOptMarginalList" class="d-flex flex-wrap gap-2 small"></div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover optimizer-table align-middle mb-0" id="talismanOptResultsTable">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center" style="width: 64px;" data-i18n="common:talismanOptimizer.colRank">排名</th>
+                                        <th data-i18n="common:talismanOptimizer.colCombo">符石组合（按槽位列出词条与等级）</th>
+                                        <th class="text-end" style="width: 150px;" data-i18n="common:talismanOptimizer.colDps">DPS（相对基线 Δ%）</th>
+                                        <th class="text-end" style="width: 160px;" data-i18n="common:talismanOptimizer.colEph">EPH（相对基线 Δ%）</th>
+                                        <th class="text-end" style="width: 90px;" data-i18n="common:talismanOptimizer.colKph">KPH</th>
+                                        <th class="text-end" style="width: 85px;" data-i18n="common:talismanOptimizer.colDeaths">死亡/h</th>
+                                        <th class="text-center" style="width: 110px;" data-i18n="common:talismanOptimizer.colAction">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="talismanOptResultsBody">
+                                    <tr><td colspan="7" class="text-center text-muted py-3" data-i18n="common:talismanOptimizer.emptyPlaceholder">配置参数并点击「开始测算」以查看符石组合排行榜。</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="partyTriggerOptimizerModal" tabindex="-1" aria-hidden="true">
+        <!-- #region Party Trigger Optimizer Placeholder Modal -->
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="common:partyTriggerOptimizer.title">队伍 Trigger 组合优化</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div class="alert alert-info py-2 mb-3 small" data-i18n="common:partyTriggerOptimizer.banner">
+                            基于当前快照评估原配置与候选阈值；搜索期间只修改副本，不写入存档，直到点击「应用候选」。
+                        </div>
+                        <div id="partyTriggerOptNotice" class="alert alert-success py-2 mb-3 small d-none"></div>
+                        <div id="partyTriggerOptIssues" class="alert alert-warning py-2 mb-3 small d-none"></div>
+
+                        <!-- 队伍成员概览（只读同步） -->
+                        <div class="outlined-box mb-3">
+                            <div class="small fw-bold mb-2" data-i18n="common:partyTriggerOptimizer.partySection">
+                                当前队伍成员（只读同步）
+                            </div>
+                            <div id="partyTriggerOptMembersList" class="row g-2"></div>
+                        </div>
+
+                        <!-- Trigger search scope -->
+                        <div class="outlined-box mb-3">
+                            <div class="small fw-bold mb-2" data-i18n="common:partyTriggerOptimizer.configSection">搜索范围与可调 Trigger 条件</div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-3">
+                                    <label for="partyTriggerOptDurationHours" class="form-label small mb-1" data-i18n="common:partyTriggerOptimizer.duration">单次模拟时长</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" id="partyTriggerOptDurationHours" class="form-control" value="12" min="1" max="200" />
+                                        <span class="input-group-text" data-i18n="common:talismanOptimizer.hoursUnit">小时</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="partyTriggerOptBudgetMinutes" class="form-label small mb-1" data-i18n="common:partyTriggerOptimizer.budget">时间预算（分钟）</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" id="partyTriggerOptBudgetMinutes" class="form-control" value="3" min="0.5" max="120" step="0.5" />
+                                        <span class="input-group-text" data-i18n="common:partyTriggerOptimizer.minutesUnit">分钟</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <label for="partyTriggerOptSeed" class="form-label small mb-1" data-i18n="common:partyTriggerOptimizer.seed">固定随机种子</label>
+                                    <input type="number" id="partyTriggerOptSeed" class="form-control form-control-sm" value="7" min="0" max="4294967295" step="1" />
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-label small mb-1" data-i18n="common:partyTriggerOptimizer.engineInfo">引擎 / 服务器</div>
+                                    <div id="partyTriggerOptEngineInfo" class="small text-muted pt-1"></div>
+                                </div>
+                            </div>
+                            <div id="partyTriggerOptRosterLine" class="small mb-2"></div>
+                            <div class="form-check form-check-inline small mb-1">
+                                <input class="form-check-input" type="checkbox" id="partyTriggerOptDualRound" />
+                                <label class="form-check-label" for="partyTriggerOptDualRound" data-i18n="common:partyTriggerOptimizer.dualRoundLabel">30-minute dual-round comparison (split search budget into two independent streams)</label>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold" data-i18n="common:partyTriggerOptimizer.variablesHeader">可调 current_hp Trigger 条件</span>
+                                <span class="small text-muted" data-i18n="common:partyTriggerOptimizer.phase2Note">阶段 2：单坐标网格枚举，仅作展示与流程验证。</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered optimizer-table align-middle mb-0" id="partyTriggerOptVariablesTable">
+                                    <thead>
+                                        <tr class="small">
+                                            <th class="text-center" style="width: 46px;" data-i18n="common:partyTriggerOptimizer.colInclude">参与</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colPlayer">玩家</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colTargetAbility">技能槽 / 技能</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colTarget">目标</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colCondition">Trigger 条件</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colComparator">比较符</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colOriginal">原值</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colGrid">候选网格</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colBounds">允许范围</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="partyTriggerOptRulesBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- Status / compare / results -->
+                        <div class="outlined-box mb-2">
+                            <div class="small fw-bold mb-2" data-i18n="common:partyTriggerOptimizer.statusSection">运行状态</div>
+                            <div class="row g-2 small">
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusPhase">阶段：</span><span id="partyTriggerOptPhase">--</span></div>
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusRemaining">剩余墙钟：</span><span id="partyTriggerOptRemaining">--</span></div>
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusEngine">实际引擎/服：</span><span id="partyTriggerOptActualEngine">--</span></div>
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusCandidates">有效候选数：</span><span id="partyTriggerOptValidCandidates">0</span></div>
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusTotalCandidates">待评估总数：</span><span id="partyTriggerOptTotalCandidates">0</span></div>
+                                <div class="col-md-4"><span class="text-muted" data-i18n="common:partyTriggerOptimizer.statusSimHours">完成仿真小时：</span><span id="partyTriggerOptSimHours">0.00</span></div>
+                            </div>
+                            <div class="progress mt-2" style="height: 6px;">
+                                <div id="partyTriggerOptProgressBar" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="outlined-box mb-2">
+                            <div class="small fw-bold mb-2" data-i18n="common:partyTriggerOptimizer.compareSection">前后对比</div>
+                            <div id="partyTriggerOptCompare" class="small text-muted">--</div>
+                        </div>
+
+                        <div class="outlined-box mb-2 d-none" id="partyTriggerOptChangesBox">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
+                                <span class="small fw-bold" data-i18n="common:partyTriggerOptimizer.changesSection">勾选技能 Trigger 变化明细</span>
+                                <span id="partyTriggerOptChangesSummary" class="small text-muted"></span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered optimizer-table align-middle mb-0" id="partyTriggerOptChangesTable">
+                                    <thead>
+                                        <tr class="small">
+                                            <th class="text-center" style="width: 40px;">#</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colPlayer">玩家</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colTargetAbility">技能槽 / 技能</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colCondition">条件</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colOriginal">原值</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colOptimized">优化后</th>
+                                            <th class="text-center" data-i18n="common:partyTriggerOptimizer.colDelta">变化</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="partyTriggerOptChangesBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="outlined-box mb-2">
+                            <div class="small fw-bold mb-2" data-i18n="common:partyTriggerOptimizer.resultsSection">评估结果</div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered optimizer-table align-middle mb-0" id="partyTriggerOptResultsTable">
+                                    <thead>
+                                        <tr class="small">
+                                            <th class="text-center" style="width: 60px;" data-i18n="common:talismanOptimizer.colRank">排名</th>
+                                            <th data-i18n="common:partyTriggerOptimizer.colSummary">Trigger 方案摘要</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colPartyDps">团队 DPS</th>
+                                            <th class="text-end">EPH</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colDungeonAvg">地牢均时(分)</th>
+                                            <th class="text-end" data-i18n="common:partyTriggerOptimizer.colDeathsPerHour">死亡/h</th>
+                                            <th class="text-center" data-i18n="common:partyTriggerOptimizer.colStatus">状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="partyTriggerOptResultsBody">
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted py-3 small" data-i18n="common:partyTriggerOptimizer.tablePlaceholder">--</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div id="partyTriggerOptExportBox" class="mt-2 d-none">
+                            <textarea id="partyTriggerOptExportTextarea" class="form-control form-control-sm" rows="5" readonly></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button type="button" id="partyTriggerOptBtnStart" class="btn btn-primary btn-sm" data-i18n="common:partyTriggerOptimizer.btnStart">开始评估</button>
+                        <button type="button" id="partyTriggerOptBtnCancel" class="btn btn-outline-danger btn-sm d-none" data-i18n="common:partyTriggerOptimizer.btnCancel">取消</button>
+                        <button type="button" id="partyTriggerOptBtnApply" class="btn btn-outline-primary btn-sm d-none" data-i18n="common:partyTriggerOptimizer.btnApply">直接导入队伍</button>
+                        <button type="button" id="partyTriggerOptBtnExportChanges" class="btn btn-success btn-sm d-none" data-i18n="common:partyTriggerOptimizer.btnExportChanges">导出变化文件</button>
+                        <button type="button" id="partyTriggerOptBtnUndo" class="btn btn-outline-secondary btn-sm d-none" data-i18n="common:partyTriggerOptimizer.btnUndo">撤销应用</button>
+                        <button type="button" id="partyTriggerOptBtnClearSaved" class="btn btn-outline-secondary btn-sm d-none" data-i18n="common:partyTriggerOptimizer.btnClearSaved">清除记录</button>
+                        <button type="button" id="partyTriggerOptBtnExportSnapshot" class="btn btn-outline-success btn-sm" data-i18n="common:partyTriggerOptimizer.btnExportSnapshot">导出快照 JSON</button>
+                        <span id="partyTriggerOptFooterStatus" class="small d-none"></span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
+                </div>
+            </div>
+        </div>
+        <!-- #endregion -->
+    </div>
+    <div class="modal fade" id="jigsOptimizerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="common:jigsOptimizer.title">JIGS 优化（预留入口）</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0 small text-muted" data-i18n="common:jigsOptimizer.desc">JIGS（升级性价比批量模拟）为独立油猴插件，此入口已预留，待基础框架稳定后接入集成。</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" data-i18n="common:controls.close">Close</button>
                 </div>
             </div>
         </div>

@@ -2,7 +2,17 @@ import { resolveCombatZoneHrid } from './combatsimulator/combatRules.js';
 import { getAbilityDescription } from "./abilityEffectsText.js";
 import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
-import { normalizeTalismans } from "./talismans.js";
+import { normalizeTalismans, talismanBeltDetails } from "./talismans.js";
+import { fetchPrices, hydrateCachedPrices, getMarketStatus, onPricesUpdated } from "./marketPrices.js";
+import { updateProfitDisplay } from "./profitDisplay.js";
+import { createBuildScoreView, getCleanPlayerTabName } from "./buildScoreView.js";
+import { initMwitoolsImportBridge } from "./mwitoolsImportBridge.js";
+import { initTalismanOptimizer } from "./talismanOptimizer.js";
+import { initPartyTriggerOptimizer } from "./partyTriggerPlaceholder.js";
+import { normalizeSimulationRequest } from "./rustSimulationInput.js";
+import { buildPartyFingerprint } from "./triggerOptimizerCore.js";
+import { mergeSimResults, resolveRunSeeds, normalizeRunCount } from "./multiRunSim.js";
+import { getSimulationWorkerCount } from "./simulationWorkerPool.js";
 import { TEST_SERVER_STORAGE_KEY, isTestServerMode } from "./combatsimulator/combatRules.js";
 import { calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity } from "./expectedDrops.js";
 import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
@@ -162,17 +172,62 @@ function updateRefinementButtons() {
 const ONE_SECOND = 1e9;
 const ONE_HOUR = 60 * 60 * ONE_SECOND;
 
+const createRustWorker = () => new Worker(new URL("rust-worker.js", window.location.href));
+
 let buttonStartSimulation = document.getElementById("buttonStartSimulation");
 let buttonStopSimulation = document.getElementById("buttonStopSimulation");
 let progressbar = document.getElementById("simulationProgressBar");
 let simStartTime = 0;
-let worker = new Worker(new URL("rustWorker.js", import.meta.url));
+let worker = createRustWorker();
 let multiWorker = new Worker(new URL("multiWorker.js", import.meta.url));
 let workerPool = [];
 
 
 let player = new Player();
 let talismanPanel = null;
+let buildScoreView = null;
+let isHydratingSimulationPlayers = false;
+let activeMultiRunCancel = null;
+const workerReadyPromises = new WeakMap();
+
+function waitForWorkerReady(targetWorker) {
+    if (!workerReadyPromises.has(targetWorker)) {
+        const readyPromise = new Promise((resolve, reject) => {
+            const onMessage = ({ data }) => {
+                if (data?.type === "worker_ready") {
+                    cleanup();
+                    resolve();
+                }
+            };
+            const onError = (err) => {
+                cleanup();
+                reject(err?.message ? new Error(err.message) : err);
+            };
+            const cleanup = () => {
+                targetWorker.removeEventListener("message", onMessage);
+                targetWorker.removeEventListener("error", onError);
+            };
+            targetWorker.addEventListener("message", onMessage);
+            targetWorker.addEventListener("error", onError);
+        });
+        workerReadyPromises.set(targetWorker, readyPromise);
+    }
+    return workerReadyPromises.get(targetWorker);
+}
+
+waitForWorkerReady(worker).catch(() => {});
+
+function postWhenWorkerReady(targetWorker, message, onError) {
+    waitForWorkerReady(targetWorker)
+        .then(() => {
+            try {
+                targetWorker.postMessage(message);
+            } catch (err) {
+                onError?.(err);
+            }
+        })
+        .catch((err) => onError?.(err));
+}
 let selectedPlayers = [];
 let food = [null, null, null];
 let drinks = [null, null, null];
@@ -1467,7 +1522,7 @@ function captureCombatProfileTeam() {
     savePreviousPlayer(currentPlayerTabId);
     return {
         players: { ...playerDataMap },
-        names: Object.fromEntries([1, 2, 3, 4, 5].map(slot => [slot, document.getElementById(`player${slot}-tab`).textContent])),
+        names: Object.fromEntries([1, 2, 3, 4, 5].map(slot => [slot, getCleanPlayerTabName(slot)])),
         selected: [...document.querySelectorAll(".player-checkbox:checked")].map(input => input.id),
         active: currentPlayerTabId,
     };
@@ -1503,6 +1558,7 @@ function restoreCombatProfileTeam(draft) {
     document.querySelectorAll(".player-checkbox").forEach(input => input.checked = draft.selected?.includes(input.id) === true);
     bootstrap.Tab.getOrCreateInstance(document.getElementById(`player${currentPlayerTabId}-tab`)).show();
     updateState(); updateUI();
+    buildScoreView?.refreshAll();
 }
 
 function refreshCombatProfileOptions() {
@@ -1981,6 +2037,10 @@ function showSimulationResult(simResult) {
     showDamageDone(simResult, playerToDisplay);
     showDamageTaken(simResult, playerToDisplay);
     renderWipeEvents(simResult);
+    updateProfitDisplay(simResult, playerToDisplay, {
+        getItemName: getSimulationHistoryItemName,
+        getPerDayLabel: () => i18next.t("common:perDay"),
+    });
     
     // 显示战斗图表
     if (document.getElementById('hpMpVisualizationToggle').checked) {
@@ -2502,7 +2562,7 @@ function captureSimulationHistoryContext(selectedPlayerNumbers) {
     const snapshotPlayerNames = {};
     const players = selectedPlayers.map((playerNumber) => {
         const playerKey = `player${playerNumber}`;
-        const tabName = document.getElementById(`${playerKey}-tab`)?.textContent?.trim();
+        const tabName = getCleanPlayerTabName(playerKey);
         const serializedPlayerData = playerDataMap[playerNumber];
         const parsedPlayerData = JSON.parse(serializedPlayerData);
         if (!parsedPlayerData || typeof parsedPlayerData !== "object" || !parsedPlayerData.player) {
@@ -2805,7 +2865,7 @@ function getICTimeExportRecords() {
 function updateICTimeExportControls() {
     const records = getICTimeExportRecords();
     const select = document.getElementById('selectICTimeCharacter');
-    const previous = select.value || document.getElementById(`player${currentPlayerTabId}-tab`)?.textContent.trim();
+    const previous = select.value || getCleanPlayerTabName(currentPlayerTabId);
     const names = [...new Set(records.flatMap(record => (record.players ?? []).map(ictimeCharacterName)))].filter(Boolean).sort();
     select.replaceChildren(...names.map(name => new Option(name, name)));
     if (names.includes(previous)) select.value = previous;
@@ -3797,6 +3857,7 @@ async function importSimulationHistoryTeam(record) {
         );
         document.getElementById(`player${slot}-tab`).textContent = playerName || `Player ${slot}`;
     }
+    buildScoreView?.refreshAll();
 
     restoreFixedPlayerSlotOrder();
     const firstSlot = selectedSlots[0];
@@ -5635,7 +5696,7 @@ function getSimulationPlayerKeys(simResult, fallbackPlayerKey) {
 
 function getSimulationPlayerDisplayName(playerKey) {
     const slot = String(playerKey).replace(/^player/, "");
-    const tabName = document.getElementById(`${playerKey}-tab`)?.textContent?.trim();
+    const tabName = getCleanPlayerTabName(playerKey);
     if (tabName) return tabName;
     try {
         const parsed = JSON.parse(playerDataMap[slot] || "null");
@@ -6117,8 +6178,7 @@ function showExperienceGained(simResult, playerToDisplay) {
     experienceLevelCalculatorContext = {
         playerNumber,
         playerState: JSON.parse(lastSimulationExperienceSnapshot[playerNumber] || playerDataMap[playerNumber] || "{}"),
-        playerName: document.getElementById(`${playerToDisplay}-tab`)?.textContent?.trim()
-            || `Player ${playerNumber}`,
+        playerName: getCleanPlayerTabName(playerToDisplay) || `Player ${playerNumber}`,
         rates,
     };
     document.getElementById("buttonExperienceLevelCalculator").disabled =
@@ -6656,7 +6716,7 @@ function movePlayerLoadoutsToFixedSlots(sourceOrder) {
     savePreviousPlayer(currentPlayerTabId);
     const playerLabels = Object.fromEntries(fixedSlotOrder.map((slot) => [
         slot,
-        document.getElementById(`player${slot}-tab`)?.textContent?.trim() || "",
+        getCleanPlayerTabName(slot) || "",
     ]));
     const remappedPlayerData = remapPlayerSlotValues(playerDataMap, normalizedSourceOrder);
     const remappedPlayerLabels = remapPlayerSlotValues(playerLabels, normalizedSourceOrder);
@@ -6676,6 +6736,7 @@ function movePlayerLoadoutsToFixedSlots(sourceOrder) {
     updateNextPlayer(currentPlayerTabId);
     updateState();
     updateUI();
+    buildScoreView?.refreshAll();
 }
 
 function initPlayerTabReordering() {
@@ -6864,6 +6925,7 @@ function onTabChange(event) {
     currentPlayerTabId = nextPlayerTabId;
     updateState();
     updateUI();
+    buildScoreView?.renderBanner();
     if (Object.keys(currentSimResults).length !== 0) {
         showSimulationResult(currentSimResults);
     }
@@ -6881,6 +6943,37 @@ function initSimulationControls() {
     document.getElementById("buttonConsumablesPeriod").addEventListener("click", toggleConsumablesPeriod);
     let simulationTimeInput = document.getElementById("inputSimulationTime");
     simulationTimeInput.value = 24;
+
+    const simulationRunsInput = document.getElementById("inputSimulationRuns");
+    const totalDurationHint = document.getElementById("simulationTotalDurationHint");
+    const fixedSeedToggle = document.getElementById("fixedSeedToggle");
+    const simulationSeedInput = document.getElementById("inputSimulationSeed");
+
+    const updateTotalDurationHint = () => {
+        if (!totalDurationHint) return;
+        const hours = Number(simulationTimeInput.value) || 0;
+        const runs = normalizeRunCount(simulationRunsInput?.value);
+        if (runs > 1 && hours > 0) {
+            const total = Number((hours * runs).toFixed(2));
+            totalDurationHint.textContent = i18next.language?.startsWith("zh")
+                ? `合计 ${total} 小时（${runs} 次多核并行合并）`
+                : `Total ${total} hours (${runs} runs merged in parallel)`;
+            totalDurationHint.classList.remove("d-none");
+        } else {
+            totalDurationHint.classList.add("d-none");
+        }
+    };
+    simulationTimeInput.addEventListener("input", updateTotalDurationHint);
+    simulationTimeInput.addEventListener("change", updateTotalDurationHint);
+    simulationRunsInput?.addEventListener("input", updateTotalDurationHint);
+    simulationRunsInput?.addEventListener("change", updateTotalDurationHint);
+    if (fixedSeedToggle && simulationSeedInput) {
+        simulationSeedInput.disabled = !fixedSeedToggle.checked;
+        fixedSeedToggle.addEventListener("change", () => {
+            simulationSeedInput.disabled = !fixedSeedToggle.checked;
+        });
+    }
+    updateTotalDurationHint();
 
     buttonStartSimulation.addEventListener("click", (event) => {
         let invalidElements = document.querySelectorAll(":invalid");
@@ -6919,12 +7012,17 @@ function initSimulationControls() {
     buttonStopSimulation.style.display = 'none';
     buttonStopSimulation.addEventListener("click", (event) => {
         pendingSimulationHistoryContext = null;
+        if (activeMultiRunCancel) {
+            activeMultiRunCancel();
+            activeMultiRunCancel = null;
+        }
         progressbar.style.width = "0%";
         progressbar.innerHTML = "0%";
         if (worker) {
             worker.terminate();
         }
-        worker = new Worker(new URL("rustWorker.js", import.meta.url));
+        worker = createRustWorker();
+        waitForWorkerReady(worker).catch(() => {});
 
         if (multiWorker) {
             multiWorker.terminate();
@@ -6946,47 +7044,52 @@ function startSimulation(selectedPlayers) {
     let simLabyrinthToggle = document.getElementById("simLabyrinthToggle");
 
     let playersToSim = [];
-    for (const selectedPlayer of selectedPlayers) {
-        const j = Number(selectedPlayer);
-        if (Number.isInteger(j) && j >= 1 && j <= 5) {
-            updateNextPlayer(j);
-            updateState();
-            updateUI();
-            player.hrid = "player" + j.toString();
-            if (!simLabyrinthToggle.checked) {
-                for (let i = 0; i < 3; i++) {
-                    if (food[i] && i < openingCombatDetails.combatStats.foodSlots) {
-                        let consumable = new Consumable(food[i], triggerMap[food[i]]);
-                        player.food[i] = consumable;
-                    } else {
-                        player.food[i] = null;
-                    }
+    isHydratingSimulationPlayers = true;
+    try {
+        for (const selectedPlayer of selectedPlayers) {
+            const j = Number(selectedPlayer);
+            if (Number.isInteger(j) && j >= 1 && j <= 5) {
+                updateNextPlayer(j);
+                updateState();
+                updateUI();
+                player.hrid = "player" + j.toString();
+                if (!simLabyrinthToggle.checked) {
+                    for (let i = 0; i < 3; i++) {
+                        if (food[i] && i < openingCombatDetails.combatStats.foodSlots) {
+                            let consumable = new Consumable(food[i], triggerMap[food[i]]);
+                            player.food[i] = consumable;
+                        } else {
+                            player.food[i] = null;
+                        }
 
-                    if (drinks[i] && itemDetailMap[drinks[i]] && i < openingCombatDetails.combatStats.drinkSlots) {
-                        let consumable = new Consumable(drinks[i], triggerMap[drinks[i]]);
-                        player.drinks[i] = consumable;
-                    } else {
-                        player.drinks[i] = null;
+                        if (drinks[i] && itemDetailMap[drinks[i]] && i < openingCombatDetails.combatStats.drinkSlots) {
+                            let consumable = new Consumable(drinks[i], triggerMap[drinks[i]]);
+                            player.drinks[i] = consumable;
+                        } else {
+                            player.drinks[i] = null;
+                        }
                     }
                 }
-            }
 
-            for (let i = 0; i < 5; i++) {
-                if (abilities[i] && player.intelligenceLevel >= abilitySlotsLevelRequirementList[i + 1]) {
-                    let abilityLevelInput = document.getElementById("inputAbilityLevel_" + i);
-                    let ability = new Ability(abilities[i], Number(abilityLevelInput.value), triggerMap[abilities[i]]);
-                    player.abilities[i] = ability;
-                } else {
-                    player.abilities[i] = null;
+                for (let i = 0; i < 5; i++) {
+                    if (abilities[i] && player.intelligenceLevel >= abilitySlotsLevelRequirementList[i + 1]) {
+                        let abilityLevelInput = document.getElementById("inputAbilityLevel_" + i);
+                        let ability = new Ability(abilities[i], Number(abilityLevelInput.value), triggerMap[abilities[i]]);
+                        player.abilities[i] = ability;
+                    } else {
+                        player.abilities[i] = null;
+                    }
                 }
-            }
 
-            playersToSim.push(structuredClone(player));
+                playersToSim.push(structuredClone(player));
+            }
         }
+        updateNextPlayer(currentPlayerTabId);
+        updateState();
+        updateUI();
+    } finally {
+        isHydratingSimulationPlayers = false;
     }
-    updateNextPlayer(currentPlayerTabId);
-    updateState();
-    updateUI();
 
     let maxPlayerCombatLevel = 1;
     for (let player of playersToSim) {
@@ -7041,23 +7144,172 @@ function startSimulation(selectedPlayers) {
             simZone = { zoneHrid: zoneHrid, difficultyTier: difficultyTier };
         }
 
-        let workerMessage = {
-            type: "start_simulation",
-            workerId: Math.floor(Math.random() * 1e9).toString(),
-            players: playersToSim,
-            zone: simZone,
-            labyrinth: simLabyrinth,
-            simulationTimeLimit: simulationTimeLimit,
-            extra : extra
-        };
+        const runs = normalizeRunCount(document.getElementById("inputSimulationRuns")?.value);
+        const useFixedSeed = document.getElementById("fixedSeedToggle")?.checked !== false;
+        const baseSeedInput = document.getElementById("inputSimulationSeed")?.value;
+        const seeds = resolveRunSeeds({ runs, useFixedSeed, baseSeed: baseSeedInput });
+
         pendingSimulationHistoryContext = captureSimulationHistoryContext(selectedPlayers);
         lastSimulationExperienceSnapshot = { ...pendingSimulationHistoryContext.snapshot.playerDataMap };
         simStartTime = Date.now();
-        if (!worker) {
-            worker = new Worker(new URL("rustWorker.js", import.meta.url));
+
+        if (runs === 1) {
+            let workerMessage = {
+                type: "start_simulation",
+                workerId: Math.floor(Math.random() * 1e9).toString(),
+                players: playersToSim,
+                zone: simZone,
+                labyrinth: simLabyrinth,
+                simulationTimeLimit: simulationTimeLimit,
+                seed: seeds[0],
+                extra: extra,
+            };
+            const handleSingleError = (err) => {
+                pendingSimulationHistoryContext = null;
+                buttonStartSimulation.disabled = false;
+                buttonStopSimulation.style.display = "none";
+                showErrorModal(String(err?.message || err));
+            };
+            const isNewWorker = !worker;
+            if (!worker) {
+                worker = createRustWorker();
+            }
+            worker.onmessage = onWorkerMessage;
+            worker.onerror = (err) => handleSingleError(err?.message || "Simulation worker failed");
+            if (isNewWorker || workerReadyPromises.has(worker)) {
+                postWhenWorkerReady(worker, workerMessage, handleSingleError);
+            } else {
+                worker.postMessage(workerMessage);
+            }
+        } else {
+            if (activeMultiRunCancel) {
+                activeMultiRunCancel();
+                activeMultiRunCancel = null;
+            }
+            const concurrency = Math.min(runs, getSimulationWorkerCount(navigator.hardwareConcurrency, navigator.deviceMemory));
+            const poolWorkers = [];
+            const taskProgress = new Array(runs).fill(0);
+            const results = new Array(runs);
+            let nextIndex = 0;
+            let completed = 0;
+            let cancelled = false;
+            let settled = false;
+
+            const cleanupPool = () => {
+                while (poolWorkers.length > 0) {
+                    const pw = poolWorkers.pop();
+                    try { pw.terminate(); } catch { /* ignore */ }
+                }
+                activeMultiRunCancel = null;
+            };
+
+            const failPool = (error) => {
+                if (settled || cancelled) return;
+                settled = true;
+                cleanupPool();
+                pendingSimulationHistoryContext = null;
+                buttonStartSimulation.disabled = false;
+                buttonStopSimulation.style.display = "none";
+                showErrorModal(String(error?.message || error));
+            };
+
+            const reportProgress = () => {
+                const overall = taskProgress.reduce((sum, p) => sum + p, 0) / runs;
+                const pct = Math.floor(100 * overall);
+                const elapsed = ((Date.now() - simStartTime) / 1000).toFixed(2);
+                progressbar.style.width = pct + "%";
+                progressbar.innerHTML = `${pct}% (${completed}/${runs} · ${elapsed}s)`;
+            };
+
+            const assignTask = (pw) => {
+                if (settled || cancelled || nextIndex >= runs) return;
+                const idx = nextIndex++;
+                const taskExtra = { ...extra, enableHpMpVisualization: idx === 0 && Boolean(extra.enableHpMpVisualization) };
+                pw.onmessage = ({ data }) => {
+                    if (settled || cancelled) return;
+                    if (data.type === "simulation_progress") {
+                        taskProgress[idx] = Math.max(taskProgress[idx], Math.min(1, Number(data.progress) || 0));
+                        reportProgress();
+                        if (idx === 0 && data.timeSeriesData && document.getElementById("hpMpVisualizationToggle").checked) {
+                            updateChartsRealtime(data.timeSeriesData);
+                        }
+                    } else if (data.type === "simulation_result") {
+                        results[idx] = data.simResult;
+                        taskProgress[idx] = 1;
+                        completed += 1;
+                        reportProgress();
+                        if (completed === runs) {
+                            settled = true;
+                            cleanupPool();
+                            const merged = mergeSimResults(results, {
+                                runs,
+                                useFixedSeed,
+                                baseSeed: useFixedSeed ? seeds[0] : null,
+                                seeds,
+                            });
+                            const elapsed = ((Date.now() - simStartTime) / 1000).toFixed(2);
+                            progressbar.style.width = "100%";
+                            progressbar.innerHTML = `100% (${runs}/${runs} · ${elapsed}s)`;
+                            showSimulationResult(merged);
+                            void saveCompletedSimulationHistory(merged);
+                            updateContent();
+                            buttonStartSimulation.disabled = false;
+                            buttonStopSimulation.style.display = "none";
+                            document.getElementById("buttonShowAllSimData").style.display = "none";
+                        } else {
+                            assignTask(pw);
+                        }
+                    } else if (data.type === "simulation_error") {
+                        failPool(data.error || "Simulation failed");
+                    }
+                };
+                pw.onerror = (err) => failPool(err?.message || "Simulation worker failed");
+                pw.onmessageerror = () => failPool("Could not read simulation worker response");
+                try {
+                    const msg = {
+                        type: "start_simulation",
+                        workerId: `${Date.now()}_${idx}`,
+                        players: playersToSim,
+                        zone: simZone,
+                        labyrinth: simLabyrinth,
+                        simulationTimeLimit: simulationTimeLimit,
+                        seed: seeds[idx],
+                        extra: taskExtra,
+                    };
+                    if (pw.__mwiReady) {
+                        pw.postMessage(msg);
+                    } else {
+                        waitForWorkerReady(pw)
+                            .then(() => {
+                                pw.__mwiReady = true;
+                                if (!settled && !cancelled) {
+                                    pw.postMessage(msg);
+                                }
+                            })
+                            .catch((err) => failPool(err));
+                    }
+                } catch (err) {
+                    failPool(err);
+                }
+            };
+
+            activeMultiRunCancel = () => {
+                cancelled = true;
+                settled = true;
+                cleanupPool();
+            };
+
+            reportProgress();
+            try {
+                for (let w = 0; w < concurrency && !settled && !cancelled; w++) {
+                    const pw = createRustWorker();
+                    poolWorkers.push(pw);
+                    assignTask(pw);
+                }
+            } catch (err) {
+                failPool(err);
+            }
         }
-        worker.onmessage = onWorkerMessage;
-        worker.postMessage(workerMessage);
     } else if (simAllZonesToggle.checked || simAllSoloToggle.checked) {
         let targetHrids = {};
 
@@ -7210,9 +7462,9 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                         simulationTimeLimit: simulationTimeLimit,
                         extra : extra
                     };
-                    const worker = new Worker(new URL("rustWorker.js", import.meta.url));
+                    const worker = createRustWorker();
                     worker.onmessage = mainWorkerOnMessage;
-                    worker.postMessage(workerMessage);
+                    postWhenWorkerReady(worker, workerMessage, (err) => console.error(err));
                     workerPool.push({
                         workerId: workerMessage.workerId,
                         worker: worker,
@@ -7228,9 +7480,9 @@ document.getElementById("buttonUploadJSONSimulate").addEventListener("click", (e
                         simulationTimeLimit: simulationTimeLimit,
                         extra : extra
                     };
-                    const worker = new Worker(new URL("rustWorker.js", import.meta.url));
+                    const worker = createRustWorker();
                     worker.onmessage = mainWorkerOnMessage;
-                    worker.postMessage(workerMessage);
+                    postWhenWorkerReady(worker, workerMessage, (err) => console.error(err));
                     workerPool.push({
                         workerId: workerMessage.workerId,
                         worker: worker,
@@ -7919,7 +8171,7 @@ function doSoloExport() {
 }
 
 function getPlayerTabName(playerId) {
-    const playerName = document.getElementById(`player${playerId}-tab`)?.textContent?.trim() ?? "";
+    const playerName = getCleanPlayerTabName(playerId);
     return /^Player\s*\d+$/i.test(playerName) ? "" : playerName;
 }
 
@@ -7988,6 +8240,7 @@ function doGroupImport() {
         updateNextPlayer(currentPlayerTabId);
     }
     updatePlayerCheckboxLabels();
+    buildScoreView?.refreshAll();
 }
 
 function doSoloImport() {
@@ -8102,6 +8355,8 @@ function doSoloImport() {
         let simulationDuration = document.getElementById("inputSimulationTime");
         simulationDuration.value = importSet["simulationTime"];
     }
+    savePreviousPlayer(currentPlayerTabId);
+    buildScoreView?.refreshAll();
 }
 
 function savePreviousPlayer(playerId) {
@@ -8340,8 +8595,7 @@ function normalizeLoadoutMetadataText(value) {
 
 function updatePlayerCheckboxLabels() {
     for (let playerNumber = 1; playerNumber <= 5; playerNumber++) {
-        const tab = document.getElementById(`player${playerNumber}-tab`);
-        const playerName = tab?.textContent?.trim() || `Player ${playerNumber}`;
+        const playerName = getCleanPlayerTabName(playerNumber) || `Player ${playerNumber}`;
         document.querySelectorAll(`label[for="player${playerNumber}"]`).forEach((label) => {
             label.textContent = playerName;
         });
@@ -8443,7 +8697,7 @@ function getCurrentComparisonPlayerSlots() {
 function getCurrentComparisonPlayerNames() {
     return Object.fromEntries(normalizePlayerFormation([]).map((slot) => [
         slot,
-        document.getElementById(`player${slot}-tab`)?.textContent?.trim() || "",
+        getCleanPlayerTabName(slot) || "",
     ]));
 }
 
@@ -8838,7 +9092,7 @@ function getTeamComparisonCharacterName(playerComparison, preset, side) {
         return preset.playerNames[comparisonSlot];
     }
     if (!isBaseline && comparisonSlot) {
-        const tabName = document.getElementById(`player${comparisonSlot}-tab`)?.textContent?.trim();
+        const tabName = getCleanPlayerTabName(comparisonSlot);
         if (tabName) {
             return tabName;
         }
@@ -9377,6 +9631,41 @@ function updateState() {
     updateGuildCombatBuffLevels();
 }
 
+function buildCurrentEditablePlayerData() {
+    const equipmentArray = [];
+    for (const slot in player.equipment) {
+        const item = player.equipment[slot];
+        if (item?.gameItem?.equipmentDetail?.type) {
+            equipmentArray.push({
+                itemLocationHrid: item.gameItem.equipmentDetail.type.replaceAll("equipment_types", "item_locations"),
+                itemHrid: item.hrid,
+                enhancementLevel: item.enhancementLevel,
+            });
+        }
+    }
+    const abilitiesArray = [];
+    for (let i = 0; i < 5; i++) {
+        const abilityHrid = document.getElementById("selectAbility_" + i)?.value || "";
+        const level = document.getElementById("inputAbilityLevel_" + i)?.value || "1";
+        abilitiesArray.push({ abilityHrid, level });
+    }
+    return {
+        player: {
+            attackLevel: player.attackLevel,
+            magicLevel: player.magicLevel,
+            meleeLevel: player.meleeLevel,
+            rangedLevel: player.rangedLevel,
+            defenseLevel: player.defenseLevel,
+            staminaLevel: player.staminaLevel,
+            intelligenceLevel: player.intelligenceLevel,
+            equipment: equipmentArray,
+        },
+        abilities: abilitiesArray,
+        houseRooms: player.houseRooms,
+        guildCombatBuffLevels: player.guildCombatBuffLevels,
+    };
+}
+
 function updateUI() {
     updateRefinementButtons();
     updateLabyrinthUpgradeUI();
@@ -9386,6 +9675,9 @@ function updateUI() {
     updateAbilityUI();
 
     updateContent();
+    if (!isHydratingSimulationPlayers && buildScoreView) {
+        buildScoreView.refreshSlotFromData(currentPlayerTabId, buildCurrentEditablePlayerData());
+    }
 }
 
 const body = document.body;
@@ -9457,7 +9749,407 @@ document.addEventListener("DOMContentLoaded", initCurrentLoadoutComparison);
 initDamageDoneTaken();
 initPatchNotes();
 initExtraBuffSection();
+function buildCurrentSimulationSnapshot({ includeActivePlayer = false } = {}) {
+    savePreviousPlayer(currentPlayerTabId);
+    const checkedIndices = [...document.querySelectorAll(".player-checkbox:checked")]
+        .map((cb) => Number(cb.id.replace("player", "")))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 5);
+    const activeNum = Number(currentPlayerTabId) || 1;
+    const baseIndices = checkedIndices.length > 0 ? checkedIndices.slice() : [activeNum];
+    const participating = orderSelectedPlayerSlots([], baseIndices.map(String)).map(Number);
+    if (includeActivePlayer && Number.isInteger(activeNum) && activeNum >= 1 && activeNum <= 5 && !participating.includes(activeNum)) {
+        participating.push(activeNum);
+        participating.sort((a, b) => a - b);
+    }
+
+    const playersList = [];
+    for (const slot of participating) {
+        let parsed = null;
+        try {
+            parsed = JSON.parse(playerDataMap[String(slot)] || "null");
+        } catch {
+            parsed = null;
+        }
+        if (!parsed || typeof parsed !== "object") continue;
+        parsed.hrid = `player${slot}`;
+        if (parsed.player) {
+            parsed.combatLevel = calcCombatLevel(
+                Number(parsed.player.staminaLevel) || 1,
+                Number(parsed.player.intelligenceLevel) || 1,
+                Number(parsed.player.defenseLevel) || 1,
+                Number(parsed.player.attackLevel) || 1,
+                Number(parsed.player.meleeLevel) || 1,
+                Number(parsed.player.rangedLevel) || 1,
+                Number(parsed.player.magicLevel) || 1,
+            );
+        } else {
+            parsed.combatLevel = 1;
+        }
+        playersList.push(parsed);
+    }
+
+    let maxPlayerCombatLevel = 1;
+    for (const p of playersList) {
+        maxPlayerCombatLevel = Math.max(maxPlayerCombatLevel, Number(p.combatLevel) || 1);
+    }
+    for (const p of playersList) {
+        if ((maxPlayerCombatLevel / Math.max(1, p.combatLevel || 1)) > 1.2) {
+            const levelPercent = (maxPlayerCombatLevel / Math.max(1, p.combatLevel || 1)) - 1.2;
+            p.debuffOnLevelGap = -1 * Math.min(0.9, 3 * levelPercent);
+        } else {
+            p.debuffOnLevelGap = 0;
+        }
+    }
+
+    const simLabyrinthToggle = document.getElementById("simLabyrinthToggle");
+    const simAllLabyrinthsToggle = document.getElementById("simAllLabyrinthsToggle");
+    const simAllZoneToggle = document.getElementById("simAllZoneToggle");
+    const simAllSoloToggle = document.getElementById("simAllSoloToggle");
+    const simDungeonToggle = document.getElementById("simDungeonToggle");
+    const zoneSelect = document.getElementById("selectZone");
+    const dungeonSelect = document.getElementById("selectDungeon");
+    const difficultySelect = document.getElementById("selectDifficulty");
+    const labyrinthSelect = document.getElementById("selectLabyrinth");
+    const roomLevelInput = document.getElementById("inputRoomLevel");
+    const simulationTimeInput = document.getElementById("inputSimulationTime");
+
+    let simZone = null;
+    let simLabyrinth = null;
+    let zoneLabel = "-";
+    const isLabyrinth = Boolean(simLabyrinthToggle?.checked || simAllLabyrinthsToggle?.checked);
+    if (isLabyrinth) {
+        const labyrinthHrid = labyrinthSelect?.value || "";
+        const roomLevel = Number(roomLevelInput?.value || 0);
+        simLabyrinth = { labyrinthHrid, roomLevel, crates: getSelectedLabyrinthCrates() };
+        zoneLabel = `${labyrinthSelect?.selectedOptions?.[0]?.textContent || labyrinthHrid} Lv${roomLevel}`;
+    } else {
+        const zoneHrid = simDungeonToggle?.checked ? (dungeonSelect?.value || "") : (zoneSelect?.value || "");
+        const difficultyTier = Number(difficultySelect?.value || 0);
+        simZone = { zoneHrid, difficultyTier };
+        const sel = simDungeonToggle?.checked ? dungeonSelect : zoneSelect;
+        zoneLabel = `${sel?.selectedOptions?.[0]?.textContent || zoneHrid} T${difficultyTier}`;
+    }
+
+    const partySummary = [1, 2, 3, 4, 5].map((idx) => {
+        const cbEl = document.getElementById(`player${idx}`);
+        let parsed = {};
+        try {
+            parsed = JSON.parse(playerDataMap[String(idx)] || "{}");
+        } catch {
+            parsed = {};
+        }
+        return {
+            index: idx,
+            hrid: "player" + idx,
+            name: getCleanPlayerTabName(idx) || `Player ${idx}`,
+            selected: Boolean(cbEl?.checked),
+            abilities: parsed.abilities || [],
+            food: parsed.food?.["/action_types/combat"] || [],
+            drinks: parsed.drinks?.["/action_types/combat"] || [],
+            triggerMap: parsed.triggerMap || {},
+        };
+    });
+
+    const extra = { ...getSelectedCombatExtras(), testServer: isTestServerMode() };
+    const talismanConfig = normalizeTalismans(player.talismans);
+    const beltInfo = talismanBeltDetails(talismanConfig);
+    const weaponItem = player.equipment?.["/equipment_types/main_hand"] || player.equipment?.["/equipment_types/two_hand"] || player.equipment?.["/equipment_types/weapon"] || null;
+    const weaponDetail = weaponItem?.gameItem?.equipmentDetail || itemDetailMap[weaponItem?.hrid]?.equipmentDetail || null;
+    const offHandItem = player.equipment?.["/equipment_types/off_hand"] || null;
+    const targetPlayer = playersList.find((p) => p.hrid === `player${currentPlayerTabId}`);
+
+    return {
+        engineMode: "wasm",
+        players: playersList,
+        zone: simZone,
+        labyrinth: simLabyrinth,
+        extra,
+        checkedIndices: checkedIndices.slice(),
+        selectedIndices: participating.slice(),
+        fallbackToCurrentPlayer: checkedIndices.length === 0,
+        isDungeon: Boolean(simDungeonToggle?.checked),
+        allZones: Boolean(simAllZoneToggle?.checked || simAllSoloToggle?.checked || simAllLabyrinthsToggle?.checked),
+        simulationTimeLimit: (Number(simulationTimeInput?.value) || 24) * ONE_HOUR,
+        targetPlayerIndex: activeNum,
+        targetPlayerHrid: `player${activeNum}`,
+        targetPlayerName: getCleanPlayerTabName(activeNum),
+        zoneLabel,
+        belt: talismanConfig.belt,
+        talismanSlots: beltInfo.slots,
+        talismanPower: beltInfo.power,
+        weaponCombatStyleHrid: weaponDetail?.combatStats?.combatStyleHrids?.[0] || "",
+        weaponDamageType: weaponDetail?.combatStats?.damageType || "",
+        offHandItemHrid: offHandItem?.hrid || "",
+        targetAbilities: targetPlayer?.abilities || [],
+        partySummary,
+    };
+}
+
+const partyTriggerUndoRecords = new Map();
+
+function cloneJsonForPartyTrigger(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+function refreshPartyTriggerUiFromState() {
+    updateNextPlayer(currentPlayerTabId);
+    updateState();
+    updateUI();
+    buildScoreView?.refreshAll();
+}
+
+function listAbilitySlots(playerEntry, abilityHrid) {
+    const slots = [];
+    playerEntry.input.abilities.forEach((ability, slot) => {
+        if (ability && ability.hrid === abilityHrid) slots.push(slot);
+    });
+    return slots;
+}
+
+function buildExpectedTriggerRequest(requestBefore, changes) {
+    const expected = structuredClone(requestBefore);
+    for (const change of changes) {
+        const playerEntry = expected.players.find((p) => p.input.hrid === change.playerHrid);
+        if (!playerEntry) throw new Error("Missing player");
+        let slots = Array.isArray(change.slots) ? change.slots : [];
+        if (slots.length === 0) slots = listAbilitySlots(playerEntry, change.abilityHrid);
+        if (slots.length === 0) throw new Error("Missing ability");
+        for (const slot of slots) {
+            const trigger = playerEntry.input.abilities[slot].triggers[change.triggerIndex];
+            if (!trigger) throw new Error("Missing trigger");
+            const sameMeta =
+                trigger.conditionHrid === change.conditionHrid &&
+                trigger.dependencyHrid === change.dependencyHrid &&
+                trigger.comparatorHrid === change.comparatorHrid;
+            if (!sameMeta) throw new Error("Trigger position changed");
+            trigger.value = change.newValue;
+        }
+    }
+    return expected;
+}
+
+function parsePatchPlayerIndex(playerHrid) {
+    const match = /^player([1-5])$/.exec(String(playerHrid || ""));
+    if (!match) throw new Error("Invalid player hrid");
+    return match[1];
+}
+
+function getOrLoadPatchState(stateByIdx, backups, idx) {
+    if (!playerDataMap[idx]) throw new Error("No saved state for player " + idx);
+    if (!stateByIdx.has(idx)) {
+        backups.set(idx, playerDataMap[idx]);
+        stateByIdx.set(idx, JSON.parse(playerDataMap[idx]));
+    }
+    const state = stateByIdx.get(idx);
+    if (!state.triggerMap || typeof state.triggerMap !== "object") state.triggerMap = {};
+    return state;
+}
+
+function getTriggerListForEdit(state, abilityHrid) {
+    if (Array.isArray(state.triggerMap[abilityHrid])) {
+        return cloneJsonForPartyTrigger(state.triggerMap[abilityHrid]);
+    }
+    const defaults = abilityDetailMap[abilityHrid] && abilityDetailMap[abilityHrid].defaultCombatTriggers;
+    if (!Array.isArray(defaults)) throw new Error("Missing default triggers");
+    return cloneJsonForPartyTrigger(defaults);
+}
+
+function planPartyTriggerPatch(patch) {
+    const stateByIdx = new Map();
+    const backups = new Map();
+    const beforeByKey = new Map();
+    const keyOrder = [];
+    for (const change of patch.changes) {
+        const idx = parsePatchPlayerIndex(change.playerHrid);
+        const state = getOrLoadPatchState(stateByIdx, backups, idx);
+        const key = idx + "|" + change.abilityHrid;
+        if (!beforeByKey.has(key)) {
+            const original = state.triggerMap[change.abilityHrid];
+            const hadKey = Array.isArray(original);
+            beforeByKey.set(key, {
+                idx,
+                abilityHrid: change.abilityHrid,
+                hadKey,
+                previousListJson: hadKey ? JSON.stringify(original) : null,
+            });
+            keyOrder.push(key);
+        }
+        const list = getTriggerListForEdit(state, change.abilityHrid);
+        const trigger = list[change.triggerIndex];
+        if (!trigger) throw new Error("Missing trigger in stored list");
+        const sameMeta =
+            trigger.conditionHrid === change.conditionHrid &&
+            trigger.dependencyHrid === change.dependencyHrid &&
+            trigger.comparatorHrid === change.comparatorHrid;
+        if (!sameMeta) throw new Error("Stored trigger position changed");
+        if (Number(trigger.value) !== Number(change.expectedOldValue)) {
+            throw new Error("Stored trigger old value changed");
+        }
+        trigger.value = change.newValue;
+        state.triggerMap[change.abilityHrid] = list;
+    }
+    const undoChanges = keyOrder.map((key) => {
+        const before = beforeByKey.get(key);
+        const state = stateByIdx.get(before.idx);
+        return {
+            playerHrid: "player" + before.idx,
+            abilityHrid: before.abilityHrid,
+            previousHadKey: before.hadKey,
+            previousListJson: before.previousListJson,
+            appliedListJson: JSON.stringify(state.triggerMap[before.abilityHrid]),
+        };
+    });
+    return { stateByIdx, backups, undoChanges };
+}
+
+function verifyWriteback(requestBefore, changes) {
+    const afterSnap = buildCurrentSimulationSnapshot();
+    const requestAfter = normalizeSimulationRequest(cloneJsonForPartyTrigger(afterSnap), 0);
+    const expected = buildExpectedTriggerRequest(requestBefore, changes);
+    if (JSON.stringify(expected) !== JSON.stringify(requestAfter)) {
+        throw new Error("Writeback verification failed");
+    }
+}
+
+function rollbackPartyTriggerPatch(plan) {
+    for (const [idx, raw] of plan.backups) playerDataMap[idx] = raw;
+    refreshPartyTriggerUiFromState();
+}
+
+function applyPartyTriggerPatch(patch) {
+    if (!patch || !Array.isArray(patch.changes) || patch.changes.length === 0) {
+        throw new Error("No changes");
+    }
+    savePreviousPlayer(currentPlayerTabId);
+    const snapshotBefore = buildCurrentSimulationSnapshot();
+    if (!snapshotBefore || !snapshotBefore.players || snapshotBefore.players.length === 0) {
+        throw new Error("Party is empty");
+    }
+    const requestBefore = normalizeSimulationRequest(cloneJsonForPartyTrigger(snapshotBefore), 0);
+    const fingerprintTargets =
+        Array.isArray(patch.fingerprintScope) && patch.fingerprintScope.length > 0
+            ? patch.fingerprintScope
+            : patch.changes;
+    if (
+        patch.expectedFingerprint &&
+        buildPartyFingerprint(requestBefore, fingerprintTargets) !== patch.expectedFingerprint
+    ) {
+        throw new Error("party/map/trigger fingerprint changed");
+    }
+    const plan = planPartyTriggerPatch(patch);
+    try {
+        for (const [idx, state] of plan.stateByIdx) playerDataMap[idx] = JSON.stringify(state);
+        refreshPartyTriggerUiFromState();
+        verifyWriteback(requestBefore, patch.changes);
+    } catch (e) {
+        rollbackPartyTriggerPatch(plan);
+        throw e;
+    }
+    const token = "pt-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    partyTriggerUndoRecords.set(token, { changes: plan.undoChanges });
+    return { ok: true, token };
+}
+
+function undoPartyTriggerPatch(token) {
+    const record = partyTriggerUndoRecords.get(token);
+    if (!record) throw new Error("No undo record");
+    savePreviousPlayer(currentPlayerTabId);
+    const stateByIdx = new Map();
+    const backups = new Map();
+    try {
+        for (const item of record.changes) {
+            const idx = parsePatchPlayerIndex(item.playerHrid);
+            const state = getOrLoadPatchState(stateByIdx, backups, idx);
+            const current = state.triggerMap[item.abilityHrid];
+            if (!Array.isArray(current) || JSON.stringify(current) !== item.appliedListJson) {
+                throw new Error("Manual edits detected; undo refused");
+            }
+        }
+        for (const item of record.changes) {
+            const idx = parsePatchPlayerIndex(item.playerHrid);
+            const state = stateByIdx.get(idx);
+            if (item.previousHadKey) {
+                state.triggerMap[item.abilityHrid] = JSON.parse(item.previousListJson);
+            } else {
+                delete state.triggerMap[item.abilityHrid];
+            }
+        }
+        for (const [idx, state] of stateByIdx) playerDataMap[idx] = JSON.stringify(state);
+        refreshPartyTriggerUiFromState();
+    } catch (e) {
+        if (backups.size > 0) {
+            for (const [idx, raw] of backups) playerDataMap[idx] = raw;
+            refreshPartyTriggerUiFromState();
+        }
+        throw e;
+    }
+    partyTriggerUndoRecords.delete(token);
+    return { ok: true };
+}
+
 initHpMpVisualization();
+
+buildScoreView = createBuildScoreView({
+    getPlayerDataMap: () => playerDataMap,
+    getActiveSlot: () => currentPlayerTabId,
+    getMarketLoaded: () => getMarketStatus().loaded,
+});
+
+const refreshProfitAndScores = () => {
+    buildScoreView?.refreshAll();
+    if (currentSimResults && Object.keys(currentSimResults).length !== 0) {
+        const playerToDisplay = selectedPlayers.includes(parseInt(currentPlayerTabId))
+            ? "player" + currentPlayerTabId
+            : (selectedPlayers.length > 0 ? "player" + selectedPlayers[0] : "player1");
+        if (currentSimResults.dropRateMultiplier?.[playerToDisplay]) {
+            updateProfitDisplay(currentSimResults, playerToDisplay, {
+                getItemName: getSimulationHistoryItemName,
+                getPerDayLabel: () => i18next.t("common:perDay"),
+            });
+        }
+    }
+};
+
+onPricesUpdated(refreshProfitAndScores);
+document.getElementById("buttonGetPrices")?.addEventListener("click", () => {
+    fetchPrices();
+});
+for (const id of ["selectPrices_drops", "selectPrices_consumables"]) {
+    document.getElementById(id)?.addEventListener("change", refreshProfitAndScores);
+}
+hydrateCachedPrices();
+fetchPrices();
+
+initMwitoolsImportBridge({
+    onAfterImport: () => {
+        buildScoreView?.refreshAll();
+    },
+    showToast: (msg, type) => showMessage(msg, type),
+});
+
+initTalismanOptimizer({
+    getSnapshot: buildCurrentSimulationSnapshot,
+    applyTalismans: (newSlots) => {
+        const currentBelt = normalizeTalismans(player.talismans).belt;
+        player.talismans = normalizeTalismans({ belt: currentBelt, slots: newSlots });
+        talismanPanel?.setConfig(player.talismans);
+        updateState();
+        updateUI();
+        savePreviousPlayer(currentPlayerTabId);
+        buildScoreView?.refreshSlot(currentPlayerTabId);
+    },
+    getTalismanModifierName: (modOrHrid) => {
+        const hrid = typeof modOrHrid === "string" ? modOrHrid : modOrHrid?.hrid;
+        return hrid ? getTalismanModifierLabel(hrid, String(i18next.language || "zh")) : "";
+    },
+    getItemName: getSimulationHistoryItemName,
+});
+
+initPartyTriggerOptimizer({
+    getSnapshot: buildCurrentSimulationSnapshot,
+    applyTriggerPatch: applyPartyTriggerPatch,
+    undoTriggerPatch: undoPartyTriggerPatch,
+});
 
 for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDungeonToggle', 'simLabyrinthToggle',
     'simAllZoneToggle', 'simAllSoloToggle', 'labyrinthSupplyItemsBox', 'labyrinthUpgradesBox',
@@ -9467,3 +10159,4 @@ for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDung
 
 updateState();
 updateUI();
+buildScoreView?.refreshAll();

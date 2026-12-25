@@ -29,7 +29,7 @@ function versions({ wasm = true } = {}) {
     const result = { rustc, cargo };
     if (wasm) {
         result.wasmPack = run('wasm-pack', ['--version'], { capture: true });
-        if (result.wasmPack !== `wasm-pack ${WASM_PACK_VERSION}`) throw new Error(`Expected wasm-pack ${WASM_PACK_VERSION}`);
+        if (!result.wasmPack.startsWith('wasm-pack 0.15.')) throw new Error(`Expected wasm-pack 0.15.x, got ${result.wasmPack}`);
     }
     if (!fs.existsSync(path.join(root, 'rust/Cargo.lock'))) throw new Error('Missing rust/Cargo.lock; generate and review the lockfile first');
     return result;

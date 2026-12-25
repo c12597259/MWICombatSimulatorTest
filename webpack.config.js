@@ -4,6 +4,9 @@ module.exports = (env, argv = {}) => ({
   entry: {
     main: { import: './src/main.js', filename: 'bundle.js' },
     labyrinth: { import: './src/labyrinthWorker.js', filename: 'labyrinth-worker.js', publicPath: '', chunkLoading: 'import-scripts' },
+    rustWorker: { import: './src/rustWorker.js', filename: 'rust-worker.js', publicPath: '', chunkLoading: 'import-scripts' },
+    triggerOptimizerWorker: { import: './src/triggerOptimizerWorker.js', filename: 'trigger-optimizer-worker.js', publicPath: '', chunkLoading: 'import-scripts' },
+    triggerSearchWorker: { import: './src/triggerOptimizerSearchWorker.js', filename: 'trigger-search-worker.js', publicPath: '', chunkLoading: 'import-scripts' },
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -26,6 +29,13 @@ module.exports = (env, argv = {}) => ({
     compress: true,
     port: 9000,
     open: true,
+    hot: false,
+    liveReload: true,
+    setupMiddlewares: (middlewares, devServerInstance) => {
+      const { attachNativeRoute } = require("./scripts/native-bridge.cjs");
+      attachNativeRoute(devServerInstance.app, { root: __dirname });
+      return middlewares;
+    },
   },
   plugins: [
     new CopyWebpackPlugin({

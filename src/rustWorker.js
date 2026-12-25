@@ -81,3 +81,5 @@ self.onmessage = async ({ data: request }) => {
         busy = false;
     }
 };
+
+self.postMessage({ type: 'worker_ready' });

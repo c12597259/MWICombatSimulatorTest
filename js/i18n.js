@@ -12201,13 +12201,6 @@ document.addEventListener('DOMContentLoaded', function () {
         switcherContainer.style.display = 'flex';
         switcherContainer.style.gap = '4px';
 
-        const enhancementSimulatorButton = document.createElement('a');
-        enhancementSimulatorButton.className = 'btn btn-sm btn-outline-success';
-        enhancementSimulatorButton.textContent = '强化模拟';
-        enhancementSimulatorButton.href = 'https://doh-nuts.github.io/Enhancelator/';
-        enhancementSimulatorButton.target = '_blank';
-        enhancementSimulatorButton.rel = 'noopener noreferrer';
-
         const darkModeButton = document.createElement('button');
         darkModeButton.type = 'button';
         const updateDarkModeButton = function () {
@@ -12249,7 +12242,6 @@ document.addEventListener('DOMContentLoaded', function () {
             enButton.className = 'btn btn-sm btn-outline-primary';
         };
 
-        switcherContainer.appendChild(enhancementSimulatorButton);
         const testServerButton = document.getElementById('testServerToggle');
         if (testServerButton) {
             switcherContainer.appendChild(testServerButton);
