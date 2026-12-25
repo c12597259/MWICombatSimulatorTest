@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
@@ -21,7 +22,9 @@ function readManifestHashes(root) {
 class NativeBridge {
     constructor(options = {}) {
         this.root = options.root || path.resolve(__dirname, "..");
-        this.threads = Number(options.threads || process.env.MWI_NATIVE_THREADS || 4);
+        const detectedThreads = typeof os.availableParallelism === "function" ? os.availableParallelism() : (os.cpus()?.length || 4);
+        const requestedThreads = Number(options.threads || process.env.MWI_NATIVE_THREADS || detectedThreads);
+        this.threads = Math.min(16, Math.max(4, Number.isFinite(requestedThreads) ? Math.floor(requestedThreads) : 4));
         this.child = null;
         this.pending = new Map();
         this.buffer = "";
@@ -30,7 +33,11 @@ class NativeBridge {
     }
 
     binaryPath() {
-        return path.join(this.root, "native", "combat-native", "target", "release", process.platform === "win32" ? "mwi-combat-native.exe" : "mwi-combat-native");
+        const exeName = process.platform === "win32" ? "mwi-combat-native.exe" : "mwi-combat-native";
+        if (process.env.MWI_NATIVE_EXE) return path.resolve(process.env.MWI_NATIVE_EXE);
+        const v2 = path.join(this.root, "native", "combat-native", "target-v2", "release", exeName);
+        if (fs.existsSync(v2)) return v2;
+        return path.join(this.root, "native", "combat-native", "target", "release", exeName);
     }
 
     ensureStarted() {

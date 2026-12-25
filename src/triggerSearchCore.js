@@ -1,6 +1,10 @@
 // V4.1F Stage 42 trigger search core (pure JS, no DOM / Worker / engine access).
 // Extracted from stage42-crn-racing-ablation B_P0 + arbitration.mjs for the
 // product popup. The native service only evaluates; all search decisions happen here.
+import { computeZoneHpProfile, buildAdaptiveGridValues, HP_GRID_VALUES } from "./triggerOptimizerCore.js";
+import { runTriggerSearchV2, alignEvaluatorResults, calcFitnessV2, deriveV2SeedPools, tCriticalOneSided05 } from "./triggerSearchV2.js";
+
+export { alignEvaluatorResults, calcFitnessV2, deriveV2SeedPools, tCriticalOneSided05 };
 
 export const OPTIMIZER_CORE_VERSION = "v41f-stage42-bp0-1";
 export const INVALID_SCORE = -1e9;
@@ -16,7 +20,8 @@ export const DEFAULT_TRAIN_SEEDS = Object.freeze([42, 1007]);
 
 export const DEFAULT_PLANET_CONFIG = Object.freeze({
     mode: "planet",
-    strategyLabel: "stage42_b_p0_planet",
+    strategy: "hybrid_v3",
+    strategyLabel: "v41f_hybrid_v3_planet",
     popSize: 32,
     pbestFraction: 0.2,
     fMin: 0.5,
@@ -49,7 +54,8 @@ export const DEFAULT_PLANET_CONFIG = Object.freeze({
 
 export const DEFAULT_DUNGEON_CONFIG = Object.freeze({
     mode: "dungeon",
-    strategyLabel: "dungeon_experimental_ranking",
+    strategy: "hybrid_v3",
+    strategyLabel: "v41f_hybrid_v3_dungeon",
     popSize: 32,
     pbestFraction: 0.2,
     fMin: 0.5,
@@ -102,17 +108,66 @@ export class Mulberry32 {
     }
 }
 
-export function buildParamSpecs(coordinates) {
-    return (coordinates || []).map((coord) => ({
-        id: coord.id,
-        min: HP_SPEC_MIN,
-        max: HP_SPEC_MAX,
-        step: HP_SPEC_STEP,
-        originalValue: Number(coord.originalValue),
-    }));
+export function buildParamSpecs(coordinates, request = null) {
+    const hpProfile = request ? computeZoneHpProfile(request) : null;
+    return (coordinates || []).map((coord) => {
+        const orig = Number(coord.originalValue);
+        if (!hpProfile) {
+            const values = HP_GRID_VALUES.slice();
+            const originalIndex = values.indexOf(Math.round(orig));
+            return {
+                id: coord.id,
+                playerHrid: coord.playerHrid || "",
+                abilityHrid: coord.abilityHrid || "",
+                min: HP_SPEC_MIN,
+                max: HP_SPEC_MAX,
+                step: HP_SPEC_STEP,
+                values,
+                originalValue: orig,
+                originalIndex: originalIndex >= 0 ? originalIndex : 0,
+                dependencyMaxHp: null,
+            };
+        }
+        const values = buildAdaptiveGridValues(coord, hpProfile);
+        const originalIndex = values.indexOf(Math.round(orig));
+        const dep = coord?.dependencyHrid || "";
+        const dependencyMaxHp =
+            dep === "/combat_trigger_dependencies/all_enemies"
+                ? hpProfile.maxWaveSumHp
+                : dep === "/combat_trigger_dependencies/targeted_enemy"
+                ? hpProfile.maxSingleHp
+                : dep === "/combat_trigger_dependencies/self"
+                ? hpProfile.playerMaxHpByHrid?.[coord?.playerHrid] || hpProfile.maxPlayerHp
+                : hpProfile.maxPlayerHp;
+        return {
+            id: coord.id,
+            playerHrid: coord.playerHrid || "",
+            abilityHrid: coord.abilityHrid || "",
+            min: values[0],
+            max: values[values.length - 1],
+            step: 0,
+            values,
+            originalValue: orig,
+            originalIndex: originalIndex >= 0 ? originalIndex : 0,
+            dependencyMaxHp: dependencyMaxHp || null,
+            adaptive: true,
+        };
+    });
 }
 
 export function clampAndSnap(spec, value) {
+    if (Array.isArray(spec.values) && spec.values.length > 0 && spec.adaptive) {
+        let best = spec.values[0];
+        let bestDist = Math.abs(best - value);
+        for (let i = 1; i < spec.values.length; i++) {
+            const d = Math.abs(spec.values[i] - value);
+            if (d < bestDist) {
+                bestDist = d;
+                best = spec.values[i];
+            }
+        }
+        return best;
+    }
     const step = spec.step || 1;
     const stepped = Math.round((value - spec.min) / step) * step + spec.min;
     return Math.max(spec.min, Math.min(spec.max, stepped));
@@ -306,6 +361,8 @@ function isValidEntry(entry) {
 export function normalizeNativeEvalEntry(entry) {
     if (!entry || entry.status !== "ok" || !entry.metrics) {
         return {
+            candidateId: entry?.candidateId ?? "",
+            seed: Number(entry?.seed),
             status: entry?.status || "error",
             isError: true,
             error: entry?.error?.message || entry?.error || entry?.message || "evaluation failed",
@@ -314,6 +371,8 @@ export function normalizeNativeEvalEntry(entry) {
     const m = entry.metrics;
     const completed = Number(m.dungeonsCompleted) || 0;
     return {
+        candidateId: entry.candidateId ?? "",
+        seed: Number(entry.seed),
         status: "ok",
         isError: false,
         hours: Number(m.hours),
@@ -324,6 +383,8 @@ export function normalizeNativeEvalEntry(entry) {
         failed: Number(m.dungeonsFailed) || 0,
         wipes: Number(m.wipes) || 0,
         wipesPer100Hours: Number(m.wipesPer100Hours) || 0,
+        lastDungeonFinishTimeNs: Number(m.lastDungeonFinishTimeNs) || 0,
+        lastEncounterFinishTimeNs: Number(m.lastEncounterFinishTimeNs) || 0,
         eph: Number(m.eph) || 0,
         avgCompletionMinutes:
             m.avgCompletionMinutes === null || m.avgCompletionMinutes === undefined
@@ -395,17 +456,22 @@ export function calcFitness(entries, { mode = "planet", hours, config = DEFAULT_
             totalFailed += Number(res.failed) || 0;
             perSeedScores.push(clears / simHours);
         } else {
-            const effHours = requestedHours > 0 ? requestedHours : simHours;
-            const dph = (Number(res.deaths) || 0) / effHours;
-            const tol =
-                config.deathThreshold !== null && config.deathThreshold !== undefined
-                    ? config.deathThreshold
-                    : 0.1;
-            let penalty = 0;
-            if (dph > tol) {
-                penalty = (dph - tol) * (config.deathPenaltyWeight !== undefined ? config.deathPenaltyWeight : 3.0);
+            // R1 Pure EPH by default; legacy death penalty only when explicitly opted in.
+            if (config.legacyDeathPenalty === true) {
+                const effHours = requestedHours > 0 ? requestedHours : simHours;
+                const dph = (Number(res.deaths) || 0) / effHours;
+                const tol =
+                    config.deathThreshold !== null && config.deathThreshold !== undefined
+                        ? config.deathThreshold
+                        : 0.1;
+                let penalty = 0;
+                if (dph > tol) {
+                    penalty = (dph - tol) * (config.deathPenaltyWeight !== undefined ? config.deathPenaltyWeight : 3.0);
+                }
+                perSeedScores.push(reportedEph - penalty);
+            } else {
+                perSeedScores.push(reportedEph);
             }
-            perSeedScores.push(reportedEph - penalty);
         }
     }
 
@@ -664,6 +730,33 @@ export async function runTriggerSearch({
         budgetRatios: { ...defaults.budgetRatios, ...(configOverrides.budgetRatios || {}) },
         trainSeeds: [...(configOverrides.trainSeeds || defaults.trainSeeds)],
     };
+    const requestedStrategy = config.strategy || "bp0";
+    if (
+        requestedStrategy === "bp1_grid" ||
+        requestedStrategy === "hybrid_v2" ||
+        requestedStrategy === "hybrid_v3" ||
+        requestedStrategy === "ils_v2"
+    ) {
+        return runTriggerSearchV2({
+            strategy: requestedStrategy,
+            specs,
+            centerVector,
+            optimizerSeed,
+            budgetMs,
+            mode,
+            config,
+            evaluateTasks,
+            cache,
+            cacheKeyBase,
+            now,
+            signal,
+            onProgress,
+            onLog,
+            displayReplayMs,
+            overheadMs,
+            buildCacheKey: buildEvaluationCacheKey,
+        });
+    }
     const roundsRequested = config.dualRound ? 2 : 1;
 
     const startWall = now();
@@ -1117,7 +1210,9 @@ export async function runTriggerSearch({
                     topK: config.rescoreTopK,
                 });
                 const rescorePop = ranked.map((i) => state.pop[i]);
-                const rescoreMatrix = await evalMatrix(rescorePop, trainSeeds, config.finalHours);
+                const rescoreRng = new Mulberry32(((state.roundSeed >>> 0) ^ Math.imul(gen, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0);
+                const rescoreSeeds = trainSeeds.map((_, si) => 400000 + gen * 100 + si + Math.floor(rescoreRng.next() * 90000));
+                const rescoreMatrix = await evalMatrix(rescorePop, rescoreSeeds, config.finalHours);
                 let refreshed = 0;
                 for (let k = 0; k < ranked.length; k++) {
                     const slot = ranked[k];

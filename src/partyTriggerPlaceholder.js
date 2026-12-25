@@ -18,6 +18,7 @@ import {
     buildTriggerChangeRows,
     formatTriggerChangesReport,
 } from "./triggerOptimizerCore.js";
+import { buildParamSpecs } from "./triggerSearchCore.js";
 
 function localizeName(i18nPrefix, hrid, fallback) {
     const key = i18nPrefix + hrid;
@@ -340,7 +341,10 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             rulesBodyEl.replaceChildren(...rows);
             return;
         }
-        for (const coord of model.coordinates) {
+        const specs = buildParamSpecs(model.coordinates, model.request || null);
+        for (let coordIdx = 0; coordIdx < model.coordinates.length; coordIdx++) {
+            const coord = model.coordinates[coordIdx];
+            const spec = specs[coordIdx];
             const tr = makeEl("tr");
             const tdCheck = makeEl("td", "text-center");
             const checkbox = document.createElement("input");
@@ -379,8 +383,22 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
 
             const tdOriginal = makeEl("td", "text-end fw-semibold", String(coord.originalValue));
             tr.appendChild(tdOriginal);
-            tr.appendChild(makeEl("td", "small", partyT("labelGrid", "1+500k (last 21001)")));
-            tr.appendChild(makeEl("td", "small", partyT("labelBounds", "0..21001")));
+            tr.appendChild(
+                makeEl(
+                    "td",
+                    "small",
+                    spec?.values?.length
+                        ? partyT("labelAdaptiveGrid", "Adaptive ({{count}} pts)", { count: spec.values.length })
+                        : partyT("labelGrid", "1+500k (last 21001)")
+                )
+            );
+            tr.appendChild(
+                makeEl(
+                    "td",
+                    "small",
+                    spec ? `${spec.min}–${spec.max}` : partyT("labelBounds", "0..21001")
+                )
+            );
             rows.push(tr);
         }
         rulesBodyEl.replaceChildren(...rows);
@@ -928,7 +946,7 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         compareEl.className = "small";
         const recLabel = rec.isOriginal
             ? partyT("rowBaseline", "Baseline v0")
-            : partyT("searchChallenger", "Stage 42 challenger");
+            : partyT("searchChallenger", "Optimizer challenger");
         compareEl.appendChild(
             makeEl(
                 "div",
@@ -989,10 +1007,17 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         );
         addLine(
             partyT("searchRecommendation", "Recommendation"),
-            `${rec.isOriginal ? partyT("rowBaseline", "Baseline v0") : partyT("searchChallenger", "Stage 42 challenger")} — ${
+            `${rec.isOriginal ? partyT("rowBaseline", "Baseline v0") : partyT("searchChallenger", "Optimizer challenger")} — ${
                 rec.reason || "--"
             }`
         );
+        if (rec.isOriginal && rec.probableGain && rec.probableGain.meanDiff > 0) {
+            const pg = rec.probableGain;
+            addLine(
+                partyT("searchProbableGain", "Probable gain (below 95% LCB)"),
+                `+${fmtNumber(pg.meanDiff, 4)} (SE ${fmtNumber(pg.se, 4)}, 95% CI [${fmtNumber(pg.ci95Low, 4)}, ${fmtNumber(pg.ci95High, 4)}], LCB95 ${fmtNumber(pg.lcb, 4)} <= 0)`
+            );
+        }
         if (res.review) {
             addLine(
                 partyT("searchReview", "Review"),

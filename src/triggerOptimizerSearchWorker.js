@@ -3,6 +3,7 @@
 // Never falls back to the JS combat engine and never scores transport errors as 0.
 
 import {
+    alignEvaluatorResults,
     buildParamSpecs,
     createEvaluationCache,
     normalizeNativeEvalEntry,
@@ -94,7 +95,7 @@ async function handleStart(data) {
         const coordinates = data.coordinates || [];
         if (coordinates.length === 0) throw new Error("No selected trigger coordinates");
         const mode = data.mode === "dungeon" ? "dungeon" : "planet";
-        const specs = buildParamSpecs(coordinates);
+        const specs = buildParamSpecs(coordinates, data.request);
         const centerVector = coordinates.map((c) => Number(c.originalValue));
         const targets = mapTargets(coordinates);
         if (targets.length !== centerVector.length) throw new Error("target count mismatch");
@@ -137,7 +138,8 @@ async function handleStart(data) {
                 throw new Error("native evaluateBatch result count mismatch");
             }
             if (job.cancelled) throw new SearchCancelledError("cancelled");
-            return reply.results.map(normalizeNativeEvalEntry);
+            const aligned = alignEvaluatorResults(batchTasks, reply.results);
+            return aligned.map(normalizeNativeEvalEntry);
         };
 
         const signal = {
@@ -148,7 +150,11 @@ async function handleStart(data) {
                 return "cancelled";
             },
         };
-        const config = data.config && typeof data.config === "object" ? data.config : {};
+        const config = {
+            ...(data.config && typeof data.config === "object" ? data.config : {}),
+            threads: info?.threads || 12,
+            coordinates,
+        };
         const result = await runTriggerSearch({
             specs,
             centerVector,

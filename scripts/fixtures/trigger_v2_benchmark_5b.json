@@ -1,0 +1,562 @@
+{
+  "generatedAt": "2026-12-25T23:11:27.181Z",
+  "stage": "5b",
+  "budgetMs": 360000,
+  "threads": 12,
+  "holdoutCount": 32,
+  "optimizerSeed": 2026,
+  "scenarios": [
+    {
+      "name": "dragon_planet_t0_3p",
+      "label": "Dragon Planet T0 (3p geared live, clipping stress test)",
+      "mode": "planet",
+      "dims": 8,
+      "holdoutHours": 45,
+      "v0": {
+        "score": 105.14583333333337,
+        "avgMin": null,
+        "wipes": 0
+      },
+      "oracle": {
+        "score": 105.51736111111111,
+        "avgMin": null,
+        "wipes": 0,
+        "vector": [
+          1001,
+          3501,
+          6001,
+          3501,
+          3501,
+          9001,
+          2000,
+          2501
+        ]
+      },
+      "arms": [
+        {
+          "arm": "bp0",
+          "wallMs": 236424.3846,
+          "idleMs": null,
+          "evaluations": 3228,
+          "simHours": 83820,
+          "cacheHits": 0,
+          "completedGenerations": 32,
+          "adopted": true,
+          "reason": "paired lower bound 0.4360 > 0; adopt challenger",
+          "probableGain": null,
+          "incumbentVector": [
+            4501,
+            3501,
+            4501,
+            3001,
+            2501,
+            10001,
+            6501,
+            1501
+          ],
+          "recommendedVector": [
+            4501,
+            3501,
+            4501,
+            3001,
+            2501,
+            10001,
+            6501,
+            1501
+          ],
+          "logsTail": [
+            "Gen 30: rescored top-7 -> refreshed 7 (slots 31,19,25,14,9,20,8)",
+            "Gen 31 done: promoted=16/32 best=106.0111 newBests=0",
+            "Gen 32 done: promoted=16/32 best=106.0111 newBests=0",
+            "Budget slice reached before gen 33; stop search round.",
+            "Challenger fixed after review: reviewScore=105.9889 (searchScore=106.0111)",
+            "Safeguard 45h x 8: lcb=0.4360 gain=0.6222 -> adopt challenger"
+          ],
+          "holdoutInc": {
+            "score": 105.67430555555556,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 0.5284722222222209,
+              "sd": 0.20057538698007277,
+              "se": 0.03545705406818135,
+              "ci95Low": 0.46835411336559213,
+              "ci95High": 0.5885903310788497
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": -0.156944444444445,
+              "sd": 0.2599474566274652,
+              "se": 0.04595265233336915,
+              "ci95Low": -0.2348580395760667,
+              "ci95High": -0.07903084931282327
+            }
+          },
+          "holdoutRec": {
+            "score": 105.67430555555556,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 0.5284722222222209,
+              "sd": 0.20057538698007277,
+              "se": 0.03545705406818135,
+              "ci95Low": 0.46835411336559213,
+              "ci95High": 0.5885903310788497
+            }
+          }
+        },
+        {
+          "arm": "hybrid_v3",
+          "wallMs": 322282.3770999999,
+          "idleMs": 33719.94469999999,
+          "evaluations": 4070,
+          "simHours": 114030,
+          "cacheHits": 58,
+          "completedGenerations": 30,
+          "adopted": true,
+          "reason": "paired lower bound 0.3958 > 0 (n=24, alpha=0.05); adopt challenger",
+          "probableGain": null,
+          "incumbentVector": [
+            1001,
+            3501,
+            6001,
+            3501,
+            3501,
+            9001,
+            2000,
+            2501
+          ],
+          "recommendedVector": [
+            1001,
+            3501,
+            6001,
+            3501,
+            3501,
+            9001,
+            2000,
+            2501
+          ],
+          "logsTail": [
+            "Gen 26: promoted=18/36 best=105.9111 stag=8",
+            "Gen 27: promoted=18/36 best=105.9111 stag=9",
+            "Gen 28: promoted=18/36 best=105.9111 stag=10",
+            "Gen 29: promoted=18/36 best=105.9111 stag=11",
+            "Gen 30: promoted=18/36 best=105.9111 stag=12",
+            "Phase2 stop before gen 31 (time limit)"
+          ],
+          "holdoutInc": {
+            "score": 105.51736111111111,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 0.3715277777777759,
+              "sd": 0.24213535484869128,
+              "se": 0.04280388784463014,
+              "ci95Low": 0.2989529726633364,
+              "ci95High": 0.4441025828922154
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": 0,
+              "sd": 0,
+              "se": 0,
+              "ci95Low": 0,
+              "ci95High": 0
+            }
+          },
+          "holdoutRec": {
+            "score": 105.51736111111111,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 0.3715277777777759,
+              "sd": 0.24213535484869128,
+              "se": 0.04280388784463014,
+              "ci95Low": 0.2989529726633364,
+              "ci95High": 0.4441025828922154
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "infernal_abyss_t4_3p",
+      "label": "Infernal Abyss T4 (3p live, high-noise round2 continuity)",
+      "mode": "planet",
+      "dims": 9,
+      "holdoutHours": 45,
+      "v0": {
+        "score": 151.70624999999998,
+        "avgMin": null,
+        "wipes": 0
+      },
+      "oracle": {
+        "score": 157.46041666666665,
+        "avgMin": null,
+        "wipes": 0,
+        "vector": [
+          3001,
+          3501,
+          3001,
+          1001,
+          4000,
+          4001,
+          7600,
+          6001,
+          2001
+        ]
+      },
+      "arms": [
+        {
+          "arm": "bp0",
+          "wallMs": 236208.81189999997,
+          "idleMs": null,
+          "evaluations": 4688,
+          "simHours": 114960,
+          "cacheHits": 0,
+          "completedGenerations": 50,
+          "adopted": true,
+          "reason": "paired lower bound 1.8184 > 0; adopt challenger",
+          "probableGain": null,
+          "incumbentVector": [
+            1501,
+            3501,
+            2501,
+            1,
+            3001,
+            2501,
+            7001,
+            4501,
+            2501
+          ],
+          "recommendedVector": [
+            1501,
+            3501,
+            2501,
+            1,
+            3001,
+            2501,
+            7001,
+            4501,
+            2501
+          ],
+          "logsTail": [
+            "Gen 48: rescored top-7 -> refreshed 7 (slots 4,6,23,10,3,5,0)",
+            "Gen 49 done: promoted=15/32 best=161.6444 newBests=0",
+            "Gen 50 done: promoted=13/32 best=161.6444 newBests=0",
+            "Budget slice reached before gen 51; stop search round.",
+            "Challenger fixed after review: reviewScore=159.7222 (searchScore=161.6444)",
+            "Safeguard 45h x 8: lcb=1.8184 gain=4.3111 -> adopt challenger"
+          ],
+          "holdoutInc": {
+            "score": 157.2145833333333,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 5.5083333333333355,
+              "sd": 3.635997510622373,
+              "se": 0.6427596240346214,
+              "ci95Low": 4.418522178349779,
+              "ci95High": 6.598144488316892
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": 0.24583333333332824,
+              "sd": 3.497131725664724,
+              "se": 0.6182113894800347,
+              "ci95Low": -0.8023558235464707,
+              "ci95High": 1.2940224902131272
+            }
+          },
+          "holdoutRec": {
+            "score": 157.2145833333333,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 5.5083333333333355,
+              "sd": 3.635997510622373,
+              "se": 0.6427596240346214,
+              "ci95Low": 4.418522178349779,
+              "ci95High": 6.598144488316892
+            }
+          }
+        },
+        {
+          "arm": "hybrid_v3",
+          "wallMs": 345588.4928000001,
+          "idleMs": 10411.763200000161,
+          "evaluations": 5370,
+          "simHours": 172860,
+          "cacheHits": 52,
+          "completedGenerations": 41,
+          "adopted": true,
+          "reason": "paired lower bound 4.8360 > 0 (n=24, alpha=0.05); adopt challenger",
+          "probableGain": null,
+          "incumbentVector": [
+            3001,
+            3501,
+            3001,
+            1001,
+            4000,
+            3501,
+            7501,
+            6001,
+            1501
+          ],
+          "recommendedVector": [
+            3001,
+            3501,
+            3001,
+            1001,
+            4000,
+            3501,
+            7501,
+            6001,
+            1501
+          ],
+          "logsTail": [
+            "Gen 37: promoted=18/36 best=162.7444 stag=11",
+            "Gen 38: promoted=18/36 best=162.7444 stag=12",
+            "Gen 39: promoted=18/36 best=162.7444 stag=13",
+            "Gen 40: promoted=18/36 best=162.7444 stag=14",
+            "Gen 41: promoted=18/36 best=162.7444 stag=15",
+            "Phase2 stop before gen 42 (time limit)"
+          ],
+          "holdoutInc": {
+            "score": 157.95416666666668,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 6.247916666666667,
+              "sd": 4.047881911436731,
+              "se": 0.7155711872548189,
+              "ci95Low": 5.034652122823563,
+              "ci95High": 7.46118121050977
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": -0.493750000000003,
+              "sd": 4.288581467523294,
+              "se": 0.7581212593391691,
+              "ci95Low": -1.7791589995134915,
+              "ci95High": 0.7916589995134855
+            }
+          },
+          "holdoutRec": {
+            "score": 157.95416666666668,
+            "avgMin": null,
+            "wipes": 0,
+            "vsV0": {
+              "n": 32,
+              "mean": 6.247916666666667,
+              "sd": 4.047881911436731,
+              "se": 0.7155711872548189,
+              "ci95Low": 5.034652122823563,
+              "ci95High": 7.46118121050977
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "constellation_temple_t0_4p",
+      "label": "Constellation Temple T0 (4p 水水自 盾.txt live)",
+      "mode": "dungeon",
+      "dims": 10,
+      "holdoutHours": 120,
+      "v0": {
+        "score": 1.3242186094608215,
+        "avgMin": 45.309739321991586,
+        "wipes": 13
+      },
+      "oracle": {
+        "score": 1.3273435896595969,
+        "avgMin": 45.2030660843341,
+        "wipes": 8,
+        "vector": [
+          2501,
+          501,
+          3001,
+          4000,
+          1501,
+          6001,
+          5001,
+          1200,
+          13501,
+          1
+        ]
+      },
+      "arms": [
+        {
+          "arm": "bp0",
+          "wallMs": 250794.19579999987,
+          "idleMs": null,
+          "evaluations": 1650,
+          "simHours": 44730,
+          "cacheHits": 0,
+          "completedGenerations": 16,
+          "adopted": false,
+          "reason": "paired lower bound -0.0040 <= 0; keep v0",
+          "probableGain": null,
+          "incumbentVector": [
+            2001,
+            4001,
+            9501,
+            2501,
+            8001,
+            14001,
+            1501,
+            9001,
+            11501,
+            1
+          ],
+          "recommendedVector": [
+            2001,
+            1001,
+            3501,
+            4000,
+            2000,
+            4000,
+            2000,
+            1200,
+            5000,
+            500
+          ],
+          "logsTail": [
+            "Gen 14 done: promoted=16/32 best=1.3333 newBests=0",
+            "Gen 15 done: promoted=16/32 best=1.3333 newBests=0",
+            "Gen 16 done: promoted=16/32 best=1.3333 newBests=0",
+            "Budget slice reached before gen 17; stop search round.",
+            "Challenger fixed after review: reviewScore=1.3111 (searchScore=1.3333)",
+            "Safeguard 120h x 8: lcb=-0.0040 gain=0.0083 -> keep v0"
+          ],
+          "holdoutInc": {
+            "score": 1.3177079905096074,
+            "avgMin": 45.53360868426983,
+            "wipes": 19,
+            "vsV0": {
+              "n": 32,
+              "mean": -0.00651061929455049,
+              "sd": 0.01594330377536957,
+              "se": 0.0028184045535202267,
+              "ci95Low": -0.011289277764730552,
+              "ci95High": -0.001731960824370429
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": 0.009635600343680238,
+              "sd": 0.019296547405184734,
+              "se": 0.0034111798809234504,
+              "ci95Low": 0.003851880043156791,
+              "ci95High": 0.015419320644203685
+            }
+          },
+          "holdoutRec": {
+            "score": 1.3242186094608215,
+            "avgMin": 45.309739321991586,
+            "wipes": 13,
+            "vsV0": {
+              "n": 32,
+              "mean": 0,
+              "sd": 0,
+              "se": 0,
+              "ci95Low": 0,
+              "ci95High": 0
+            }
+          }
+        },
+        {
+          "arm": "hybrid_v3",
+          "wallMs": 349937.91989999986,
+          "idleMs": 6062.257699999958,
+          "evaluations": 1238,
+          "simHours": 62856,
+          "cacheHits": 20,
+          "completedGenerations": 10,
+          "adopted": false,
+          "reason": "probable gain +0.0008 (SE 0.0018, LCB95 -0.0022 <= 0); keep v0",
+          "probableGain": {
+            "meanDiff": 0.0008342803194851348,
+            "se": 0.0017733652840949971,
+            "lcb": -0.0022050407866973263,
+            "ci95Low": -0.0022050407866973263,
+            "ci95High": 0.0038736014256675957
+          },
+          "incumbentVector": [
+            2501,
+            501,
+            3001,
+            4000,
+            1501,
+            6001,
+            5001,
+            1200,
+            13501,
+            1
+          ],
+          "recommendedVector": [
+            2001,
+            1001,
+            3501,
+            4000,
+            2000,
+            4000,
+            2000,
+            1200,
+            5000,
+            500
+          ],
+          "logsTail": [
+            "Gen 6: promoted=12/24 best=1.3431 stag=3",
+            "Gen 7: promoted=12/24 best=1.3431 stag=4",
+            "Gen 8: promoted=12/24 best=1.3431 stag=5",
+            "Gen 9: promoted=12/24 best=1.3431 stag=6",
+            "Gen 10: promoted=12/24 best=1.3431 stag=7",
+            "Phase2 stop before gen 11 (time limit)"
+          ],
+          "holdoutInc": {
+            "score": 1.3273435896595969,
+            "avgMin": 45.2030660843341,
+            "wipes": 8,
+            "vsV0": {
+              "n": 32,
+              "mean": 0.0031249810491297478,
+              "sd": 0.015518456822336763,
+              "se": 0.0027433015131562415,
+              "ci95Low": -0.0015263387891554098,
+              "ci95High": 0.007776300887414905
+            },
+            "gapToOracle": {
+              "n": 32,
+              "mean": 0,
+              "sd": 0,
+              "se": 0,
+              "ci95Low": 0,
+              "ci95High": 0
+            }
+          },
+          "holdoutRec": {
+            "score": 1.3242186094608215,
+            "avgMin": 45.309739321991586,
+            "wipes": 13,
+            "vsV0": {
+              "n": 32,
+              "mean": 0,
+              "sd": 0,
+              "se": 0,
+              "ci95Low": 0,
+              "ci95High": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

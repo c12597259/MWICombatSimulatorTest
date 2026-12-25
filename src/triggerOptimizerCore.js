@@ -1,6 +1,8 @@
 // V4.1F 队伍 HP Trigger 优化核心纯逻辑（不依赖 DOM / Worker，供页面与离线回归共用）。
 import combatTriggerConditionDetailMap from "./combatsimulator/data/combatTriggerConditionDetailMap.json";
 import combatTriggerDependencyDetailMap from "./combatsimulator/data/combatTriggerDependencyDetailMap.json";
+import actionDetailMap from "./combatsimulator/data/actionDetailMap.json";
+import combatMonsterDetailMap from "./combatsimulator/data/combatMonsterDetailMap.json";
 
 export const CURRENT_HP_CONDITION = "/combat_trigger_conditions/current_hp";
 export const ONE_SECOND_NS = 1e9;
@@ -474,4 +476,257 @@ export function formatTriggerChangesReport({
     });
 
     return lines.join("\n") + "\n";
+}
+
+function calcMonsterMaxHp(monsterHrid, tier = 0) {
+    const def = combatMonsterDetailMap[monsterHrid];
+    if (!def?.combatDetails) return 0;
+    const baseSta = Number(def.combatDetails.staminaLevel) || 0;
+    const safeTier = Math.max(0, Number(tier) || 0);
+    const staminaMult = 1 + 0.5 * safeTier;
+    const levelBonus = 20 * safeTier;
+    const scaledSta = staminaMult * (baseSta + levelBonus);
+    const stats = def.combatDetails.combatStats || {};
+    const flatHp = Number(stats.maxHitpoints) || 0;
+    const ratioHp = Number(stats.maxHitpointsRatio) || 0;
+    return Math.max(1, Math.floor((10 * (10 + scaledSta) + flatHp) * (1 + ratioHp)));
+}
+
+function estimateMaxRandomWaveHp(spawns, maxSpawnCount, maxTotalStrength, zoneTier) {
+    if (!Array.isArray(spawns) || spawns.length === 0 || maxSpawnCount <= 0) return 0;
+    const items = spawns
+        .map((s) => ({
+            hp: calcMonsterMaxHp(s.combatMonsterHrid, (Number(s.difficultyTier) || 0) + zoneTier),
+            str: Math.max(0, Number(s.strength) || 0),
+        }))
+        .filter((x) => x.hp > 0);
+    if (items.length === 0) return 0;
+    const maxSingle = Math.max(...items.map((x) => x.hp));
+    if (!Number.isFinite(maxTotalStrength) || maxTotalStrength <= 0) {
+        return maxSingle * maxSpawnCount;
+    }
+    // Bound max HP sum respecting maxSpawnCount and maxTotalStrength via greedy + single-monster DP check
+    const sortedByDensity = [...items].sort((a, b) => (b.hp / Math.max(1, b.str)) - (a.hp / Math.max(1, a.str)));
+    let best = maxSingle;
+    // Try packing highest HP/strength ratio items up to maxSpawnCount
+    const tryPack = (ordered) => {
+        let sum = 0;
+        let usedStr = 0;
+        let cnt = 0;
+        for (const it of ordered) {
+            while (cnt < maxSpawnCount && usedStr + it.str <= maxTotalStrength) {
+                sum += it.hp;
+                usedStr += it.str;
+                cnt++;
+            }
+        }
+        return sum;
+    };
+    best = Math.max(best, tryPack(sortedByDensity));
+    best = Math.max(best, tryPack([...items].sort((a, b) => b.hp - a.hp)));
+    // Also check homogeneous waves
+    for (const it of items) {
+        const cap = it.str > 0 ? Math.min(maxSpawnCount, Math.floor(maxTotalStrength / it.str)) : maxSpawnCount;
+        best = Math.max(best, cap * it.hp);
+    }
+    return best;
+}
+
+export function computeZoneHpProfile(request) {
+    const zoneHrid = request?.zone?.hrid || request?.zone?.zoneHrid || "";
+    const zoneTier = Math.max(0, Number(request?.zone?.difficultyTier) || 0);
+    const zoneInfo = actionDetailMap[zoneHrid]?.combatZoneInfo || null;
+    const singleLandmarks = new Set();
+    const waveLandmarks = new Set();
+    let minMobHp = Infinity;
+    let maxSingleHp = 0;
+    let maxWaveSumHp = 0;
+
+    if (zoneInfo) {
+        if (zoneInfo.isDungeon && zoneInfo.dungeonInfo) {
+            const dInfo = zoneInfo.dungeonInfo;
+            const fixedMap = dInfo.fixedSpawnsMap || {};
+            for (const waveSpawns of Object.values(fixedMap)) {
+                if (!Array.isArray(waveSpawns) || waveSpawns.length === 0) continue;
+                let waveSum = 0;
+                for (const s of waveSpawns) {
+                    const hp = calcMonsterMaxHp(s.combatMonsterHrid, (Number(s.difficultyTier) || 0) + zoneTier);
+                    if (hp <= 0) continue;
+                    minMobHp = Math.min(minMobHp, hp);
+                    maxSingleHp = Math.max(maxSingleHp, hp);
+                    singleLandmarks.add(hp);
+                    waveSum += hp;
+                }
+                if (waveSum > 0) {
+                    maxWaveSumHp = Math.max(maxWaveSumHp, waveSum);
+                    waveLandmarks.add(waveSum);
+                }
+            }
+            const randMap = dInfo.randomSpawnInfoMap || {};
+            const randPools = Object.keys(randMap).length > 0 ? Object.values(randMap) : (dInfo.randomSpawnInfo?.spawns ? [dInfo.randomSpawnInfo] : []);
+            for (const pool of randPools) {
+                const spawns = pool?.spawns || [];
+                const maxCount = Number(pool?.maxSpawnCount) || 1;
+                const maxStr = Number(pool?.maxTotalStrength) || 0;
+                for (const s of spawns) {
+                    const hp = calcMonsterMaxHp(s.combatMonsterHrid, (Number(s.difficultyTier) || 0) + zoneTier);
+                    if (hp <= 0) continue;
+                    minMobHp = Math.min(minMobHp, hp);
+                    maxSingleHp = Math.max(maxSingleHp, hp);
+                    singleLandmarks.add(hp);
+                }
+                const estWave = estimateMaxRandomWaveHp(spawns, maxCount, maxStr, zoneTier);
+                if (estWave > 0) {
+                    maxWaveSumHp = Math.max(maxWaveSumHp, estWave);
+                    waveLandmarks.add(estWave);
+                }
+            }
+        } else if (zoneInfo.fightInfo) {
+            const fInfo = zoneInfo.fightInfo;
+            const rInfo = fInfo.randomSpawnInfo || {};
+            const spawns = rInfo.spawns || [];
+            const maxCount = Number(rInfo.maxSpawnCount) || 1;
+            const maxStr = Number(rInfo.maxTotalStrength) || 0;
+            for (const s of spawns) {
+                const hp = calcMonsterMaxHp(s.combatMonsterHrid, (Number(s.difficultyTier) || 0) + zoneTier);
+                if (hp <= 0) continue;
+                minMobHp = Math.min(minMobHp, hp);
+                maxSingleHp = Math.max(maxSingleHp, hp);
+                singleLandmarks.add(hp);
+                waveLandmarks.add(hp);
+                if (maxCount >= 2) waveLandmarks.add(hp * 2);
+                if (maxCount >= 3) waveLandmarks.add(hp * Math.min(3, maxCount));
+            }
+            const estWave = estimateMaxRandomWaveHp(spawns, maxCount, maxStr, zoneTier);
+            if (estWave > 0) {
+                maxWaveSumHp = Math.max(maxWaveSumHp, estWave);
+                waveLandmarks.add(estWave);
+            }
+            for (const s of fInfo.bossSpawns || []) {
+                const hp = calcMonsterMaxHp(s.combatMonsterHrid, (Number(s.difficultyTier) || 0) + zoneTier);
+                if (hp <= 0) continue;
+                maxSingleHp = Math.max(maxSingleHp, hp);
+                maxWaveSumHp = Math.max(maxWaveSumHp, hp);
+                singleLandmarks.add(hp);
+                waveLandmarks.add(hp);
+            }
+        }
+    }
+
+    const playerMaxHpByHrid = {};
+    let maxPlayerHp = 0;
+    for (const p of request?.players || []) {
+        const input = p?.input || p;
+        const hrid = input?.hrid;
+        const sta = Array.isArray(input?.levels) ? Number(input.levels[0]) || 1 : Number(input?.staminaLevel) || 1;
+        // Generous 2.5x headroom for gear, house rooms, shrines, food/drinks, and buffs
+        const estHp = Math.max(500, Math.floor(10 * (10 + sta) * 2.5));
+        if (hrid) playerMaxHpByHrid[hrid] = estHp;
+        maxPlayerHp = Math.max(maxPlayerHp, estHp);
+    }
+
+    return {
+        zoneHrid,
+        zoneTier,
+        isDungeon: Boolean(zoneInfo?.isDungeon),
+        minMobHp: Number.isFinite(minMobHp) ? minMobHp : 0,
+        maxSingleHp,
+        maxWaveSumHp,
+        singleLandmarks: Array.from(singleLandmarks).sort((a, b) => a - b),
+        waveLandmarks: Array.from(waveLandmarks).sort((a, b) => a - b),
+        playerMaxHpByHrid,
+        maxPlayerHp,
+    };
+}
+
+export function buildAdaptiveGridValues(coord, hpProfile, { maxPoints = 44 } = {}) {
+    const dep = coord?.dependencyHrid || "";
+    const orig = Number.isFinite(Number(coord?.originalValue)) ? Math.max(0, Math.round(Number(coord.originalValue))) : null;
+    if (!hpProfile || (hpProfile.maxWaveSumHp <= 0 && hpProfile.maxSingleHp <= 0 && hpProfile.maxPlayerHp <= 0)) {
+        const set = new Set(HP_GRID_VALUES);
+        if (orig !== null) set.add(orig);
+        return Array.from(set).sort((a, b) => a - b);
+    }
+
+    let maxHp = 0;
+    let landmarks = [];
+    if (dep === "/combat_trigger_dependencies/all_enemies") {
+        maxHp = hpProfile.maxWaveSumHp;
+        landmarks = hpProfile.waveLandmarks || [];
+    } else if (dep === "/combat_trigger_dependencies/targeted_enemy") {
+        maxHp = hpProfile.maxSingleHp;
+        landmarks = hpProfile.singleLandmarks || [];
+    } else if (dep === "/combat_trigger_dependencies/self") {
+        maxHp = hpProfile.playerMaxHpByHrid?.[coord?.playerHrid] || hpProfile.maxPlayerHp;
+    } else if (dep === "/combat_trigger_dependencies/all_allies") {
+        maxHp = hpProfile.maxPlayerHp;
+    } else {
+        maxHp = hpProfile.maxWaveSumHp || hpProfile.maxSingleHp || 21000;
+        landmarks = hpProfile.waveLandmarks || [];
+    }
+
+    if (!(maxHp > 0)) {
+        const set = new Set(HP_GRID_VALUES);
+        if (orig !== null) set.add(orig);
+        return Array.from(set).sort((a, b) => a - b);
+    }
+
+    const sentinel = maxHp + 1;
+    const pinned = new Set([1, sentinel]);
+    if (orig !== null) pinned.add(orig);
+    const pts = new Set(pinned);
+
+    if (maxHp <= 3500) {
+        // Low-HP planet: dense linear coverage with zero dead-zone waste above maxHp+1
+        const step = Math.max(10, Math.round(maxHp / 24 / 10) * 10 || 10);
+        for (let v = 1 + step; v < maxHp; v += step) pts.add(v);
+        for (const lm of landmarks) {
+            if (lm > 1 && lm <= maxHp) pts.add(lm);
+        }
+    } else {
+        // Finisher / CD-preservation regime (always dense near low HP)
+        const finisherPresets = [
+            251, 501, 751, 1001, 1501, 2001, 2501, 3001, 3501, 4001,
+            5001, 6001, 7501, 9001, 11001, 13501, 16501, 21001,
+        ];
+        for (const v of finisherPresets) {
+            if (v > 1 && v < maxHp) pts.add(v);
+        }
+
+        // Exact monster/wave/boss landmarks (plus just-below threshold for >= gating)
+        for (const lm of landmarks) {
+            if (lm > 1 && lm <= maxHp) {
+                pts.add(lm);
+                pinned.add(lm);
+                const below = Math.max(2, lm - (lm >= 20000 ? 1000 : lm >= 5000 ? 500 : 100));
+                if (below > 1 && below < lm) pts.add(below);
+            }
+        }
+
+        // Log-spaced bridge across high HP range so large spans (e.g. 21k..290k) stay smooth
+        if (maxHp > 21001) {
+            const bridgeCount = Math.min(10, Math.max(5, Math.ceil(Math.log2(maxHp / 21001) * 3)));
+            for (let i = 1; i < bridgeCount; i++) {
+                const raw = 21001 * Math.pow(maxHp / 21001, i / bridgeCount);
+                const rounded = Math.round(raw / 500) * 500 + 1;
+                if (rounded > 21001 && rounded < maxHp) pts.add(rounded);
+            }
+        }
+    }
+
+    let sorted = Array.from(pts).filter((v) => Number.isInteger(v) && v >= 0 && v <= Math.max(sentinel, orig ?? 0)).sort((a, b) => a - b);
+    if (sorted.length > maxPoints) {
+        // Compact non-pinned values evenly while strictly preserving 1, originalValue, landmarks, and sentinel
+        const keep = new Set(pinned);
+        const flex = sorted.filter((v) => !keep.has(v));
+        const budget = Math.max(0, maxPoints - keep.size);
+        if (budget > 0 && flex.length > budget) {
+            for (let i = 0; i < budget; i++) {
+                const idx = Math.round((i * (flex.length - 1)) / Math.max(1, budget - 1));
+                keep.add(flex[idx]);
+            }
+        }
+        sorted = Array.from(keep).filter((v) => Number.isInteger(v) && v >= 0).sort((a, b) => a - b);
+    }
+    return sorted;
 }
