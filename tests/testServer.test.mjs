@@ -622,3 +622,49 @@ test('minor patch updates dragons and removes dungeon Wisdom in both profiles', 
     setCombatDataProfile(false);
     for (const id of dungeonIds) assert.ok(!actionDetailMap['/actions/combat/' + id].buffs.some(b => b.typeHrid === '/buff_types/wisdom'));
 });
+
+test('Mana Spring attributes only extra effective MP regen separately from natural regen', () => {
+    setCombatDataProfile(false);
+    const caster = new Player(); caster.hrid = 'player1'; caster.intelligenceLevel = 100; caster.reset();
+    const ally = new Player(); ally.hrid = 'player2'; ally.intelligenceLevel = 100; ally.reset();
+    const sim = new CombatSimulator([caster, ally], null, null);
+    sim.reset();
+
+    const maxMp = caster.combatDetails.maxManapoints;
+    const baseRegen = Math.floor(maxMp * caster.combatDetails.combatStats.mpRegenPer10);
+    assert.ok(baseRegen > 0);
+
+    // Without Mana Spring, all regen goes to "regen".
+    caster.combatDetails.currentManapoints = 0;
+    ally.combatDetails.currentManapoints = 0;
+    sim.processRegenTickEvent({ time: 10e9 });
+    assert.equal(sim.simResult.manapointsGained.player1.regen, baseRegen);
+    assert.equal(sim.simResult.manapointsGained.player1['/abilities/mana_spring'], undefined);
+    assert.equal(sim.simResult.manapointsGained.player2.regen, baseRegen);
+    assert.equal(sim.simResult.manapointsGained.player2['/abilities/mana_spring'], undefined);
+
+    // Apply party-wide Mana Spring (level 50 => ratioBoost = 0.5 + 49 * 0.005 = 0.745).
+    const manaSpring = new Ability('/abilities/mana_spring', 50, []);
+    sim.processAbilityBuffEffect(caster, manaSpring, manaSpring.abilityEffects[1]);
+    const boostedRegen = Math.floor(maxMp * caster.combatDetails.combatStats.mpRegenPer10);
+    const extraRegen = boostedRegen - baseRegen;
+    assert.ok(extraRegen > 0);
+    assert.equal(Math.floor(maxMp * caster.mpRegenPer10WithoutManaSpring), baseRegen);
+    assert.equal(Math.floor(maxMp * ally.mpRegenPer10WithoutManaSpring), baseRegen);
+
+    // Full missing MP: natural regen gets baseRegen, Mana Spring gets exact extra.
+    caster.combatDetails.currentManapoints = 0;
+    // Partial overflow: missing = baseRegen + 3 => Mana Spring only gets 3 effective MP.
+    ally.combatDetails.currentManapoints = maxMp - (baseRegen + 3);
+    sim.processRegenTickEvent({ time: 20e9 });
+    assert.equal(sim.simResult.manapointsGained.player1.regen, baseRegen * 2);
+    assert.equal(sim.simResult.manapointsGained.player1['/abilities/mana_spring'], extraRegen);
+    assert.equal(sim.simResult.manapointsGained.player2.regen, baseRegen * 2);
+    assert.equal(sim.simResult.manapointsGained.player2['/abilities/mana_spring'], 3);
+
+    // Overflow completely covered by natural regen: Mana Spring gets 0 additional credit.
+    ally.combatDetails.currentManapoints = maxMp - Math.max(1, baseRegen - 2);
+    sim.processRegenTickEvent({ time: 30e9 });
+    assert.equal(sim.simResult.manapointsGained.player2.regen, baseRegen * 2 + Math.max(1, baseRegen - 2));
+    assert.equal(sim.simResult.manapointsGained.player2['/abilities/mana_spring'], 3);
+});

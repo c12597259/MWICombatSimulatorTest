@@ -436,6 +436,7 @@ pub struct EncounterRun {
     trigger_snapshot: Vec<UnitId>,
     blaze: Ability,
     bloom: Ability,
+    mana_spring_id: u32,
 }
 impl EncounterRun {
     pub fn new(case: EncounterCase, data: Rc<DefinitionSet>) -> Result<Self, String> {
@@ -482,6 +483,7 @@ impl EncounterRun {
         }
         let rng = CombatRng::new(case.seed);
         let strings = Rc::new(crate::interner::Interner::new(data.strings.clone()));
+        let mana_spring_id = strings.intern("/abilities/mana_spring");
         for unit in units.iter_mut() {
             unit.hid = strings.intern(&unit.hrid);
         }
@@ -510,6 +512,7 @@ impl EncounterRun {
             trigger_snapshot: Vec::new(),
             blaze: Ability::proc("blaze"),
             bloom: Ability::proc("bloom"),
+            mana_spring_id,
         };
         run.push(CombatEvent::new(EventKind::Start, 0.0, None))?;
         Ok(run)
@@ -1379,13 +1382,33 @@ impl EncounterRun {
             if !self.unit(id).alive() {
                 continue;
             }
-            let details = &self.unit(id).attributes.details;
+            let unit = self.unit(id);
+            let details = &unit.attributes.details;
             let hp = (details.max_hitpoints * details.combat_stats.hp_regen_per10).floor();
             let mp = (details.max_manapoints * details.combat_stats.mp_regen_per10).floor();
+            let has_mana_spring = unit
+                .attributes
+                .combat_buff("/buff_uniques/mana_spring")
+                .is_some();
+            let base_mp = if has_mana_spring {
+                (details.max_manapoints * unit.attributes.mp_regen_per10_without_mana_spring)
+                    .floor()
+            } else {
+                0.0
+            };
             let hp = self.unit_mut(id).add_hp(hp);
             self.emit(ResultOp::Hp(id, 3, hp));
             let mp = self.unit_mut(id).add_mp(mp);
-            self.emit(ResultOp::Mp(id, 3, mp));
+            if has_mana_spring {
+                let base_added = base_mp.min(mp).max(0.0);
+                let spring_added = mp - base_added;
+                self.emit(ResultOp::Mp(id, 3, base_added));
+                if spring_added > 0.0 {
+                    self.emit(ResultOp::Mp(id, self.mana_spring_id, spring_added));
+                }
+            } else {
+                self.emit(ResultOp::Mp(id, 3, mp));
+            }
             if self.unit(id).out_of_mana {
                 self.at(EventKind::Await, self.time, Some(id))?;
             }
@@ -3080,6 +3103,104 @@ pub(crate) mod tests {
         assert_eq!(
             serde_json::to_string(&counts).unwrap(),
             r#"{"cooldownReady":2,"combatStart":4294967296}"#
+        );
+    }
+
+    #[test]
+    fn mana_spring_regen_splits_effective_mp_and_caps_overflow() {
+        let mut run = test_run();
+        let id = run.players[0];
+        let mut sim = crate::result::SimResult::with_interner(None, None, 1, run.strings.clone());
+        run.unit_mut(id).attributes.details.max_manapoints = 1000.0;
+        run.unit_mut(id)
+            .attributes
+            .details
+            .combat_stats
+            .numeric
+            .mp_regen_per10 = 0.02;
+        run.unit_mut(id)
+            .attributes
+            .mp_regen_per10_without_mana_spring = 0.02;
+
+        // Without Mana Spring: all 20 MP goes to "regen".
+        run.unit_mut(id).attributes.details.current_manapoints = 0.0;
+        run.tracing = true;
+        run.regen().unwrap();
+        assert_eq!(
+            run.operations.last().unwrap(),
+            &json!(["mp", 0, "regen", 20.0])
+        );
+
+        // Apply Mana Spring (+50% mp_regen): base regen is 10 (0.01 * 1000), boosted is 15.
+        let buff = CombatBuff {
+            instance: None,
+            unique_hrid: "/buff_uniques/mana_spring".into(),
+            type_hrid: "/buff_types/mp_regen".into(),
+            ratio_boost: 0.5,
+            flat_boost: 0.0,
+            duration: 10e9,
+            start_time: None,
+        };
+        run.buff(id, &[buff], Some(0.0)).unwrap();
+        run.unit_mut(id).attributes.details.max_manapoints = 1000.0;
+        let max_mp = run.unit(id).attributes.details.max_manapoints;
+        let base_mp = (max_mp * run.unit(id).attributes.mp_regen_per10_without_mana_spring).floor();
+        let total_mp =
+            (max_mp * run.unit(id).attributes.details.combat_stats.mp_regen_per10).floor();
+        let extra_mp = total_mp - base_mp;
+        assert_eq!((base_mp, total_mp, extra_mp), (10.0, 15.0, 5.0));
+
+        // Full missing MP: splits into base_mp and extra_mp.
+        run.operations.clear();
+        run.unit_mut(id).attributes.details.current_manapoints = 0.0;
+        run.regen().unwrap();
+        assert_eq!(
+            run.operations,
+            vec![
+                json!(["hp", 0, "regen", 0.0]),
+                json!(["mp", 0, "regen", base_mp]),
+                json!(["mp", 0, "/abilities/mana_spring", extra_mp]),
+            ]
+        );
+
+        // Partial overflow: missing = base_mp + 2 => Mana Spring gets only 2.
+        run.operations.clear();
+        run.unit_mut(id).attributes.details.current_manapoints = max_mp - (base_mp + 2.0);
+        run.regen().unwrap();
+        assert_eq!(
+            run.operations,
+            vec![
+                json!(["hp", 0, "regen", 0.0]),
+                json!(["mp", 0, "regen", base_mp]),
+                json!(["mp", 0, "/abilities/mana_spring", 2.0]),
+            ]
+        );
+
+        // Overflow covered by natural regen: Mana Spring emits nothing.
+        run.operations.clear();
+        let small_missing = (base_mp - 1.0).max(1.0);
+        run.unit_mut(id).attributes.details.current_manapoints = max_mp - small_missing;
+        run.regen().unwrap();
+        assert_eq!(
+            run.operations,
+            vec![
+                json!(["hp", 0, "regen", 0.0]),
+                json!(["mp", 0, "regen", small_missing]),
+            ]
+        );
+
+        // Verify SimResult snapshot maps interned mana_spring_id properly.
+        sim.apply(ResultOp::Mp(id, 3, base_mp), &run.units, 0.0);
+        sim.apply(
+            ResultOp::Mp(id, run.mana_spring_id, extra_mp),
+            &run.units,
+            0.0,
+        );
+        let snap = sim.snapshot();
+        assert_eq!(snap["manapointsGained"]["player1"]["regen"], json!(base_mp));
+        assert_eq!(
+            snap["manapointsGained"]["player1"]["/abilities/mana_spring"],
+            json!(extra_mp)
         );
     }
 }

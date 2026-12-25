@@ -302,6 +302,7 @@ pub struct AttributeUnit {
     monster_base: Option<Rc<MonsterStatsCache>>,
     base_levels: [f64; 7],
     pub details: CombatDetails,
+    pub(crate) mp_regen_per10_without_mana_spring: f64,
     pub experience: f64,
     buffs: Vec<BuffEntry>,
     // Hidden, weaker skill effects keep their original timers.
@@ -570,6 +571,7 @@ impl AttributeUnit {
             monster_base: None,
             base_levels,
             details: CombatDetails::default(),
+            mp_regen_per10_without_mana_spring: 0.01,
             experience: 0.0,
             buffs: Vec::new(),
             ability_buff_sources: Vec::new(),
@@ -938,6 +940,7 @@ impl AttributeUnit {
         details.total_water_resistance = resistances[1];
         details.total_nature_resistance = resistances[2];
         details.total_fire_resistance = resistances[3];
+        let base_mp_regen = stats.numeric.mp_regen_per10;
         for (value, kind) in [
             (&mut stats.numeric.hp_regen_per10, HpRegen),
             (&mut stats.numeric.mp_regen_per10, MpRegen),
@@ -946,6 +949,17 @@ impl AttributeUnit {
             *value += *value * ratio;
             *value += flat;
         }
+        let mp_regen_without_mana_spring = if let Some(entry) = self.buffs.iter().find(|entry| {
+            entry.key.as_ref() == "/buff_uniques/mana_spring"
+                && entry.buff.type_hrid.as_ref() == "/buff_types/mp_regen"
+        }) {
+            let (ratio, flat) = buffs.total(MpRegen);
+            base_mp_regen
+                + base_mp_regen * (ratio - entry.buff.ratio_boost)
+                + (flat - entry.buff.flat_boost)
+        } else {
+            stats.numeric.mp_regen_per10
+        };
         for (value, kind) in [
             (&mut stats.numeric.life_steal, LifeSteal),
             (&mut stats.numeric.physical_thorns, PhysicalThorns),
@@ -977,6 +991,7 @@ impl AttributeUnit {
         if !Rc::ptr_eq(&details.combat_stats.metadata, &stats.metadata) {
             details.combat_stats.metadata = stats.metadata;
         }
+        self.mp_regen_per10_without_mana_spring = mp_regen_without_mana_spring;
         if self.synced_definition != data.source_hash() {
             self.synced_definition.clear();
             self.synced_definition.push_str(data.source_hash());

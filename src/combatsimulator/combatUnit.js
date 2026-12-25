@@ -42,6 +42,7 @@ class CombatUnit {
     dropTable = [];
     rareDropTable = [];
     abilityManaCosts = new Map();
+    mpRegenPer10WithoutManaSpring = 0.01;
 
     // Calculated combat stats including temporary buffs
     combatDetails = {
@@ -369,8 +370,17 @@ class CombatUnit {
         this.combatDetails.combatStats.hpRegenPer10 += hpRegenBoosts.flatBoost;
 
         let mpRegenBoosts = this.getBuffBoost("/buff_types/mp_regen");
-        this.combatDetails.combatStats.mpRegenPer10 += this.combatDetails.combatStats.mpRegenPer10 * mpRegenBoosts.ratioBoost;
+        const baseMpRegen = this.combatDetails.combatStats.mpRegenPer10;
+        this.combatDetails.combatStats.mpRegenPer10 += baseMpRegen * mpRegenBoosts.ratioBoost;
         this.combatDetails.combatStats.mpRegenPer10 += mpRegenBoosts.flatBoost;
+        const manaSpringBuff = this.combatBuffs["/buff_uniques/mana_spring"];
+        if (manaSpringBuff && manaSpringBuff.typeHrid === "/buff_types/mp_regen") {
+            const nonSpringRatio = mpRegenBoosts.ratioBoost - manaSpringBuff.ratioBoost;
+            const nonSpringFlat = mpRegenBoosts.flatBoost - manaSpringBuff.flatBoost;
+            this.mpRegenPer10WithoutManaSpring = baseMpRegen + baseMpRegen * nonSpringRatio + nonSpringFlat;
+        } else {
+            this.mpRegenPer10WithoutManaSpring = this.combatDetails.combatStats.mpRegenPer10;
+        }
 
         this.combatDetails.combatStats.lifeSteal += this.getBuffBoost("/buff_types/life_steal").flatBoost;
         this.combatDetails.combatStats.physicalThorns += this.getBuffBoost(

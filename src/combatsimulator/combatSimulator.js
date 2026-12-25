@@ -923,7 +923,19 @@ class CombatSimulator extends EventTarget {
 
             let manapointRegen = Math.floor(unit.combatDetails.maxManapoints * unit.combatDetails.combatStats.mpRegenPer10);
             let manapointsAdded = unit.addManapoints(manapointRegen);
-            this.simResult.addManapointsGained(unit, "regen", manapointsAdded);
+            if (unit.combatBuffs["/buff_uniques/mana_spring"]) {
+                const baseManapointRegen = Math.floor(
+                    unit.combatDetails.maxManapoints * unit.mpRegenPer10WithoutManaSpring
+                );
+                const baseManapointsAdded = Math.max(0, Math.min(baseManapointRegen, manapointsAdded));
+                const manaSpringAdded = manapointsAdded - baseManapointsAdded;
+                this.simResult.addManapointsGained(unit, "regen", baseManapointsAdded);
+                if (manaSpringAdded > 0) {
+                    this.simResult.addManapointsGained(unit, "/abilities/mana_spring", manaSpringAdded);
+                }
+            } else {
+                this.simResult.addManapointsGained(unit, "regen", manapointsAdded);
+            }
             // console.log("Added manapoints:", manapointsAdded);
 
             // when oom check ability trigger

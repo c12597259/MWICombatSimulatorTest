@@ -32,7 +32,7 @@ function stones() { return { belt: { hrid: '/items/large_talisman_belt', enhance
     ['smite', 'shatter', 'echo', 'ability_damage'], ['fortify', 'consistency', 'overkill', 'attack_speed'],
     ['physical_amplify', 'elemental_amplify', 'critical_rate', 'critical_damage'],
 ].map((names, index) => ({ slotIndex: index + 1, modifiers: modifiers(names) })) }; }
-function loadout(testServer, talismans, interrupts, level = 0, temple = false, tankSetup = false) {
+function loadout(testServer, talismans, interrupts, level = 0, temple = false, tankSetup = false, manaSpring = false) {
     api.setCombatDataProfile(testServer);
     const raw = structuredClone(team);
     if (testServer || tankSetup) {
@@ -63,11 +63,16 @@ function loadout(testServer, talismans, interrupts, level = 0, temple = false, t
         raw[slot].triggerMap ||= {};
         raw[slot].triggerMap['/abilities/' + ability] = [{ dependencyHrid: '/combat_trigger_dependencies/targeted_enemy', conditionHrid: '/combat_trigger_conditions/charging_status', comparatorHrid: '/combat_trigger_comparators/is_active', value: 0 }];
     }
+    if (manaSpring) {
+        raw['3'].abilities[0] = { abilityHrid: '/abilities/mana_spring', level: 50 };
+        raw['3'].triggerMap ||= {};
+        raw['3'].triggerMap['/abilities/mana_spring'] = [];
+    }
     return Object.entries(raw).map(([id, value]) => api.parsePlayerJson(value, 'player' + id));
 }
 async function parity(spec) {
     await ready;
-    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple, spec.tankSetup);
+    const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple, spec.tankSetup, spec.manaSpring);
     if (spec.weapons) {
         players.length = spec.weapons.length;
         spec.weapons.forEach((weapon, i) => {
@@ -116,6 +121,7 @@ async function parity(spec) {
 }
 for (const spec of [
     { name: 'production-baseline', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 },
+    { name: 'mana-spring-regen', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2, manaSpring: true },
     { name: 'last-target-and-parry', testServer: true, zone: '/actions/combat/infernal_abyss',
         weapons: ['regal_sword', 'chaotic_flail_refined', 'sundering_crossbow'], level: 220, seconds: 1800 },
     { name: 'live-mimic', testServer: false, lab: '/monsters/mimic', tankSetup: true, talismans: true },
@@ -141,6 +147,10 @@ for (const spec of [
 ]) test(spec.name + ' matches seeded JavaScript results and RNG consumption', async () => {
     const { actual } = await parity(spec);
     if (spec.name === 'elder-dragon') assert.ok(actual.result.deaths['/monsters/elder_dragon'] > 0);
+    if (spec.manaSpring) {
+        assert.ok(actual.result.manapointsGained.player1['/abilities/mana_spring'] > 0);
+        assert.ok(actual.result.manapointsGained.player3['/abilities/mana_spring'] > 0);
+    }
     if (spec.weapons) assert.ok(Object.values(actual.result.hitpointsGained).some(row => row.parry > 0));
     if (spec.temple) {
         assert.ok(actual.result.dungeonsCompleted > 0);
