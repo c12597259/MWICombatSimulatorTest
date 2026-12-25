@@ -15,6 +15,13 @@
             pointer-events: none;
         }
         #pageMessage:empty { padding: 0; border: 0; }
+        .consumables-heading { container-type: inline-size; min-height: 1.5rem; }
+        #consumablesUsedHeading { font-size: clamp(.8125rem, 6.8cqw, 1rem); }
+        body.dark-mode #buttonConsumablesPeriod { --bs-btn-color: #e0e0e0; --bs-btn-border-color: #90949a; }
+        #buttonConsumablesPeriod { flex-shrink: 0; padding: 0 .375em; font-size: clamp(.75rem, 6cqw, .8rem); line-height: 1.5; }
+        .row > .recovery-source { display: flex; align-items: center; gap: .25em; padding-right: 0; }
+        .recovery-source > svg { flex: none; width: 1em; height: 1em; }
+        .recovery-source > span { margin-right: -.5em; }
         .ability-selection { display: flex; gap: 6px; align-items: center; min-width: 0; }
         .ability-selection > select { flex: 1; min-width: 0; width: 0; }
         .ability-picker-button { flex: 0 0 calc(2.25rem + 2px); width: calc(2.25rem + 2px); height: calc(2.25rem + 2px); border: 1px solid #888; border-radius: 5px; padding: 3px; background: #2e2f46; color: white; font-size: 20px; }
@@ -1437,8 +1444,10 @@
                             <b data-i18n="common:simulationResults.hpSpentPerHour">HP Spent per hour</b>
                         </div>
                         <div id="simulationHpSpent" class="mb-2"></div>
-                        <div class="row">
-                            <b data-i18n="common:simulationResults.consumablesUsedPerHour">Consumables used per hour</b>
+                        <div class="consumables-heading d-flex align-items-center justify-content-between gap-1">
+                            <b id="consumablesUsedHeading" data-i18n="common:simulationResults.consumablesUsedPerHour">Consumables used per hour</b>
+                            <button type="button" id="buttonConsumablesPeriod" class="btn btn-sm btn-outline-secondary"
+                                aria-controls="simulationResultConsumablesUsed" data-i18n="common:simulationResults.show24Hours">24 hours</button>
                         </div>
                         <div id="simulationResultConsumablesUsed" class="mb-2"></div>
                         <div class="row">
