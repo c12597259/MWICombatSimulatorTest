@@ -7,3 +7,4 @@ release/
 .aoci/
 aoci.txt
 aoci.*.txt
+.codegraph/

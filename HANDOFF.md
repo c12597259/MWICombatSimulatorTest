@@ -18,8 +18,8 @@
 - **Remotes**:
   - Only upstream `c1` (`https://github.com/c12597259/MWICombatSimulatorTest.git`) is configured. There is **no `origin` remote**. Never push to `c1`.
 - **Untracked / Ignored Local Paths (NEVER stage or commit)**:
-  - Ignored via `.gitignore`: `.bench/`, `.wasm-build/`, `rust/target/`, `release/`, `node_modules/`, `.aoci/`, `aoci.txt`, `aoci.*.txt`
-  - Untracked local dirs/files (leave untouched): `.codegraph/`, `.workbuddy/`, `Test/`, `native/combat-native/target/`, `native/combat-native/target-v2/`, `native/rust/`, `启动本地模拟器.bat`
+  - Ignored via `.gitignore`: `.bench/`, `.wasm-build/`, `rust/target/`, `release/`, `node_modules/`, `.aoci/`, `aoci.txt`, `aoci.*.txt`, `.codegraph/`
+  - Untracked local dirs/files (leave untouched): `.workbuddy/`, `Test/`, `native/combat-native/target/`, `native/combat-native/target-v2/`, `native/rust/`, `启动本地模拟器.bat`
 - **GitHub network**: outbound GitHub connections fail in this offline/restricted environment — rely on local git refs (`c1/main`), local builds, and local tests.
 
 ---
@@ -92,27 +92,22 @@
 
 ---
 
-## 4. AOCI Index Maintenance Guide (IMPORTANT)
+## 4. CodeGraph Index Usage Guide
 
-1. **Git Exclusion Already Configured**:
-   - `.gitignore` excludes `.aoci/`, `aoci.txt`, and `aoci.*.txt`.
-   - Confirm anytime with: `git check-ignore -v aoci.txt aoci.code.txt .aoci/state.json`.
-2. **CRITICAL — Check `runtime_repository_root` First!**:
-   - During the handoff session (2026-12-27), the connected `aoci` MCP server (`0.2.0-rc2`, `volumes-v1`) reported:
+1. **Already Initialized & Auto-Synced**:
+   - `.codegraph/codegraph.db` (~402 MB) is already initialized in this repo with its background daemon running (`daemon.pid`, `writer.pid`), continuously indexing new/modified files (verified against `src/partyLoadoutPresets.js`, `src/jigsOptimizer.js`, `src/main.js`, and `tests/partyLoadoutPresets.test.mjs`).
+   - `.codegraph/` is excluded from Git via `.gitignore` (confirm anytime with `git check-ignore -v .codegraph/codegraph.db`).
+   - **AOCI is not used for this repository** (the user opted to use CodeGraph instead; `.aoci/`, `aoci.txt`, and `aoci.*.txt` remain in `.gitignore` as a safeguard).
+2. **Primary Exploration Workflow for the Next Agent**:
+   - Call `codegraph_explore` **first** when investigating architecture, symbol definitions, callers, blast radius, or bug paths:
      ```json
-     "runtime_repository_root": "D:\\code\\DSH\\lcx_qq_dsh"
+     {
+       "projectPath": "d:\\code\\DSH\\game\\shykai-wasm-sim",
+       "query": "<symbol names, file names, or question>",
+       "maxFiles": 12
+     }
      ```
-     which is a **different repository**. No AOCI files exist yet in `d:\code\DSH\game\shykai-wasm-sim`.
-   - **NEVER** call `aoci_maintain` or `aoci_update_entry` unless `aoci_overview(check_only=true)` confirms:
-     `"runtime_repository_root": "D:\\code\\DSH\\game\\shykai-wasm-sim"`.
-3. **Bootstrap / Onboarding Scope Recommendation** (once AOCI MCP is pointed at this repo):
-   - Recommended Managed Scope: `src/`, `userscripts/`, `scripts/native-bridge.cjs`, `scripts/serve-portable.cjs`, `tests/`, `index.html` (or exclude large static JSON maps under `src/combatsimulator/data/` if noisy).
-   - Exclude: `dist/`, `.wasm-build/`, `rust/`, `native/combat-native/target/`, `native/combat-native/target-v2/`, `native/rust/`, `release/`, `node_modules/`, `.codegraph/`, `.workbuddy/`, `Test/`.
-   - Use the AOCI Guide flow to establish the initial index (`aoci_maintain` is only for incremental maintenance of an already-established index).
-4. **Normal Maintenance Loop (once initialized & bound to this repo)**:
-   - Session start: call `aoci_rules`, then `aoci_overview` (follow every `next_cursor` until completed, confirm delivery, submit attestation once).
-   - After editing managed files reaches a final stable state (tests & build green): call `aoci_maintain` once.
-   - Read each returned candidate's current source + header dictionary, then submit the complete batch via `aoci_update_entry` preserving `candidate_id`, `path`, `source_sha256`, and `code_batch_id`. Repeat if `remaining > 0` until `aligned=true`.
+   - CodeGraph returns verbatim, line-numbered on-disk source plus caller/test relationships in one call — treat shown source as already read and avoid redundant full-file reads.
 
 ---
 
