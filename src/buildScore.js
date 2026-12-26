@@ -242,7 +242,7 @@ function isBackEquipment(itemHrid, itemLocationHrid) {
         || itemDetailMap[itemHrid]?.equipmentDetail?.type === "/equipment_types/back";
 }
 
-function estimateEnhancedEquipmentCost(itemHrid, targetLevel, itemLocationHrid, fairValueFn) {
+export function estimateEnhancedEquipmentCost(itemHrid, targetLevel, itemLocationHrid, fairValueFn = getEnhancedFairValue) {
     const target = Math.max(0, Math.floor(Number(targetLevel) || 0));
     if (target < 1) return 0;
     const baseItemHrid = itemHrid.endsWith("_refined") ? itemHrid.replace("_refined", "") : itemHrid;
@@ -339,6 +339,28 @@ function calculateHouseScore(houseRooms, fairValueFn) {
     return total / SCORE_UNIT;
 }
 
+export function getAbilityExpPerBook(abilityHrid) {
+    return BASIC_BOOK_KEYS.some((key) => String(abilityHrid || "").includes(key)) ? 50 : 500;
+}
+
+export function estimateEquipmentValue(itemHrid, enhancementLevel = 0, itemLocationHrid = "", fairValueFn = getEnhancedFairValue) {
+    if (!itemHrid) return 0;
+    const enhLevel = Math.max(0, Math.floor(Number(enhancementLevel) || 0));
+    const marketValue = fairValueFn(itemHrid, enhLevel);
+    let chosenValue = marketValue;
+    if (enhLevel > 0) {
+        const enhCost = estimateEnhancedEquipmentCost(itemHrid, enhLevel, itemLocationHrid, fairValueFn);
+        if (enhCost > 0) {
+            if (marketValue > 0 && Math.abs(marketValue - enhCost) / enhCost <= 0.2) {
+                chosenValue = marketValue;
+            } else {
+                chosenValue = enhCost;
+            }
+        }
+    }
+    return chosenValue > 0 ? chosenValue : 0;
+}
+
 function calculateAbilityScore(abilities, fairValueFn) {
     let total = 0;
     if (!Array.isArray(abilities)) return 0;
@@ -346,7 +368,7 @@ function calculateAbilityScore(abilities, fairValueFn) {
         const abilityHrid = entry?.abilityHrid;
         const level = Math.floor(Number(entry?.level) || 0);
         if (!abilityHrid || level <= 0) continue;
-        const expPerBook = BASIC_BOOK_KEYS.some((key) => abilityHrid.includes(key)) ? 50 : 500;
+        const expPerBook = getAbilityExpPerBook(abilityHrid);
         let exp = 0;
         try {
             exp = getTotalExperienceForLevel(level);
@@ -377,18 +399,7 @@ function calculateEquipmentScore(equipmentList, fairValueFn) {
         if (!isCombat) continue;
 
         const enhLevel = Math.max(0, Math.floor(Number(item.enhancementLevel) || 0));
-        const marketValue = fairValueFn(itemHrid, enhLevel);
-        let chosenValue = marketValue;
-        if (enhLevel > 0) {
-            const enhCost = estimateEnhancedEquipmentCost(itemHrid, enhLevel, loc, fairValueFn);
-            if (enhCost > 0) {
-                if (marketValue > 0 && Math.abs(marketValue - enhCost) / enhCost <= 0.2) {
-                    chosenValue = marketValue;
-                } else {
-                    chosenValue = enhCost;
-                }
-            }
-        }
+        const chosenValue = estimateEquipmentValue(itemHrid, enhLevel, loc, fairValueFn);
         if (chosenValue > 0) {
             total += chosenValue * (Number(item.count ?? 1) || 1);
         }

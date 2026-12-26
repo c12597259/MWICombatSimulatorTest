@@ -1,6 +1,7 @@
 import { resolveCombatZoneHrid } from './combatsimulator/combatRules.js';
 import { getLabyrinthRequestBuffs } from './labyrinthUpgrades.js';
 import { normalizeCharacterInput } from './combatEngineInput.js';
+import { resolvePlayerPersonalBuffs } from './combatExtraBuffs.js';
 
 export function normalizeSimulationRequest(request, seed) {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('Invalid simulation seed');
@@ -8,8 +9,8 @@ export function normalizeSimulationRequest(request, seed) {
         players: request.players.map(player => {
             const input = normalizeCharacterInput(player, player.hrid);
             const extra = { ...request.extra };
+            extra.personalBuffs = request.labyrinth ? [] : resolvePlayerPersonalBuffs(player, request.extra);
             if (request.labyrinth) {
-                extra.personalBuffs = [];
                 input.food = [null, null, null];
                 input.drinks = [null, null, null];
                 input.guildBuffs.push(...getLabyrinthRequestBuffs(player, extra).map(buff => ({

@@ -129,6 +129,35 @@ export function setManualPriceOverride(itemHrid, price) {
     notifyPriceListeners();
 }
 
+export function getManualPriceOverride(itemHrid) {
+    if (!itemHrid || !manualPriceOverrides.has(itemHrid)) return null;
+    const val = manualPriceOverrides.get(itemHrid);
+    return Number.isFinite(val) ? val : null;
+}
+
+export function getMarketEntry(itemHrid, enhancementLevel = 0) {
+    if (!itemHrid) return { ask: -1, bid: -1 };
+    if (itemHrid === COIN_HRID) return { ask: 1, bid: 1 };
+    const levelKey = String(Math.max(0, Math.floor(Number(enhancementLevel) || 0)));
+    const rawEntry = rawMarketData?.[itemHrid]?.[levelKey];
+    if (rawEntry) {
+        return {
+            ask: normalizePositive(rawEntry.a),
+            bid: normalizePositive(rawEntry.b),
+        };
+    }
+    if (levelKey === "0") {
+        const derived = getPricesMap()[itemHrid];
+        if (derived) {
+            return {
+                ask: normalizePositive(derived.ask),
+                bid: normalizePositive(derived.bid),
+            };
+        }
+    }
+    return { ask: -1, bid: -1 };
+}
+
 export function clearManualPriceOverrides() {
     manualPriceOverrides.clear();
     notifyPriceListeners();
@@ -231,6 +260,17 @@ export function loadMarketDataObject(marketData, { updatedAt = Date.now(), sourc
     return true;
 }
 
+let inFlightFetch = null;
+
+function markPriceButtonLoaded(timestamp) {
+    const btn = typeof document !== "undefined" ? document.querySelector("#buttonGetPrices") : null;
+    if (btn) {
+        btn.style.backgroundColor = "#198754";
+        btn.style.borderColor = "#198754";
+        if (timestamp) btn.title = new Date(timestamp).toLocaleString();
+    }
+}
+
 export function hydrateCachedPrices() {
     if (typeof localStorage === "undefined") return false;
     try {
@@ -238,10 +278,12 @@ export function hydrateCachedPrices() {
         if (!raw) return false;
         const parsed = JSON.parse(raw);
         if (!parsed?.marketData || typeof parsed.marketData !== "object") return false;
-        return loadMarketDataObject(parsed.marketData, {
+        const loaded = loadMarketDataObject(parsed.marketData, {
             updatedAt: parsed.updatedAt || 0,
             sourceUrl: parsed.sourceUrl || "cache",
         });
+        if (loaded) markPriceButtonLoaded(parsed.updatedAt || 0);
+        return loaded;
     } catch (err) {
         console.warn("Failed to hydrate cached market prices:", err);
         return false;
@@ -252,56 +294,62 @@ export async function fetchPrices({ endpoints = MARKET_ENDPOINTS, fetchImpl = gl
     if (typeof fetchImpl !== "function") {
         return getMarketStatus();
     }
+    if (inFlightFetch) {
+        return inFlightFetch;
+    }
 
-    let response = null;
-    let chosenUrl = "";
-    for (const url of endpoints) {
-        try {
-            const candidate = await fetchImpl(url, { mode: "cors" });
-            if (candidate && candidate.ok) {
-                response = candidate;
-                chosenUrl = url;
-                break;
+    inFlightFetch = (async () => {
+        let response = null;
+        let chosenUrl = "";
+        for (const url of endpoints) {
+            try {
+                const candidate = await fetchImpl(url, { mode: "cors" });
+                if (candidate && candidate.ok) {
+                    response = candidate;
+                    chosenUrl = url;
+                    break;
+                }
+            } catch (err) {
+                console.warn("Error fetching market prices from", url, err);
             }
-        } catch (err) {
-            console.warn("Error fetching market prices from", url, err);
         }
-    }
 
-    if (!response) {
-        return getMarketStatus();
-    }
-
-    try {
-        const payload = await response.json();
-        const marketData = payload?.marketData || payload;
-        if (!marketData || typeof marketData !== "object") {
+        if (!response) {
             return getMarketStatus();
         }
-        const now = Date.now();
-        loadMarketDataObject(marketData, { updatedAt: now, sourceUrl: chosenUrl });
 
-        if (typeof localStorage !== "undefined") {
-            try {
-                localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify({
-                    updatedAt: now,
-                    sourceUrl: chosenUrl,
-                    marketData,
-                }));
-            } catch (storageErr) {
-                console.warn("Unable to cache market prices:", storageErr);
+        try {
+            const payload = await response.json();
+            const marketData = payload?.marketData || payload;
+            if (!marketData || typeof marketData !== "object") {
+                return getMarketStatus();
             }
+            const now = Date.now();
+            loadMarketDataObject(marketData, { updatedAt: now, sourceUrl: chosenUrl });
+
+            if (typeof localStorage !== "undefined") {
+                try {
+                    localStorage.setItem(MARKET_CACHE_KEY, JSON.stringify({
+                        updatedAt: now,
+                        sourceUrl: chosenUrl,
+                        marketData,
+                    }));
+                } catch (storageErr) {
+                    console.warn("Unable to cache market prices:", storageErr);
+                }
+            }
+
+            markPriceButtonLoaded(now);
+        } catch (err) {
+            console.error("Failed parsing market prices:", err);
         }
 
-        const btn = typeof document !== "undefined" ? document.querySelector("#buttonGetPrices") : null;
-        if (btn) {
-            btn.style.backgroundColor = "#198754";
-            btn.style.borderColor = "#198754";
-            btn.title = new Date(now).toLocaleString();
-        }
-    } catch (err) {
-        console.error("Failed parsing market prices:", err);
+        return getMarketStatus();
+    })();
+
+    try {
+        return await inFlightFetch;
+    } finally {
+        inFlightFetch = null;
     }
-
-    return getMarketStatus();
 }

@@ -122,6 +122,13 @@ export function computeProfitSummary(simResult, playerToDisplay, {
     };
 }
 
+export function getSelectedPriceSettings() {
+    return {
+        dropSetting: getSelectedPriceMode("selectPrices_drops", "bid"),
+        consumableSetting: getSelectedPriceMode("selectPrices_consumables", "ask"),
+    };
+}
+
 function getSelectedPriceMode(selectId, fallback) {
     const el = typeof document !== "undefined" ? document.getElementById(selectId) : null;
     return el?.value === "ask" || el?.value === "bid" ? el.value : fallback;

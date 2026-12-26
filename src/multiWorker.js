@@ -15,7 +15,9 @@ onmessage = async function ({ data }) {
         const executions = new Array(tasks.length);
         const results = await runSimulationWorkerPool(tasks, {
             createWorker: () => new Worker(new URL("rustWorker.js", import.meta.url)),
-            concurrency: getSimulationWorkerCount(navigator.hardwareConcurrency, navigator.deviceMemory),
+            concurrency: data.workerCount
+                ? Math.max(1, Math.floor(Number(data.workerCount)))
+                : getSimulationWorkerCount(navigator.hardwareConcurrency, navigator.deviceMemory),
             onProgress: progress => this.postMessage({ type: "simulation_progress", progress }),
             onResult: (index, message) => { executions[index] = message.execution; },
         });

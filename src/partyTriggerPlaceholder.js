@@ -19,6 +19,13 @@ import {
     formatTriggerChangesReport,
 } from "./triggerOptimizerCore.js";
 import { buildParamSpecs } from "./triggerSearchCore.js";
+import {
+    getDefaultWorkerCount,
+    getMaxWorkerCount,
+    getSavedWorkerCount,
+    normalizeWorkerCount,
+    saveWorkerCount,
+} from "./simulationWorkerPool.js";
 
 function localizeName(i18nPrefix, hrid, fallback) {
     const key = i18nPrefix + hrid;
@@ -90,7 +97,41 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
     const durationEl = document.getElementById("partyTriggerOptDurationHours");
     const budgetEl = document.getElementById("partyTriggerOptBudgetMinutes");
     const seedEl = document.getElementById("partyTriggerOptSeed");
+    const workersEl = document.getElementById("partyTriggerOptWorkers");
     const dualRoundEl = document.getElementById("partyTriggerOptDualRound");
+
+    let knownMaxThreads = Math.min(16, getMaxWorkerCount(navigator.hardwareConcurrency));
+    const populateWorkerSelect = (maxOverride) => {
+        if (!workersEl) return;
+        const max = Math.max(1, Math.min(16, Math.floor(Number(maxOverride) || knownMaxThreads)));
+        knownMaxThreads = max;
+        const defaultCount = getDefaultWorkerCount(max);
+        const current = normalizeWorkerCount(getSavedWorkerCount(navigator.hardwareConcurrency), max);
+        const defaultTag = globalThis.i18next?.exists?.("common:controls.defaultTag")
+            ? globalThis.i18next.t("common:controls.defaultTag")
+            : "默认";
+        workersEl.replaceChildren();
+        for (let i = 1; i <= max; i++) {
+            const opt = document.createElement("option");
+            opt.value = String(i);
+            opt.textContent = i === defaultCount ? `${i} (${defaultTag})` : String(i);
+            workersEl.appendChild(opt);
+        }
+        workersEl.value = String(current);
+    };
+    populateWorkerSelect();
+    workersEl?.addEventListener("change", () => {
+        const count = saveWorkerCount(workersEl.value, knownMaxThreads);
+        workersEl.value = String(count);
+        window.dispatchEvent(new CustomEvent("mwi-worker-count-changed", { detail: { count } }));
+    });
+    window.addEventListener("mwi-worker-count-changed", (ev) => {
+        if (!workersEl) return;
+        const next = ev?.detail?.count;
+        if (next !== undefined && String(workersEl.value) !== String(next)) {
+            workersEl.value = String(normalizeWorkerCount(next, knownMaxThreads));
+        }
+    });
     const engineInfoEl = document.getElementById("partyTriggerOptEngineInfo");
     const rosterLineEl = document.getElementById("partyTriggerOptRosterLine");
     const phaseEl = document.getElementById("partyTriggerOptPhase");
@@ -721,6 +762,7 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         if (durationEl) durationEl.disabled = running;
         if (budgetEl) budgetEl.disabled = running;
         if (seedEl) seedEl.disabled = running;
+        if (workersEl) workersEl.disabled = running;
         if (dualRoundEl) dualRoundEl.disabled = running;
         rulesBodyEl?.querySelectorAll("input[type=checkbox]").forEach((cb) => {
             cb.disabled = running;
@@ -1324,7 +1366,8 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 120) throw new Error("invalid budget minutes (0.5-120)");
         const seed = Number(seedEl?.value);
         if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("invalid seed (0-4294967295)");
-        return { hours, minutes, seed };
+        const workers = normalizeWorkerCount(workersEl?.value ?? getSavedWorkerCount(navigator.hardwareConcurrency), knownMaxThreads);
+        return { hours, minutes, seed, workers };
     }
 
     function startLegacyRun(fallbackReason = null) {
@@ -1650,6 +1693,9 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         if (data.jobId !== state.jobId) return;
         if (data.type === "info") {
             state.serviceInfo = data.info;
+            if (Number(data.info?.maxThreads) >= 1) {
+                populateWorkerSelect(data.info.maxThreads);
+            }
             return;
         }
         if (data.type === "opened") {
@@ -1807,6 +1853,7 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             optimizerSeed: params.seed,
             budgetMs,
             mode,
+            threads: params.workers,
             config: { dualRound: Boolean(dualRoundEl?.checked) },
             displayReplayMs,
         });

@@ -1,4 +1,5 @@
 import { TALISMAN_DATA } from "./talismans.js";
+import { getSavedWorkerCount } from "./simulationWorkerPool.js";
 import talismanModifierDetailMap from "./combatsimulator/data/talismanModifierDetailMap.json";
 import abilityDetailMap from "./combatsimulator/data/abilityDetailMap.json";
 import itemDetailMap from "./combatsimulator/data/itemDetailMap.json";
@@ -1094,7 +1095,7 @@ export function initTalismanOptimizer({
         marginalBox.classList.add("d-none");
         updateProgress(0, estimatedTotal);
 
-        const poolSize = Math.min(navigator.hardwareConcurrency || 4, 8);
+        const poolSize = getSavedWorkerCount(navigator.hardwareConcurrency);
         activePoolRunner = createWorkerPoolRunner({
             poolSize,
             onTaskProgress: () => {

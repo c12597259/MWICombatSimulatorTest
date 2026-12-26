@@ -4,15 +4,24 @@ import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
 import { normalizeTalismans, talismanBeltDetails } from "./talismans.js";
 import { fetchPrices, hydrateCachedPrices, getMarketStatus, onPricesUpdated } from "./marketPrices.js";
-import { updateProfitDisplay } from "./profitDisplay.js";
+import { computeProfitSummary, formatSmart, getSelectedPriceSettings, updateProfitDisplay } from "./profitDisplay.js";
 import { createBuildScoreView, getCleanPlayerTabName } from "./buildScoreView.js";
 import { initMwitoolsImportBridge } from "./mwitoolsImportBridge.js";
 import { initTalismanOptimizer } from "./talismanOptimizer.js";
 import { initPartyTriggerOptimizer } from "./partyTriggerPlaceholder.js";
+import { initJigsOptimizer } from "./jigsOptimizer.js";
+import { applyJigsPatchToPlayer } from "./jigsCostEngine.js";
+import { initPartyLoadoutPresets } from "./partyLoadoutPresets.js";
 import { normalizeSimulationRequest } from "./rustSimulationInput.js";
 import { buildPartyFingerprint } from "./triggerOptimizerCore.js";
 import { mergeSimResults, resolveRunSeeds, normalizeRunCount } from "./multiRunSim.js";
-import { getSimulationWorkerCount } from "./simulationWorkerPool.js";
+import {
+    getDefaultWorkerCount,
+    getMaxWorkerCount,
+    getSavedWorkerCount,
+    getSimulationWorkerCount,
+    saveWorkerCount,
+} from "./simulationWorkerPool.js";
 import { TEST_SERVER_STORAGE_KEY, isTestServerMode } from "./combatsimulator/combatRules.js";
 import { calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity } from "./expectedDrops.js";
 import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
@@ -22,7 +31,7 @@ if (localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true") {
 }
 setCombatDataProfile(false);
 
-import { getCombatExtraBuffs } from './combatExtraBuffs.js';
+import { PERSONAL_BUFF_KEYS, getCombatExtraBuffs, normalizePersonalBuffs } from './combatExtraBuffs.js';
 import labyrinthCrateDetailMap from './combatsimulator/data/labyrinthCrateDetailMap.json';
 import { LABYRINTH_UPGRADES, normalizeLabyrinthUpgrades } from './labyrinthUpgrades.js';
 import parsePlayerJson from "./parsePlayerJson.js";
@@ -184,6 +193,7 @@ let workerPool = [];
 
 
 let player = new Player();
+player.personalBuffs = [];
 let talismanPanel = null;
 let buildScoreView = null;
 let isHydratingSimulationPlayers = false;
@@ -773,8 +783,7 @@ function getSelectedCombatExtras() {
         mooPass: document.getElementById('mooPassToggle').checked,
         comExp: document.getElementById('comExpToggle').checked ? Number(document.getElementById('comExpInput').value) : 0,
         comDrop: document.getElementById('comDropToggle').checked ? Number(document.getElementById('comDropInput').value) : 0,
-        personalBuffs: !document.getElementById('simLabyrinthToggle').checked && document.getElementById('personalBuffsToggle').checked
-            ? Array.from(document.querySelectorAll('#personalBuffsBox input:checked'), input => input.value) : [],
+        personalBuffs: [],
     };
 }
 
@@ -2048,12 +2057,64 @@ function showSimulationResult(simResult) {
     }
 }
 
+let lastAllSimResults = null;
+
+function renderAllZonesProfitRanking(displaySimResults) {
+    const banner = document.getElementById("allZonesProfitRanking");
+    if (!banner) return;
+    const ranked = displaySimResults
+        .filter((item) => item.ExpectedDailyProfit && Number.isFinite(Number(item.ExpectedDailyProfit.value)))
+        .slice()
+        .sort((a, b) => Number(b.ExpectedDailyProfit.value) - Number(a.ExpectedDailyProfit.value));
+    if (ranked.length === 0) {
+        banner.classList.add("d-none");
+        banner.replaceChildren();
+        return;
+    }
+    const perDay = i18next.t("common:perDay", { defaultValue: "/日" });
+    const titleText = i18next.t("common:profitRankingTitle", {
+        defaultValue: i18next.language?.startsWith("zh") ? "期望日利排行" : "Daily Profit Ranking",
+    });
+    const wrap = document.createElement("div");
+    wrap.className = "d-flex flex-wrap align-items-center gap-2";
+    const title = document.createElement("strong");
+    title.textContent = `${titleText} Top ${Math.min(5, ranked.length)}：`;
+    wrap.appendChild(title);
+    ranked.slice(0, 5).forEach((item, idx) => {
+        const badge = document.createElement("span");
+        badge.className = idx === 0 ? "badge bg-success" : "badge bg-secondary";
+        const zoneLabel = String(item.ZoneName || "").startsWith("/action")
+            ? i18next.t("actionNames." + item.ZoneName, { defaultValue: item.ZoneName })
+            : String(item.ZoneName || "");
+        const tierLabel = item.DifficultyTier !== undefined && item.DifficultyTier !== null ? `T${item.DifficultyTier}` : "";
+        const meta = [tierLabel, item.Player].filter(Boolean).join(" · ");
+        badge.textContent = `#${idx + 1} ${zoneLabel}${meta ? ` (${meta})` : ""} ${item.ExpectedDailyProfit.text}${perDay}`;
+        if (item.ExpectedDailyProfit.title) badge.title = item.ExpectedDailyProfit.title;
+        wrap.appendChild(badge);
+    });
+    banner.replaceChildren(wrap);
+    if (!getMarketStatus().loaded) {
+        const warn = document.createElement("div");
+        warn.className = "text-warning mt-1";
+        warn.textContent = i18next.t("common:profitRankingNoMarket", {
+            defaultValue: i18next.language?.startsWith("zh")
+                ? "当前未加载市场价格，点击「获取价格」后刷新准确日利"
+                : "Market prices not loaded yet; click Get Prices to refresh",
+        });
+        banner.appendChild(warn);
+    }
+    banner.classList.remove("d-none");
+}
+
 function showAllSimulationResults(simResults) {
+    lastAllSimResults = simResults;
     let displaySimResults = manipulateSimResultsDataForDisplay(simResults);
     updateAllSimsModal(displaySimResults);
 
-    let isLabyrinth = simResults?.[0].isLabyrinth ?? false;
+    let isLabyrinth = simResults?.[0]?.isLabyrinth ?? false;
+    const banner = document.getElementById("allZonesProfitRanking");
     if (isLabyrinth) {
+        if (banner) banner.classList.add("d-none");
         const table = document.getElementById('allZonesData');
         const rows = table.getElementsByTagName('tr');
         const col = 3;
@@ -2065,28 +2126,35 @@ function showAllSimulationResults(simResults) {
                 cell.style.backgroundColor = 'green';
                 cell.style.color = 'white';
             }
-        }        
+        }
     } else {
+        currentSortColumn = 5;
+        currentSortDirection = 'desc';
+        sortTable('allZonesData', 5, 'desc');
+        renderAllZonesProfitRanking(displaySimResults);
+
         const table = document.getElementById('allZonesData');
         const rows = table.getElementsByTagName('tr');
         const numCols = rows[0].cells.length;
 
-        // 遍历每一列
+        // 遍历每一列（含期望日利 col=5 及总经验/各项经验）
         for (let col = 5; col < numCols; col++) {
             let max = -Infinity;
             let maxCell = null;
 
-            // 找到最大值及其单元格
             for (let row = 1; row < rows.length; row++) {
                 const cell = rows[row].cells[col];
-                const value = parseFloat(cell.textContent.replace(/,/g, ''));
-                if (value > max) {
+                const rawSort = cell.dataset.sortValue;
+                const value = rawSort !== undefined && rawSort !== ""
+                    ? Number(rawSort)
+                    : parseFloat(cell.textContent.replace(/,/g, ''));
+                if (Number.isFinite(value) && value > max) {
                     max = value;
                     maxCell = cell;
                 }
             }
 
-            if (maxCell && max != 0) {
+            if (maxCell && (col === 5 ? max > 0 : max != 0)) {
                 maxCell.style.backgroundColor = 'green';
                 maxCell.style.color = 'white';
             }
@@ -2423,9 +2491,16 @@ function initHpMpVisualization() {
 
 function manipulateSimResultsDataForDisplay(simResults) {
     let displaySimResults = [];
+    const { dropSetting, consumableSetting } = getSelectedPriceSettings();
+    const perDayLabel = i18next.t("common:perDay", { defaultValue: "/日" });
+    const profitTitleLabel = i18next.t("common:expectedDailyProfit", {
+        defaultValue: i18next.language?.startsWith("zh") ? "期望日利" : "Expected Daily Profit",
+    });
     for (let i = 0; i < simResults.length; i++) {
         for (let j = 0; j < selectedPlayers.length; j++) {
-            let playerToDisplay = "player" + selectedPlayers[j].toString();
+            let slot = selectedPlayers[j].toString();
+            let playerToDisplay = "player" + slot;
+            let playerLabel = getCleanPlayerTabName(slot) || playerToDisplay;
             let simResult = simResults[i];
             let hoursSimulated = simResult.simulatedTime / ONE_HOUR;
             let zoneName = simResult.zoneName;
@@ -2438,6 +2513,22 @@ function manipulateSimResultsDataForDisplay(simResults) {
             let encountersPerHour = (simResult.encounters / hoursSimulated).toFixed(1);
             let playerDeaths = simResult.deaths[playerToDisplay] ?? 0;
             let deathsPerHour = (playerDeaths / hoursSimulated).toFixed(2);
+
+            let expectedDailyProfit = { text: "--", value: NaN, title: "" };
+            if (!simResult.isLabyrinth && simResult.dropRateMultiplier?.[playerToDisplay]) {
+                const summary = computeProfitSummary(simResult, playerToDisplay, {
+                    dropSetting,
+                    consumableSetting,
+                });
+                const profitFmt = formatSmart(summary.dailyNoRngAfterTaxProfit);
+                const revFmt = formatSmart(summary.dailyNoRngAfterTaxRevenue);
+                const expFmt = formatSmart(summary.dailyExpenses);
+                expectedDailyProfit = {
+                    text: profitFmt.text,
+                    value: summary.dailyNoRngAfterTaxProfit,
+                    title: `${profitTitleLabel}: ${profitFmt.full}${perDayLabel} | 税后收入: ${revFmt.full}${perDayLabel} | 消耗: ${expFmt.full}${perDayLabel}`,
+                };
+            }
 
             let totalExperience = 0;
             if (simResult.experienceGained[playerToDisplay]) {
@@ -2457,7 +2548,8 @@ function manipulateSimResultsDataForDisplay(simResults) {
                 experiencePerHour[skill] = experiencePerHourValue;
             });
             let displaySimRow = {
-                "ZoneName": zoneName, "DifficultyTier": difficultyTier, "Player": playerToDisplay, "Encounters": encountersPerHour, "Deaths": deathsPerHour,
+                "ZoneName": zoneName, "DifficultyTier": difficultyTier, "Player": playerLabel, "Encounters": encountersPerHour, "Deaths": deathsPerHour,
+                "ExpectedDailyProfit": expectedDailyProfit,
                 "TotalExperience": totalExperiencePerHour, "Stamina": experiencePerHour["Stamina"],
                 "Intelligence": experiencePerHour["Intelligence"], "Attack": experiencePerHour["Attack"],
                 "Magic": experiencePerHour["Magic"], "Ranged": experiencePerHour["Ranged"],
@@ -5416,25 +5508,45 @@ function updateAllSimsModal(data) {
 
         Object.keys(item).forEach(key => {
             const cell = document.createElement('td');
-            cell.textContent = item[key];
+            const val = item[key];
+            if (val && typeof val === 'object' && 'text' in val) {
+                cell.textContent = String(val.text ?? "");
+                if (Number.isFinite(Number(val.value))) {
+                    cell.dataset.sortValue = String(val.value);
+                }
+                if (val.title) {
+                    cell.title = String(val.title);
+                }
+            } else {
+                cell.textContent = val;
+            }
             if (key === 'ZoneName') {
                 if (cell.textContent.startsWith("/action")) {
                     cell.setAttribute("data-i18n", "actionNames." + item[key]);
                 } else if (cell.textContent.startsWith("/monsters")) {
                     cell.setAttribute("data-i18n", "monsterNames." + item[key]);
                 }
-
             }
             row.appendChild(cell);
         });
 
         tableBody.appendChild(row);
     });
-
 }
 
 let currentSortColumn = null;
 let currentSortDirection = 'desc';
+
+function readSortableNumericValue(cell) {
+    if (!cell) return -Infinity;
+    const rawSort = cell.dataset?.sortValue;
+    if (rawSort !== undefined && rawSort !== "") {
+        const n = Number(rawSort);
+        return Number.isFinite(n) ? n : -Infinity;
+    }
+    const parsed = parseFloat(cell.textContent.trim().replace(/[\s,]/g, ''));
+    return Number.isFinite(parsed) ? parsed : -Infinity;
+}
 
 function sortTable(tableId, columnIndex, direction) {
     const table = document.getElementById(tableId);
@@ -5442,12 +5554,8 @@ function sortTable(tableId, columnIndex, direction) {
     const rows = Array.from(tbody.querySelectorAll('tr'));
 
     const sortedRows = rows.sort((rowA, rowB) => {
-        const cellA = rowA.children[columnIndex].textContent.trim().replace(/[\s,]/g, '');
-        const cellB = rowB.children[columnIndex].textContent.trim().replace(/[\s,]/g, '');
-
-        const valueA = parseFloat(cellA.replace(/,/g, ''));
-        const valueB = parseFloat(cellB.replace(/,/g, ''));
-
+        const valueA = readSortableNumericValue(rowA.children[columnIndex]);
+        const valueB = readSortableNumericValue(rowB.children[columnIndex]);
         return direction === 'asc' ? valueA - valueB : valueB - valueA;
     });
 
@@ -6948,6 +7056,40 @@ function initSimulationControls() {
     const totalDurationHint = document.getElementById("simulationTotalDurationHint");
     const fixedSeedToggle = document.getElementById("fixedSeedToggle");
     const simulationSeedInput = document.getElementById("inputSimulationSeed");
+    const simulationWorkersSelect = document.getElementById("selectSimulationWorkers");
+    const simulationWorkersRange = document.getElementById("simulationWorkersRange");
+
+    const populateMainWorkerSelect = () => {
+        if (!simulationWorkersSelect) return;
+        const maxWorkers = getMaxWorkerCount(navigator.hardwareConcurrency);
+        const defaultWorkers = getDefaultWorkerCount(maxWorkers);
+        const current = getSavedWorkerCount(maxWorkers);
+        const defaultTag = i18next.t("common:controls.defaultTag", {
+            defaultValue: i18next.language?.startsWith("zh") ? "默认" : "Default",
+        });
+        simulationWorkersSelect.replaceChildren();
+        for (let i = 1; i <= maxWorkers; i++) {
+            const opt = document.createElement("option");
+            opt.value = String(i);
+            opt.textContent = i === defaultWorkers ? `${i} (${defaultTag})` : String(i);
+            simulationWorkersSelect.appendChild(opt);
+        }
+        simulationWorkersSelect.value = String(current);
+        if (simulationWorkersRange) simulationWorkersRange.textContent = `1~${maxWorkers}`;
+    };
+    populateMainWorkerSelect();
+    simulationWorkersSelect?.addEventListener("change", () => {
+        const count = saveWorkerCount(simulationWorkersSelect.value, navigator.hardwareConcurrency);
+        simulationWorkersSelect.value = String(count);
+        window.dispatchEvent(new CustomEvent("mwi-worker-count-changed", { detail: { count } }));
+    });
+    window.addEventListener("mwi-worker-count-changed", (ev) => {
+        if (!simulationWorkersSelect) return;
+        const next = ev?.detail?.count;
+        if (next !== undefined && String(simulationWorkersSelect.value) !== String(next)) {
+            simulationWorkersSelect.value = String(saveWorkerCount(next, navigator.hardwareConcurrency));
+        }
+    });
 
     const updateTotalDurationHint = () => {
         if (!totalDurationHint) return;
@@ -7186,7 +7328,8 @@ function startSimulation(selectedPlayers) {
                 activeMultiRunCancel();
                 activeMultiRunCancel = null;
             }
-            const concurrency = Math.min(runs, getSimulationWorkerCount(navigator.hardwareConcurrency, navigator.deviceMemory));
+            const selectedWorkers = getSavedWorkerCount(navigator.hardwareConcurrency);
+            const concurrency = Math.min(runs, getSimulationWorkerCount(navigator.hardwareConcurrency, navigator.deviceMemory, selectedWorkers));
             const poolWorkers = [];
             const taskProgress = new Array(runs).fill(0);
             const results = new Array(runs);
@@ -7352,7 +7495,8 @@ function startSimulation(selectedPlayers) {
             players: playersToSim,
             zones: simHrids,
             simulationTimeLimit: simulationTimeLimit,
-            extra: extra
+            extra: extra,
+            workerCount: getSavedWorkerCount(navigator.hardwareConcurrency),
         };
         simStartTime = Date.now();
         if (!multiWorker) {
@@ -7926,6 +8070,7 @@ function getEquipmentSetFromUI() {
     equipmentSet.achievements = player.achievements;
     equipmentSet.guildCombatBuffLevels = player.guildCombatBuffLevels;
     equipmentSet.labyrinth = normalizeLabyrinthUpgrades(player.labyrinthUpgrades);
+    equipmentSet.personalBuffs = normalizePersonalBuffs(player.personalBuffs);
     equipmentSet.talismans = normalizeTalismans(talismanPanel?.getConfig() ?? player.talismans);
 
     return equipmentSet;
@@ -8024,6 +8169,8 @@ function loadEquipmentSetIntoUI(equipmentSet) {
     setGuildCombatBuffLevels(resolveImportedGuildCombatShrineLevels(equipmentSet));
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(equipmentSet.labyrinth ?? equipmentSet.labyrinthUpgrades);
     updateLabyrinthUpgradeUI();
+    player.personalBuffs = normalizePersonalBuffs(equipmentSet.personalBuffs);
+    syncPersonalBuffsUiFromPlayer();
 
     updateState();
     updateUI();
@@ -8087,6 +8234,10 @@ function initImportExportModal() {
         updateState();
         updateUI();
         resetImportInputs();
+        fetchPrices();
+        setTimeout(() => {
+            partyLoadoutPresetsController?.recordCurrentPartyAndSyncAll();
+        }, 60);
     });
 }
 
@@ -8166,6 +8317,7 @@ function doSoloExport() {
         achievements: player.achievements,
         guildCombatBuffLevels: player.guildCombatBuffLevels,
         labyrinth: normalizeLabyrinthUpgrades(player.labyrinthUpgrades),
+        personalBuffs: normalizePersonalBuffs(player.personalBuffs),
     };
     return copyLoadout(state, "common:messages.soloCopied");
 }
@@ -8252,6 +8404,8 @@ function doSoloImport() {
     learnedAbilityLevels = normalizeLearnedAbilityLevels(importSet);
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(importSet.labyrinth ?? importSet.labyrinthUpgrades);
     updateLabyrinthUpgradeUI();
+    player.personalBuffs = normalizePersonalBuffs(importSet.personalBuffs);
+    syncPersonalBuffsUiFromPlayer();
     player.guildCombatBuffs = Array.isArray(importSet.guildCombatBuffs)
         ? structuredClone(importSet.guildCombatBuffs)
         : [];
@@ -8439,6 +8593,7 @@ function savePreviousPlayer(playerId) {
             "guildBuildingLevelMap",
             "guildBuildingLevelDict",
             "labyrinth", "labyrinthUpgrades",
+            "personalBuffs",
         ]);
         for (const [key, value] of Object.entries(previousImportData)) {
             if (!simulatorStateKeys.has(key)) {
@@ -8465,6 +8620,7 @@ function savePreviousPlayer(playerId) {
         achievements: player.achievements,
         guildCombatBuffLevels: player.guildCombatBuffLevels,
         labyrinth: normalizeLabyrinthUpgrades(player.labyrinthUpgrades),
+        personalBuffs: normalizePersonalBuffs(player.personalBuffs),
     };
     try {
         playerDataMap[playerId] = JSON.stringify(state);
@@ -8483,6 +8639,8 @@ function updateNextPlayer(currentPlayerNumber) {
     learnedAbilityLevels = normalizeLearnedAbilityLevels(importSet);
     player.labyrinthUpgrades = normalizeLabyrinthUpgrades(importSet.labyrinth ?? importSet.labyrinthUpgrades);
     updateLabyrinthUpgradeUI();
+    player.personalBuffs = normalizePersonalBuffs(importSet.personalBuffs);
+    syncPersonalBuffsUiFromPlayer();
     player.guildCombatBuffs = Array.isArray(importSet.guildCombatBuffs)
         ? structuredClone(importSet.guildCombatBuffs)
         : [];
@@ -8600,6 +8758,7 @@ function updatePlayerCheckboxLabels() {
             label.textContent = playerName;
         });
     }
+    refreshPersonalBuffsSummary();
 }
 
 const TEAM_COMPARISON_SECTION_ORDER = [
@@ -9582,18 +9741,11 @@ function initExtraBuffSection() {
     comDropToggle.onchange = updateComDrop;
     comDropInput.onchange = updateComDrop;
 
-    // personalBuffs
-    const personalBuffKeys = [
-        "/items/seal_of_combat_drop",
-        "/items/seal_of_attack_speed",
-        "/items/seal_of_cast_speed",
-        "/items/seal_of_damage",
-        "/items/seal_of_critical_rate",
-        "/items/seal_of_wisdom",
-        "/items/seal_of_rare_find",
-    ];
+    // personalBuffs (per-player independent scrolls)
     const personalBuffsTable = document.getElementById('personalBuffsBox');
-    for (const buff of personalBuffKeys) {
+    const personalBuffsToggle = document.getElementById("personalBuffsToggle");
+    const applyAllPersonalBuffsBtn = document.getElementById("buttonApplyPersonalBuffsAll");
+    for (const buff of PERSONAL_BUFF_KEYS) {
         const buffDiv = document.createElement('div');
         buffDiv.className = 'form-check form-switch mb-1';
         const buffInput = document.createElement('input');
@@ -9601,28 +9753,134 @@ function initExtraBuffSection() {
         buffInput.type = 'checkbox';
         buffInput.id = buff.split('/').pop() + 'Toggle';
         buffInput.value = buff;
+        buffInput.addEventListener('change', () => {
+            updatePersonalBuffsState();
+            savePreviousPlayer(currentPlayerTabId);
+            updateCombatStatsUI();
+            refreshPersonalBuffsSummary();
+        });
         buffDiv.appendChild(buffInput);
         const buffLabel = document.createElement('label');
         buffLabel.className = 'form-check-label';
         buffLabel.setAttribute('for', buffInput.id);
         buffLabel.innerHTML = buff;
-        buffLabel.setAttribute("data-i18n", "itemNames." +buff);
+        buffLabel.setAttribute("data-i18n", "itemNames." + buff);
         buffDiv.appendChild(buffLabel);
 
         personalBuffsTable.appendChild(buffDiv);
     }
 
-    let personalBuffsToggle = document.getElementById("personalBuffsToggle");
     personalBuffsToggle.onchange = () => {
-        personalBuffsTable.classList.toggle('d-none');
-    }
+        personalBuffsTable.classList.toggle('d-none', !personalBuffsToggle.checked);
+        updatePersonalBuffsState();
+        savePreviousPlayer(currentPlayerTabId);
+        updateCombatStatsUI();
+        refreshPersonalBuffsSummary();
+    };
+    applyAllPersonalBuffsBtn?.addEventListener('click', applyCurrentPersonalBuffsToAll);
+    syncPersonalBuffsUiFromPlayer();
     
+}
+
+function updatePersonalBuffsState() {
+    const toggle = document.getElementById("personalBuffsToggle");
+    if (!toggle || !toggle.checked) {
+        player.personalBuffs = [];
+        return;
+    }
+    const checked = Array.from(document.querySelectorAll('#personalBuffsBox input:checked'), (input) => input.value);
+    player.personalBuffs = normalizePersonalBuffs(checked);
+}
+
+function syncPersonalBuffsUiFromPlayer() {
+    const toggle = document.getElementById("personalBuffsToggle");
+    const box = document.getElementById("personalBuffsBox");
+    const list = normalizePersonalBuffs(player.personalBuffs);
+    const selected = new Set(list);
+    if (box) {
+        box.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+            input.checked = selected.has(input.value);
+        });
+        box.classList.toggle('d-none', list.length === 0);
+    }
+    if (toggle) {
+        toggle.checked = list.length > 0;
+    }
+    if (!isHydratingSimulationPlayers) {
+        refreshPersonalBuffsSummary();
+    }
+}
+
+function refreshPersonalBuffsSummary() {
+    const currentBadge = document.getElementById("personalBuffsCurrentPlayer");
+    const summaryEl = document.getElementById("personalBuffsPartySummary");
+    const activeSlot = String(currentPlayerTabId || "1");
+    if (currentBadge) {
+        currentBadge.textContent = getCleanPlayerTabName(activeSlot) || `Player ${activeSlot}`;
+    }
+    if (!summaryEl) return;
+    const parts = [];
+    let totalEnabled = 0;
+    for (const slot of ["1", "2", "3", "4", "5"]) {
+        const checkbox = document.querySelector(`input#player${slot}.player-checkbox`);
+        const isCurrent = slot === activeSlot;
+        let slotBuffs = [];
+        let hasData = isCurrent;
+        if (isCurrent) {
+            slotBuffs = normalizePersonalBuffs(player.personalBuffs);
+        } else {
+            try {
+                const parsed = JSON.parse(playerDataMap[slot] || "null");
+                if (parsed && typeof parsed === "object") {
+                    hasData = Boolean(checkbox?.checked) || Boolean(parsed.player?.equipment?.length) || normalizePersonalBuffs(parsed.personalBuffs).length > 0;
+                    slotBuffs = normalizePersonalBuffs(parsed.personalBuffs);
+                }
+            } catch {
+                slotBuffs = [];
+            }
+        }
+        if (!hasData && !checkbox?.checked) continue;
+        totalEnabled += slotBuffs.length;
+        const name = getCleanPlayerTabName(slot) || `Player ${slot}`;
+        parts.push(`${name}(${slotBuffs.length})`);
+    }
+    const prefix = i18next.t("common:personalBuffsSummaryPrefix", {
+        defaultValue: i18next.language?.startsWith("zh") ? "卷轴状态：" : "Scrolls: ",
+    });
+    const noneText = i18next.t("common:personalBuffsNone", {
+        defaultValue: i18next.language?.startsWith("zh") ? "当前全队未启用卷轴" : "No scrolls enabled",
+    });
+    summaryEl.textContent = totalEnabled > 0 ? `${prefix}${parts.join(" · ")}` : noneText;
+}
+
+function applyCurrentPersonalBuffsToAll() {
+    updatePersonalBuffsState();
+    const buffs = normalizePersonalBuffs(player.personalBuffs);
+    for (const slot of ["1", "2", "3", "4", "5"]) {
+        try {
+            const parsed = JSON.parse(playerDataMap[slot] || "null");
+            if (parsed && typeof parsed === "object") {
+                parsed.personalBuffs = buffs.slice();
+                playerDataMap[slot] = JSON.stringify(parsed);
+            }
+        } catch {
+            // ignore invalid slot
+        }
+    }
+    refreshPersonalBuffsSummary();
+    showMessage(
+        i18next.t("common:personalBuffsAppliedAll", {
+            defaultValue: i18next.language?.startsWith("zh") ? "已将当前卷轴同步到全部队员" : "Applied current scrolls to all players",
+        }),
+        "success"
+    );
 }
 
 
 function updateState() {
     if (talismanPanel) player.talismans = talismanPanel.getConfig();
     updateLabyrinthUpgradeState();
+    updatePersonalBuffsState();
     updateEquipmentState();
     updateLevels();
     updateFoodState();
@@ -9772,6 +10030,7 @@ function buildCurrentSimulationSnapshot({ includeActivePlayer = false } = {}) {
         }
         if (!parsed || typeof parsed !== "object") continue;
         parsed.hrid = `player${slot}`;
+        parsed.personalBuffs = normalizePersonalBuffs(parsed.personalBuffs);
         if (parsed.player) {
             parsed.combatLevel = calcCombatLevel(
                 Number(parsed.player.staminaLevel) || 1,
@@ -10108,6 +10367,10 @@ const refreshProfitAndScores = () => {
             });
         }
     }
+    if (Array.isArray(lastAllSimResults) && lastAllSimResults.length > 0) {
+        showAllSimulationResults(lastAllSimResults);
+        updateContent();
+    }
 };
 
 onPricesUpdated(refreshProfitAndScores);
@@ -10118,11 +10381,123 @@ for (const id of ["selectPrices_drops", "selectPrices_consumables"]) {
     document.getElementById(id)?.addEventListener("change", refreshProfitAndScores);
 }
 hydrateCachedPrices();
-fetchPrices();
+
+let partyLoadoutPresetsController = null;
+
+function captureCurrentPartyLoadout() {
+    savePreviousPlayer(currentPlayerTabId);
+    const snapshotMap = {};
+    const playerNames = {};
+    const selectedPlayers = [];
+    for (const slot of ["1", "2", "3", "4", "5"]) {
+        if (playerDataMap[slot]) {
+            snapshotMap[slot] = playerDataMap[slot];
+        }
+        playerNames[slot] = getCleanPlayerTabName(Number(slot)) || `Player ${slot}`;
+        const cb = document.getElementById(`player${slot}`);
+        if (cb?.checked) selectedPlayers.push(slot);
+    }
+    const simDungeon = Boolean(document.getElementById("simDungeonToggle")?.checked);
+    const simLaby = Boolean(document.getElementById("simLabyrinthToggle")?.checked);
+    const target = {
+        mapType: simLaby ? "labyrinth" : (simDungeon ? "dungeon" : "zone"),
+        zoneHrid: document.getElementById("selectZone")?.value || "",
+        dungeonHrid: document.getElementById("selectDungeon")?.value || "",
+        difficultyTier: document.getElementById("selectDifficulty")?.value || "0",
+        labyrinthHrid: document.getElementById("selectLabyrinth")?.value || "",
+        roomLevel: document.getElementById("inputRoomLevel")?.value || "",
+        simulationTime: document.getElementById("inputSimulationTime")?.value || "24",
+    };
+    return {
+        playerDataMap: snapshotMap,
+        playerNames,
+        selectedPlayers: selectedPlayers.length > 0 ? selectedPlayers : [String(currentPlayerTabId || "1")],
+        target,
+    };
+}
+
+function applyPartyLoadoutPreset(preset) {
+    if (!preset?.playerDataMap) return;
+    savePreviousPlayer(currentPlayerTabId);
+    const slots = ["1", "2", "3", "4", "5"].filter((slot) => Boolean(preset.playerDataMap[slot]));
+    if (slots.length === 0) return;
+
+    for (const slot of slots) {
+        playerDataMap[slot] = typeof preset.playerDataMap[slot] === "string"
+            ? preset.playerDataMap[slot]
+            : JSON.stringify(preset.playerDataMap[slot]);
+        const tabEl = document.getElementById(`player${slot}-tab`);
+        if (tabEl) {
+            const name = preset.playerNames?.[slot];
+            const cleanName = name && String(name).trim() ? String(name).trim() : `Player ${slot}`;
+            tabEl.dataset.playerName = cleanName;
+            tabEl.textContent = cleanName;
+        }
+    }
+
+    const selected = Array.isArray(preset.selectedPlayers) && preset.selectedPlayers.length > 0
+        ? preset.selectedPlayers.map(String)
+        : [slots[0]];
+    document.querySelectorAll(".player-checkbox").forEach((cb) => {
+        cb.checked = selected.includes(cb.id.replace("player", ""));
+    });
+    updatePlayerCheckboxLabels();
+
+    const firstSlot = slots.includes(selected[0]) ? selected[0] : slots[0];
+    currentPlayerTabId = firstSlot;
+    updateNextPlayer(firstSlot);
+
+    if (preset.target) {
+        const tgt = preset.target;
+        const dungeonToggle = document.getElementById("simDungeonToggle");
+        const labyToggle = document.getElementById("simLabyrinthToggle");
+        if (dungeonToggle && labyToggle) {
+            dungeonToggle.checked = tgt.mapType === "dungeon";
+            labyToggle.checked = tgt.mapType === "labyrinth";
+            dungeonToggle.dispatchEvent(new Event("change", { bubbles: true }));
+            labyToggle.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        if (tgt.mapType === "labyrinth") {
+            const selL = document.getElementById("selectLabyrinth");
+            const inpR = document.getElementById("inputRoomLevel");
+            if (selL && tgt.labyrinthHrid) selL.value = tgt.labyrinthHrid;
+            if (inpR && tgt.roomLevel !== "") inpR.value = String(tgt.roomLevel);
+        } else if (tgt.mapType === "dungeon") {
+            const selD = document.getElementById("selectDungeon");
+            const selDiff = document.getElementById("selectDifficulty");
+            if (selD && tgt.dungeonHrid) selD.value = tgt.dungeonHrid;
+            if (selDiff && tgt.difficultyTier !== undefined) selDiff.value = String(tgt.difficultyTier);
+        } else {
+            if (tgt.zoneHrid) setSimulationZoneSelection(tgt.zoneHrid);
+            const selDiff = document.getElementById("selectDifficulty");
+            if (selDiff && tgt.difficultyTier !== undefined) selDiff.value = String(tgt.difficultyTier);
+        }
+        const simTime = document.getElementById("inputSimulationTime");
+        if (simTime && tgt.simulationTime !== undefined && tgt.simulationTime !== "") {
+            simTime.value = String(tgt.simulationTime);
+        }
+    }
+
+    updateState();
+    updateUI();
+    buildScoreView?.refreshAll();
+
+    const tabElement = document.getElementById(`player${firstSlot}-tab`);
+    if (tabElement && typeof bootstrap !== "undefined" && bootstrap.Tab) {
+        bootstrap.Tab.getOrCreateInstance(tabElement).show();
+    }
+}
+
+partyLoadoutPresetsController = initPartyLoadoutPresets({
+    captureCurrentLoadout: captureCurrentPartyLoadout,
+    applyLoadoutPreset: applyPartyLoadoutPreset,
+    showToast: (msg, type) => showMessage(msg, type),
+});
 
 initMwitoolsImportBridge({
     onAfterImport: () => {
         buildScoreView?.refreshAll();
+        partyLoadoutPresetsController?.recordCurrentPartyAndSyncAll();
     },
     showToast: (msg, type) => showMessage(msg, type),
 });
@@ -10145,10 +10520,51 @@ initTalismanOptimizer({
     getItemName: getSimulationHistoryItemName,
 });
 
+let lastJigsUndoRecord = null;
+
+function applyJigsPatchToSlot(slotIndex, changes) {
+    const slotKey = String(slotIndex);
+    savePreviousPlayer(currentPlayerTabId);
+    const prevRaw = playerDataMap[slotKey];
+    if (!prevRaw) return false;
+    let parsed = null;
+    try {
+        parsed = JSON.parse(prevRaw);
+    } catch {
+        return false;
+    }
+    const nextState = applyJigsPatchToPlayer(parsed, changes);
+    // Keep combatLevel out of stored raw payload? No, main.js ignores unknown keys and recomputes it cleanly.
+    lastJigsUndoRecord = { slotKey, prevRaw };
+    playerDataMap[slotKey] = JSON.stringify(nextState);
+    refreshPartyTriggerUiFromState();
+    return true;
+}
+
+function undoJigsPatch() {
+    if (!lastJigsUndoRecord) return null;
+    const { slotKey, prevRaw } = lastJigsUndoRecord;
+    lastJigsUndoRecord = null;
+    playerDataMap[slotKey] = prevRaw;
+    refreshPartyTriggerUiFromState();
+    return Number(slotKey) || 1;
+}
+
 initPartyTriggerOptimizer({
     getSnapshot: buildCurrentSimulationSnapshot,
     applyTriggerPatch: applyPartyTriggerPatch,
     undoTriggerPatch: undoPartyTriggerPatch,
+});
+
+initJigsOptimizer({
+    getSnapshot: buildCurrentSimulationSnapshot,
+    applyPatchToSlot: applyJigsPatchToSlot,
+    undoLastPatch: undoJigsPatch,
+    getItemName: getSimulationHistoryItemName,
+    getAbilityName: (hrid) => getLocalizedHistoryValue(`abilityNames.${hrid}`, abilityDetailMap[hrid]?.name || hrid),
+    getHouseRoomName: (hrid) => getLocalizedHistoryValue(`houseRoomNames.${hrid}`, houseRoomDetailMap[hrid]?.name || hrid),
+    fetchMarketPrices: fetchPrices,
+    showToast: (msg, type) => showMessage(msg, type),
 });
 
 for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDungeonToggle', 'simLabyrinthToggle',

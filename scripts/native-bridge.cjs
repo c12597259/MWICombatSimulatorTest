@@ -23,8 +23,14 @@ class NativeBridge {
     constructor(options = {}) {
         this.root = options.root || path.resolve(__dirname, "..");
         const detectedThreads = typeof os.availableParallelism === "function" ? os.availableParallelism() : (os.cpus()?.length || 4);
-        const requestedThreads = Number(options.threads || process.env.MWI_NATIVE_THREADS || detectedThreads);
-        this.threads = Math.min(16, Math.max(4, Number.isFinite(requestedThreads) ? Math.floor(requestedThreads) : 4));
+        const maxThreads = Math.min(16, Math.max(1, detectedThreads));
+        const defaultThreads = Math.min(4, maxThreads);
+        const requestedRaw = options.threads ?? process.env.MWI_NATIVE_THREADS;
+        const requestedThreads = requestedRaw !== undefined && requestedRaw !== "" ? Number(requestedRaw) : defaultThreads;
+        this.detectedThreads = detectedThreads;
+        this.maxThreads = maxThreads;
+        this.defaultThreads = defaultThreads;
+        this.threads = Math.min(16, Math.max(1, Number.isFinite(requestedThreads) ? Math.floor(requestedThreads) : defaultThreads));
         this.child = null;
         this.pending = new Map();
         this.buffer = "";
@@ -52,7 +58,7 @@ class NativeBridge {
         const dataDir = path.join(this.root, ".wasm-build", "data");
         this.exited = false;
         this.buffer = "";
-        this.child = spawn(
+        const child = spawn(
             exe,
             [
                 "--test-data", path.join(dataDir, "test-combat-data.json"),
@@ -63,18 +69,30 @@ class NativeBridge {
             ],
             { cwd: this.root, stdio: ["pipe", "pipe", "pipe"] }
         );
-        this.child.stderr.on("data", (chunk) => {
+        this.child = child;
+        try {
+            if (child.pid) {
+                os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+            }
+        } catch {
+            // ignore priority adjustment failures on restricted environments
+        }
+        child.stderr.on("data", (chunk) => {
             process.stderr.write(`[native] ${chunk}`);
         });
-        this.child.stdout.on("data", (chunk) => this.onStdout(chunk));
-        this.child.on("error", (error) => {
+        child.stdout.on("data", (chunk) => {
+            if (this.child === child) this.onStdout(chunk);
+        });
+        child.on("error", (error) => {
             process.stderr.write(`[native] spawn error: ${error.message}\n`);
+            if (this.child !== child) return;
             this.failAll("native_unavailable", "Native service failed to start");
         });
-        this.child.on("exit", (code, signal) => {
+        child.on("exit", (code, signal) => {
+            process.stderr.write(`[native] exited code=${code} signal=${signal}\n`);
+            if (this.child !== child) return;
             this.exited = true;
             this.child = null;
-            process.stderr.write(`[native] exited code=${code} signal=${signal}\n`);
             this.failAll("native_exited", "Native service exited");
         });
     }
@@ -109,7 +127,25 @@ class NativeBridge {
         this.pending.clear();
     }
 
+    setThreads(nextThreads) {
+        const num = Number(nextThreads);
+        if (!Number.isFinite(num)) return this.threads;
+        const clamped = Math.min(16, Math.max(1, Math.floor(num)));
+        if (clamped !== this.threads) {
+            this.stop();
+            this.threads = clamped;
+        }
+        return this.threads;
+    }
+
     rpc(op, fields = {}) {
+        const reqFields = { ...fields };
+        if (op === "open" && reqFields.threads !== undefined && reqFields.threads !== null && reqFields.threads !== "") {
+            this.setThreads(reqFields.threads);
+        }
+        if (op === "open") {
+            delete reqFields.threads;
+        }
         let child;
         try {
             this.ensureStarted();
@@ -119,12 +155,12 @@ class NativeBridge {
         }
         this.nextId += 1;
         const requestId = `n${this.nextId}`;
-        const payload = JSON.stringify({ ...fields, op, requestId }) + "\n";
+        const payload = JSON.stringify({ ...reqFields, op, requestId }) + "\n";
         return new Promise((resolve) => {
             const timer = setTimeout(() => {
                 if (!this.pending.has(requestId)) return;
                 this.pending.delete(requestId);
-                if (fields.sessionId) this.rpc("cancel", { sessionId: fields.sessionId }).catch(() => {});
+                if (reqFields.sessionId) this.rpc("cancel", { sessionId: reqFields.sessionId }).catch(() => {});
                 resolve({ requestId, ok: false, error: { code: "timeout", message: "Native request timed out" } });
             }, CALL_TIMEOUT_MS);
             this.pending.set(requestId, { resolve, timer });
@@ -137,6 +173,16 @@ class NativeBridge {
                     }
                 }
             });
+        }).then((msg) => {
+            if (msg?.ok && msg.result && typeof msg.result === "object") {
+                if (op === "info") {
+                    msg.result.maxThreads = this.maxThreads;
+                    msg.result.defaultThreads = this.defaultThreads;
+                } else if (op === "open") {
+                    msg.result.threads = this.threads;
+                }
+            }
+            return msg;
         });
     }
 
@@ -146,16 +192,18 @@ class NativeBridge {
     }
 
     stop() {
-        if (this.child) {
+        const child = this.child;
+        this.child = null;
+        this.exited = true;
+        this.failAll("native_exited", "Native service stopped");
+        if (child) {
             try {
-                this.child.stdin.end();
-                this.child.kill();
+                child.stdin.end();
+                child.kill();
             } catch {
                 // ignore
             }
-            this.child = null;
         }
-        this.exited = true;
     }
 }
 

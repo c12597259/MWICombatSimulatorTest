@@ -53,7 +53,11 @@ function applyImportedMeta(meta) {
             const name = meta.playerIDs[i];
             if (typeof name === "string" && name.trim()) {
                 const tab = document.getElementById(`player${i + 1}-tab`);
-                if (tab) tab.textContent = name.trim();
+                if (tab) {
+                    const cleanName = name.trim();
+                    tab.dataset.playerName = cleanName;
+                    tab.textContent = cleanName;
+                }
             }
         }
     }
@@ -158,8 +162,21 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
             return false;
         }
         const text = typeof raw === "string" ? raw : JSON.stringify(raw);
-        applyImportPayloadThroughDom(text, { onAfterImport });
-        showToast?.("已通过桥接脚本导入当前数据。", "success");
+        const payload = applyImportPayloadThroughDom(text, { onAfterImport });
+        const meta = payload?.meta || (typeof raw === "object" ? raw : null);
+        const importedCount = Array.isArray(meta?.importedPlayerPositions)
+            ? meta.importedPlayerPositions.filter(Boolean).length
+            : 1;
+        const missing = Array.isArray(meta?.missingTeammates) ? meta.missingTeammates : [];
+        if (missing.length > 0) {
+            const names = missing.map((m) => m.name || `槽位${m.slot}`).join("、");
+            showToast?.(
+                `已导入 ${importedCount} 名队员；仍有 ${missing.length} 名队友未捕获资料（${names}），请先在游戏内点击查看他们的个人资料后再点导入。`,
+                "warning"
+            );
+        } else {
+            showToast?.(`已通过桥接脚本导入当前数据（共 ${importedCount} 名队员）。`, "success");
+        }
         return true;
     };
 

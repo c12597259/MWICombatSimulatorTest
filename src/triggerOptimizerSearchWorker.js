@@ -109,10 +109,11 @@ async function handleStart(data) {
         }
         post({ type: "info", info });
 
-        const opened = await nativeRpc("open", { request: data.request, targets });
+        const opened = await nativeRpc("open", { request: data.request, targets, threads: data.threads });
+        const activeThreads = Number(opened.threads) || Number(data.threads) || Number(info?.threads) || 4;
         sessionId = opened.sessionId;
         job.sessionId = sessionId;
-        post({ type: "opened", server: opened.server, environmentFingerprint: opened.environmentFingerprint });
+        post({ type: "opened", server: opened.server, environmentFingerprint: opened.environmentFingerprint, threads: activeThreads });
         const serverEntry = (info.servers || []).find((s) => s.name === opened.server);
         const cacheKeyBase = {
             dataFingerprint: serverEntry?.dataFingerprint ?? null,
@@ -152,7 +153,7 @@ async function handleStart(data) {
         };
         const config = {
             ...(data.config && typeof data.config === "object" ? data.config : {}),
-            threads: info?.threads || 12,
+            threads: activeThreads,
             coordinates,
         };
         const result = await runTriggerSearch({
@@ -175,7 +176,7 @@ async function handleStart(data) {
         if (job.cancelled) {
             post({ type: "cancelled", reason: "cancelled" });
         } else {
-            post({ type: "done", result, engine: { server: opened.server, serviceVersion: info.version, threads: info.threads } });
+            post({ type: "done", result, engine: { server: opened.server, serviceVersion: info.version, threads: activeThreads } });
         }
     } catch (e) {
         if (e instanceof SearchCancelledError || job.cancelled) {

@@ -18,7 +18,7 @@ export function getCleanPlayerTabName(slotOrKey) {
     const slot = String(slotOrKey ?? "").replace(/^player/i, "");
     const tabEl = document.getElementById(`player${slot}-tab`);
     if (!tabEl) return `Player ${slot}`;
-    return tabEl.dataset.playerName || extractRawName(tabEl) || `Player ${slot}`;
+    return extractRawName(tabEl) || tabEl.dataset.playerName || `Player ${slot}`;
 }
 
 export function createBuildScoreView({
@@ -43,7 +43,7 @@ export function createBuildScoreView({
         const tabEl = document.getElementById(`player${slot}-tab`);
         if (!tabEl) return;
 
-        const name = tabEl.dataset.playerName || extractRawName(tabEl) || `Player ${slot}`;
+        const name = extractRawName(tabEl) || tabEl.dataset.playerName || `Player ${slot}`;
         tabEl.dataset.playerName = name;
 
         const score = scoresBySlot[slot];
