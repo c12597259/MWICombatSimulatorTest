@@ -41,13 +41,13 @@ export function createProfitPanel(root, { getDefinition, itemName, translate: t 
 
     function show(result, player, drops, hours) {
         if (!(hours > 0)) return clear();
-        current = { items: profitItems(result, player, drops, getDefinition), hours, dungeon: result.isDungeon };
+        current = { items: profitItems(result, player, drops, getDefinition, hours), dungeon: result.isDungeon };
         void request(current);
     }
 
     function render() {
         if (!current) return;
-        const { snapshot, items, hours, loading, failed, dungeon } = current;
+        const { snapshot, items, loading, failed, dungeon } = current;
         const expanded = root.querySelector('details')?.open;
         const heading = element('div', '', 'd-flex align-items-center justify-content-between flex-wrap gap-1 mb-1');
         const modes = element('div', '', 'drop-inventory-modes mt-0');
@@ -74,8 +74,7 @@ export function createProfitPanel(root, { getDefinition, itemName, translate: t 
             line('income', income);
             line('supplies', supplies);
             if (items.keys.size) line('keys', keys);
-            line('profit', profit, 'profit-total');
-            line('daily', profit * 24 / hours, 'fw-bold');
+            line('daily', profit, 'profit-total fw-bold');
             const missing = rows.filter(row => row.amount === null);
             if (missing.length) root.append(element('div', t('missing') + ' · ' + missing.map(r => itemName(r.id)).join(', '), 'profit-note'));
             const details = element('details', '', 'small mt-1');
@@ -89,7 +88,7 @@ export function createProfitPanel(root, { getDefinition, itemName, translate: t 
                 grid.append(element('b', t(group)), element('b', t('unit')), element('b', t('subtotal')));
                 for (const { id, count, price, amount } of entries.sort((a, b) => b.amount - a.amount)) {
                     grid.append(element('span', itemName(id) + ' × ' + quantity.format(count)),
-                        element('span', price === null ? '—' : quantity.format(price)),
+                        element('span', price === null ? '—' : money.format(price)),
                         element('span', amount === null ? '—' : money.format(amount)));
                 }
                 details.append(grid);

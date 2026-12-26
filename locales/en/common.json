@@ -312,7 +312,7 @@
     "dropTotal": "Drops (Total)",
     "expectedDropsTotal": "Expected Drops (Total)",
     "combatProfit": {
-        "title": "Expected profit",
+        "title": "Expected profit/day",
         "ask": "Ask",
         "bid": "Bid",
         "askHint": "List at the lowest ask",
@@ -320,7 +320,6 @@
         "income": "Loot after tax",
         "supplies": "Consumables",
         "keys": "Keys",
-        "profit": "Total net profit",
         "daily": "Daily profit",
         "details": "Price breakdown",
         "unit": "Price",
@@ -329,7 +328,7 @@
         "failed": "Market prices unavailable",
         "refresh": "Refresh prices",
         "missing": "Excluded",
-        "rules": "Market sales incur 2% tax. Coins are tax-free. Costs use the lowest ask. Untradeable chests use expected contents. Items without quotes are excluded.",
+        "rules": "Market sales incur 2% tax. Coins are tax-free. Costs use the lowest ask.",
         "dungeon": "One entry key per clear or failure, plus one chest key per locked chest."
     },
     "chooseAbilityIcon": "Choose ability icons",
