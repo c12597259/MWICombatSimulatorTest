@@ -27,7 +27,25 @@ const {
     inferGuildCombatShrineLevels,
     normalizeGuildCombatShrineLevels,
     resolveImportedGuildCombatShrineLevels,
+    teamWithShrineLevels,
 } = await import(shrineModuleUrl);
+
+test('team export includes individual levels for all five slots, including untouched imports', () => {
+    const team = {
+        1: JSON.stringify({ player: {}, guildCombatBuffLevels: { force: 0 }, guildShrine: { force: 9 } }),
+        2: JSON.stringify({ player: {}, guildShrine: { tempo: 7 }, characterName: 'second' }),
+        3: JSON.stringify({ player: { shrines: { '/shrines/spirit': 12 } } }),
+        4: JSON.stringify({ player: {}, guildCombatBuffs: [{ typeHrid: '/buff_types/rare_find', flatBoost: 0.3 }] }),
+        5: { player: {}, guildShrineLevels: { scholar: 4 } },
+    };
+    const exported = JSON.parse(JSON.stringify(teamWithShrineLevels(team)));
+    assert.deepEqual(Object.values(exported).map(row => Object.values(JSON.parse(row).guildCombatBuffLevels)), [
+        [0,0,0,0,0], [0,7,0,0,0], [0,0,12,0,0], [0,0,0,20,0], [0,0,0,0,4],
+    ]);
+    assert.deepEqual(teamWithShrineLevels(exported), exported);
+    assert.equal(JSON.parse(exported[2]).characterName, 'second');
+    assert.equal(JSON.parse(team[2]).guildCombatBuffLevels, undefined);
+});
 
 test('imports the v1.5.7 guildShrine format sent to our simulator', () => {
     assert.deepEqual(resolveImportedGuildCombatShrineLevels({guildShrine: {force: 12, tempo: 8, spirit: 20}}),

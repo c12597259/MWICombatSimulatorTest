@@ -64,6 +64,12 @@
         .drop-inventory-modes { display: flex; gap: 4px; margin-top: 8px; }
         .drop-inventory-modes > button { border: 1px solid #7a7c8c; border-radius: 4px; padding: 3px 10px; background: transparent; color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; }
         .drop-inventory-modes > button[aria-pressed="true"] { background: #3564bb; border-color: #3564bb; color: white; }
+        #simulationResultProfit { font-variant-numeric: tabular-nums; }
+        #simulationResultProfit:not(:empty) { margin-top: 1rem; }
+        #simulationResultProfit .profit-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .2rem .75rem; }
+        .profit-detail > :not(:nth-child(3n + 1)) { text-align: right; }
+        .profit-note { font-size: .8rem; opacity: .8; margin-top: .25rem; }
+        .profit-total { border-top: 1px solid #8886; margin-top: .25rem; padding-top: .25rem; }
         .drop-inventory-list { margin-top: 8px; }
         .drop-inventory-text-row { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
         .drop-inventory-text-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
@@ -1508,6 +1514,7 @@
                             <b data-i18n="common:expectedDropsTotal">Expected Drops (Total)</b>
                         </div>
                         <div class="row" id="simulationResultDrops"></div>
+                        <section id="simulationResultProfit"></section>
                         <div class="pt-3 d-none" id="fragmentTimeCostSection">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 <b data-i18n="common:fragmentTimeCost.title">Key Fragment Time Cost</b>

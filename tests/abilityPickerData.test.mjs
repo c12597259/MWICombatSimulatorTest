@@ -44,6 +44,8 @@ test('recommendations distinguish all nine weapon roles using combat metadata', 
         assert(!isAbilityRecommended(abilities['/abilities/' + excluded], profile), weapon);
         for (const id of ['heal', 'revive', 'toughness', 'speed_aura', 'mystic_aura']) assert(isAbilityRecommended(abilities['/abilities/' + id], profile), `${weapon}: ${id}`);
         assert.equal(isAbilityRecommended(abilities['/abilities/taunt'], profile), role === 'tank');
+        assert(isAbilityRecommended(abilities['/abilities/provoke'], profile), weapon);
+        assert.equal(isAbilityRecommended(abilities['/abilities/smoke_burst'], profile), ['nature', 'fire'].includes(role), weapon);
     }
     const trident = inferAbilityWeaponProfile(items['/items/rippling_trident_refined']);
     assert.equal(trident.role, 'water');

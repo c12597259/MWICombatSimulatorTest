@@ -19,7 +19,8 @@ export function isAbilityRecommended(ability, profile) {
     // Without a recognized weapon, do not guess that an unarmed character is a hammer build.
     if (!profile) return true;
     // Team composition, rather than the caster's weapon alone, determines useful auras.
-    if (ability.isSpecialAbility) return true;
+    if (ability.isSpecialAbility || ability.hrid === '/abilities/provoke') return true;
+    if (profile.role === 'nature' && ability.hrid === '/abilities/smoke_burst') return true;
     const damage = (ability.abilityEffects ?? []).filter(effect => effect.effectType === '/ability_effect_types/damage');
     if (damage.length) return damage.some(effect => {
         const style = effect.combatStyleHrid?.split('/').pop();

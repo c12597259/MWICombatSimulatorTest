@@ -5,7 +5,8 @@ import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.j
 import { normalizeTalismans } from "./talismans.js";
 import { TEST_SERVER_STORAGE_KEY, isTestServerMode } from "./combatsimulator/combatRules.js";
 import { calcExpectedDropMap, getChestRuneYields, getLabyrinthPurity } from "./expectedDrops.js";
-import { getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
+import { getCombatDefinition, getCombatDrinksForEditor, setCombatDataProfile } from "./combatsimulator/combatDataProfile.js";
+import { createProfitPanel } from "./profitPanel.js";
 // 测试服开关暂时隐藏，避免旧 localStorage 停留在测试服档案。
 if (localStorage.getItem(TEST_SERVER_STORAGE_KEY) === "true") {
     localStorage.removeItem(TEST_SERVER_STORAGE_KEY);
@@ -52,6 +53,7 @@ import {
     normalizeGuildCombatShrineLevel,
     normalizeGuildCombatShrineLevels,
     resolveImportedGuildCombatShrineLevels,
+    teamWithShrineLevels,
 } from "./guildCombatShrines.js";
 import { compareTeamPresetWithCurrent } from "./teamPresetComparison.js";
 import {
@@ -1535,6 +1537,7 @@ function refreshCombatProfileOptions() {
 
 function clearCombatProfileResults() {
     currentSimResults = {}; lastSimulationExperienceSnapshot = {};
+    profitPanel.clear();
     for (const suffix of ["Kills", "PlayerDeaths", "ExperienceGain", "ConsumablesUsed", "ManaUsed", "HealthRestored", "ManaRestored",
         "TotalDamageDone", "TotalDamageTaken", "Drops", "FragmentTimeCost"]) {
         document.getElementById("simulationResult" + suffix)?.replaceChildren();
@@ -5612,6 +5615,7 @@ function showKills(simResult, playerToDisplay) {
         appendRuneEstimate(dropsResultDiv, "hourly", new Map(rates));
         if (simResult.isDungeon) appendRuneEstimate(dropsResultDiv, "opening", getChestRuneYields(expectedDropMap, simResult.testServer));
     }
+    profitPanel.show(simResult, playerToDisplay, expectedDropMap, simResult.simulatedTime / ONE_HOUR);
     showFragmentTimeCosts(simResult, playerToDisplay, expectedDropMap, hoursSimulated);
 }
 
@@ -7859,7 +7863,7 @@ async function copyLoadout(data, successKey) {
 }
 
 function doGroupExport() {
-    return copyLoadout(playerDataMap, "common:messages.groupCopied");
+    return copyLoadout(teamWithShrineLevels(playerDataMap), "common:messages.groupCopied");
 }
 
 function doSoloExport() {
@@ -7975,7 +7979,7 @@ function doGroupImport() {
             }
         }
     } else {
-        playerDataMap = JSON.parse(value);
+        playerDataMap = teamWithShrineLevels(JSON.parse(value));
         for (let i of ['1', '2', '3', '4', '5']) {
             if (typeof playerDataMap[i] === "string") {
                 playerDataMap[i] = normalizePlayerImportData(i, playerDataMap[i]);
@@ -9426,6 +9430,13 @@ function updateContent() {
         }
     });
 }
+
+const profitPanel = createProfitPanel(document.getElementById("simulationResultProfit"), {
+    getDefinition: getCombatDefinition,
+    itemName: getSimulationHistoryItemName,
+    translate: key => i18next.t("common:combatProfit." + key),
+});
+i18next.on("languageChanged", profitPanel.render);
 
 talismanPanel = createTalismanPanel(document.getElementById("talismanPanel"), {
     onChange: config => { player.talismans = config; updateState(); updateUI(); },

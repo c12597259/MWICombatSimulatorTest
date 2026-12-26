@@ -226,6 +226,20 @@ export function resolveImportedGuildCombatShrineLevels(data = {}) {
     return inferGuildCombatShrineLevels(source.guildCombatBuffs ?? player?.guildCombatBuffs);
 }
 
+// Inactive slots may still contain the original importer's shrine fields.
+// Preserve the team format (one JSON string per slot) without switching tabs.
+export function teamWithShrineLevels(players) {
+    const team = { ...players };
+    for (const slot of ["1", "2", "3", "4", "5"]) {
+        const raw = team[slot];
+        if (!raw) continue;
+        const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!data?.player) continue;
+        team[slot] = JSON.stringify({ ...data, guildCombatBuffLevels: resolveImportedGuildCombatShrineLevels(data) });
+    }
+    return team;
+}
+
 export function isKnownGuildCombatShrineBuffType(typeHrid) {
     return KNOWN_BUFF_TYPES.has(typeHrid);
 }
