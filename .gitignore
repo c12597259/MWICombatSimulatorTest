@@ -4,3 +4,6 @@ node_modules/
 .wasm-build/
 rust/target/
 release/
+.aoci/
+aoci.txt
+aoci.*.txt
