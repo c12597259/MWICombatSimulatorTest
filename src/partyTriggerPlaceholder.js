@@ -646,14 +646,27 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
                 : null,
             search: sr.search
                 ? {
+                      revision: sr.search.revision,
                       rounds: Array.isArray(sr.search.rounds) ? sr.search.rounds : [],
                       completedGenerations: sr.search.completedGenerations,
                       skippedGenerations: sr.search.skippedGenerations,
+                      requestedTasks: sr.search.requestedTasks,
                       evaluations: sr.search.evaluations,
+                      validEvaluations: sr.search.validEvaluations,
+                      failedEvaluations: sr.search.failedEvaluations,
                       simHours: sr.search.simHours,
                       cacheHits: sr.search.cacheHits,
+                      duplicateTasks: sr.search.duplicateTasks,
+                      duplicateHours: sr.search.duplicateHours,
+                      uniqueEvaluatedVectors: sr.search.uniqueEvaluatedVectors,
+                      retries: sr.search.retries,
                       archiveUniqueCount: sr.search.archiveUniqueCount,
+                      limitedStages: Array.isArray(sr.search.limitedStages) ? sr.search.limitedStages : [],
+                      truncatedByBudget: sr.search.truncatedByBudget,
                       budgetStopReason: sr.search.budgetStopReason,
+                      actualThreads: sr.search.actualThreads,
+                      actualElapsedMs: sr.search.actualElapsedMs,
+                      stageMs: sr.search.stageMs,
                   }
                 : null,
             budget: sr.budget,
@@ -1680,7 +1693,7 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
         if (state.stopped) return;
         state.stopped = reason;
         try {
-            state.worker?.postMessage({ type: "cancel" });
+            state.worker?.postMessage({ type: "cancel", jobId: state.jobId });
         } catch {
             // ignore
         }
@@ -1717,8 +1730,8 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             return;
         }
         if (data.type === "unavailable") {
-            if (state.stopped) {
-                finishSearchStopped(state, state.stopped);
+            if (state.stopped || data.code === "budget_exhausted") {
+                finishSearchStopped(state, state.stopped || "budget", data.message);
                 return;
             }
             const reason = data.message || data.code || "native service unavailable";
@@ -1736,7 +1749,8 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             return;
         }
         if (data.type === "cancelled") {
-            finishSearchStopped(state, state.stopped || "cancelled", data.reason);
+            const stopReason = state.stopped || (data.code === "budget_exhausted" ? "budget" : "cancelled");
+            finishSearchStopped(state, stopReason, data.reason);
             return;
         }
         if (data.type === "error") {
@@ -1789,11 +1803,16 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             ...c,
             playerName: getPartyName(latestSnapshot, c.playerHrid),
         }));
+        const startedEpochMs = Date.now();
+        const deadlineEpochMs = startedEpochMs + budgetMs;
+        const cleanupReserveMs = Math.min(2000, Math.max(0, Math.floor(budgetMs * 0.05)));
         const state = {
             jobId,
             worker,
             mode,
             budgetMs,
+            startedEpochMs,
+            deadlineEpochMs,
             startedAt: performance.now(),
             deadline: performance.now() + budgetMs,
             selectedCoords: selectedWithNames,
@@ -1852,6 +1871,9 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
             })),
             optimizerSeed: params.seed,
             budgetMs,
+            startedEpochMs,
+            deadlineEpochMs,
+            cleanupReserveMs,
             mode,
             threads: params.workers,
             config: { dualRound: Boolean(dualRoundEl?.checked) },

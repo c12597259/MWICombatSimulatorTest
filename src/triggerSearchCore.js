@@ -2,9 +2,16 @@
 // Extracted from stage42-crn-racing-ablation B_P0 + arbitration.mjs for the
 // product popup. The native service only evaluates; all search decisions happen here.
 import { computeZoneHpProfile, buildAdaptiveGridValues, HP_GRID_VALUES } from "./triggerOptimizerCore.js";
-import { runTriggerSearchV2, alignEvaluatorResults, calcFitnessV2, deriveV2SeedPools, tCriticalOneSided05 } from "./triggerSearchV2.js";
+import {
+    runTriggerSearchV2,
+    alignEvaluatorResults,
+    calcFitnessV2,
+    deriveV2SeedPools,
+    tCriticalOneSided05,
+    InvalidEvaluationError,
+} from "./triggerSearchV2.js";
 
-export { alignEvaluatorResults, calcFitnessV2, deriveV2SeedPools, tCriticalOneSided05 };
+export { alignEvaluatorResults, calcFitnessV2, deriveV2SeedPools, tCriticalOneSided05, InvalidEvaluationError };
 
 export const OPTIMIZER_CORE_VERSION = "v41f-stage42-bp0-1";
 export const INVALID_SCORE = -1e9;
@@ -358,43 +365,150 @@ function isValidEntry(entry) {
     return Number.isFinite(Number(entry.hours)) && Number(entry.hours) > 0;
 }
 
-export function normalizeNativeEvalEntry(entry) {
-    if (!entry || entry.status !== "ok" || !entry.metrics) {
+function isPlainObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStrictFinitePositiveNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function isStrictNonNegativeSafeInt(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isValidSimTimeConsistency(simulatedTimeNs, hours) {
+    if (!isStrictFinitePositiveNumber(simulatedTimeNs) || !isStrictFinitePositiveNumber(hours)) return false;
+    return Math.abs(simulatedTimeNs / ONE_HOUR_NS - hours) <= Math.max(1e-6, hours * 1e-6);
+}
+
+export function validateNativeMetrics(metrics, mode = undefined) {
+    if (!isPlainObject(metrics)) {
+        return { ok: false, field: "metrics", reason: "must be a plain object" };
+    }
+    if (!isStrictFinitePositiveNumber(metrics.hours)) {
+        return { ok: false, field: "hours", reason: "must be a finite positive number" };
+    }
+    if (!isStrictNonNegativeSafeInt(metrics.encounters)) {
+        return { ok: false, field: "encounters", reason: "must be a non-negative safe integer" };
+    }
+    if (!isStrictNonNegativeSafeInt(metrics.wipes)) {
+        return { ok: false, field: "wipes", reason: "must be a non-negative safe integer" };
+    }
+    if (metrics.simulatedTimeNs !== undefined && !isValidSimTimeConsistency(metrics.simulatedTimeNs, metrics.hours)) {
+        return { ok: false, field: "simulatedTimeNs", reason: "inconsistent with hours" };
+    }
+    const isDungeon = mode === "dungeon" || metrics.isDungeon === true;
+    if (isDungeon) {
+        if (!isStrictNonNegativeSafeInt(metrics.dungeonsCompleted)) {
+            return { ok: false, field: "dungeonsCompleted", reason: "must be a non-negative safe integer" };
+        }
+        if (!isStrictNonNegativeSafeInt(metrics.dungeonsFailed)) {
+            return { ok: false, field: "dungeonsFailed", reason: "must be a non-negative safe integer" };
+        }
+    }
+    return { ok: true };
+}
+
+export function normalizeNativeEvalEntry(entry, modeOrOptions = undefined) {
+    let mode = undefined;
+    if (modeOrOptions === "planet" || modeOrOptions === "dungeon") {
+        mode = modeOrOptions;
+    } else if (isPlainObject(modeOrOptions) && (modeOrOptions.mode === "planet" || modeOrOptions.mode === "dungeon")) {
+        mode = modeOrOptions.mode;
+    }
+    if (!isPlainObject(entry)) {
         return {
-            candidateId: entry?.candidateId ?? "",
-            seed: Number(entry?.seed),
-            status: entry?.status || "error",
+            candidateId: "",
+            seed: undefined,
+            status: "error",
             isError: true,
-            error: entry?.error?.message || entry?.error || entry?.message || "evaluation failed",
+            invalidField: "entry",
+            error: "evaluation entry must be a plain object",
+        };
+    }
+    const candidateId = typeof entry.candidateId === "string" ? entry.candidateId : "";
+    const seed = isStrictNonNegativeSafeInt(entry.seed) ? entry.seed : entry.seed;
+    if (entry.status === "cancelled") {
+        return {
+            candidateId,
+            seed,
+            status: "cancelled",
+            isError: true,
+            isCancelled: true,
+            invalidField: "status",
+            error: "evaluation cancelled",
+        };
+    }
+    if (entry.status !== "ok") {
+        return {
+            candidateId,
+            seed,
+            status: typeof entry.status === "string" ? entry.status : "error",
+            isError: true,
+            invalidField: "status",
+            error: entry.error?.message || entry.error || entry.message || "evaluation failed",
+        };
+    }
+    if (candidateId.length === 0) {
+        return {
+            candidateId,
+            seed,
+            status: "error",
+            isError: true,
+            invalidField: "candidateId",
+            error: "invalid candidateId",
+        };
+    }
+    if (!isStrictNonNegativeSafeInt(entry.seed)) {
+        return {
+            candidateId,
+            seed,
+            status: "error",
+            isError: true,
+            invalidField: "seed",
+            error: "seed must be a non-negative safe integer",
+        };
+    }
+    const check = validateNativeMetrics(entry.metrics, mode);
+    if (!check.ok) {
+        return {
+            candidateId,
+            seed: entry.seed,
+            status: "error",
+            isError: true,
+            invalidField: check.field === "metrics" ? "metrics" : `metrics.${check.field}`,
+            error: `invalid ${check.field === "metrics" ? "metrics" : `metrics.${check.field}`}: ${check.reason}`,
         };
     }
     const m = entry.metrics;
-    const completed = Number(m.dungeonsCompleted) || 0;
+    const isDungeon = mode === "dungeon" || m.isDungeon === true;
+    const displayNum = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
     return {
-        candidateId: entry.candidateId ?? "",
-        seed: Number(entry.seed),
+        candidateId,
+        seed: entry.seed,
         status: "ok",
         isError: false,
-        hours: Number(m.hours),
-        simulatedTimeNs: Number(m.simulatedTimeNs) || 0,
-        seconds: Number(m.seconds) || 0,
-        encounters: Number(m.encounters) || 0,
-        completed,
-        failed: Number(m.dungeonsFailed) || 0,
-        wipes: Number(m.wipes) || 0,
-        wipesPer100Hours: Number(m.wipesPer100Hours) || 0,
-        lastDungeonFinishTimeNs: Number(m.lastDungeonFinishTimeNs) || 0,
-        lastEncounterFinishTimeNs: Number(m.lastEncounterFinishTimeNs) || 0,
-        eph: Number(m.eph) || 0,
+        hours: m.hours,
+        simulatedTimeNs: m.simulatedTimeNs !== undefined ? m.simulatedTimeNs : m.hours * ONE_HOUR_NS,
+        seconds: displayNum(m.seconds),
+        encounters: m.encounters,
+        ...(isDungeon || isStrictNonNegativeSafeInt(m.dungeonsCompleted) ? { completed: m.dungeonsCompleted } : {}),
+        ...(isDungeon || isStrictNonNegativeSafeInt(m.dungeonsFailed) ? { failed: m.dungeonsFailed } : {}),
+        wipes: m.wipes,
+        wipesPer100Hours: displayNum(m.wipesPer100Hours),
+        lastDungeonFinishTimeNs: displayNum(m.lastDungeonFinishTimeNs),
+        lastEncounterFinishTimeNs: displayNum(m.lastEncounterFinishTimeNs),
+        eph: typeof m.eph === "number" && Number.isFinite(m.eph) ? m.eph : m.encounters / m.hours,
         avgCompletionMinutes:
-            m.avgCompletionMinutes === null || m.avgCompletionMinutes === undefined
-                ? null
-                : Number(m.avgCompletionMinutes),
-        deaths: Number(m.totalDeaths) || 0,
-        deathsPerHour: Number(m.deathsPerHour) || 0,
-        dps: Number(m.teamDps) || 0,
-        expPerHour: Number(m.expPerHourTotal) || 0,
-        expPerHourPerPlayer: Number(m.expPerHourPerPlayer) || 0,
+            typeof m.avgCompletionMinutes === "number" && Number.isFinite(m.avgCompletionMinutes)
+                ? m.avgCompletionMinutes
+                : null,
+        deaths: displayNum(m.totalDeaths),
+        deathsPerHour: displayNum(m.deathsPerHour),
+        dps: displayNum(m.teamDps),
+        expPerHour: displayNum(m.expPerHourTotal),
+        expPerHourPerPlayer: displayNum(m.expPerHourPerPlayer),
         rawMetrics: m,
     };
 }
@@ -625,8 +739,9 @@ export function buildEvaluationCacheKey({
     seed,
     hours,
     mode,
+    extra = null,
 }) {
-    return JSON.stringify({
+    const key = {
         coreVersion,
         dataFingerprint,
         server,
@@ -635,7 +750,16 @@ export function buildEvaluationCacheKey({
         seed: Number(seed),
         hours: Number(hours),
         mode,
-    });
+    };
+    if (extra && typeof extra === "object") {
+        const extraKeys = Object.keys(extra).sort();
+        if (extraKeys.length > 0) {
+            const sorted = {};
+            for (const k of extraKeys) sorted[k] = extra[k];
+            key.extra = sorted;
+        }
+    }
+    return JSON.stringify(key);
 }
 
 export function createEvaluationCache() {

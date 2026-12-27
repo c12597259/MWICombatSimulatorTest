@@ -82,26 +82,82 @@ export function valuesToIdxVec(specs, values) {
     return specs.map((spec, d) => valueToNearestIndex(spec, values[d]));
 }
 
+export class InvalidEvaluationError extends Error {
+    constructor(message, options = undefined) {
+        super(String(message), options);
+        this.name = "InvalidEvaluationError";
+        this.code = options?.cause?.code || "invalid_evaluation";
+    }
+}
+
+function isProgrammingError(error) {
+    return (
+        error instanceof TypeError ||
+        error instanceof ReferenceError ||
+        error instanceof RangeError ||
+        error instanceof SyntaxError ||
+        error instanceof EvalError ||
+        error instanceof URIError
+    );
+}
+
+function isPlainObject(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStrictFinitePositiveNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function isStrictNonNegativeSafeInt(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function alignEvaluatorResults(tasks, rawResults) {
+    if (!Array.isArray(tasks)) throw new InvalidEvaluationError("Invalid task list");
     if (!Array.isArray(rawResults) || rawResults.length !== tasks.length) {
-        throw new Error(`evaluateTasks result count mismatch: expected ${tasks.length}, got ${rawResults?.length}`);
+        throw new InvalidEvaluationError(`evaluateTasks result count mismatch: expected ${tasks.length}, got ${rawResults?.length}`);
+    }
+    const makeKey = (cid, seed) => JSON.stringify([cid, seed]);
+    const taskKeys = new Set();
+    for (let i = 0; i < tasks.length; i++) {
+        const t = tasks[i];
+        if (!isPlainObject(t)) throw new InvalidEvaluationError(`Invalid task at index ${i}`);
+        const cid = typeof t.candidateId === "string" ? t.candidateId : "";
+        if (t.candidateId !== undefined && t.candidateId !== null && typeof t.candidateId !== "string") {
+            throw new InvalidEvaluationError(`Invalid task candidateId at index ${i}`);
+        }
+        if (!isStrictNonNegativeSafeInt(t.seed)) {
+            throw new InvalidEvaluationError(`Invalid task seed for ${cid}`);
+        }
+        const key = makeKey(cid, t.seed);
+        if (taskKeys.has(key)) throw new InvalidEvaluationError(`Duplicate task id: ${key}`);
+        taskKeys.add(key);
     }
     const byKey = new Map();
     for (let i = 0; i < rawResults.length; i++) {
         const r = rawResults[i];
-        if (!r || typeof r !== "object") throw new Error("Invalid evaluation result entry");
-        const key = `${r.candidateId ?? ""}|${Number(r.seed)}`;
+        if (!isPlainObject(r)) throw new InvalidEvaluationError("Invalid evaluation result entry");
+        const cid = typeof r.candidateId === "string" ? r.candidateId : "";
+        if (r.candidateId !== undefined && r.candidateId !== null && typeof r.candidateId !== "string") {
+            throw new InvalidEvaluationError(`Invalid evaluation result candidateId at index ${i}`);
+        }
+        if (!isStrictNonNegativeSafeInt(r.seed)) {
+            throw new InvalidEvaluationError(`Invalid evaluation result seed for ${cid}`);
+        }
+        const key = makeKey(cid, r.seed);
         if (byKey.has(key)) {
-            throw new Error(`Duplicate evaluation result id: ${key}`);
+            throw new InvalidEvaluationError(`Duplicate evaluation result id: ${key}`);
         }
         byKey.set(key, r);
     }
     const aligned = new Array(tasks.length);
     for (let i = 0; i < tasks.length; i++) {
         const t = tasks[i];
-        const key = `${t.candidateId ?? ""}|${Number(t.seed)}`;
+        const cid = typeof t.candidateId === "string" ? t.candidateId : "";
+        const key = makeKey(cid, t.seed);
         if (!byKey.has(key)) {
-            throw new Error(`Missing evaluation result id: ${key}`);
+            throw new InvalidEvaluationError(`Missing evaluation result id: ${key}`);
         }
         aligned[i] = byKey.get(key);
     }
@@ -132,29 +188,48 @@ export function calcFitnessV2(entries, { mode = "planet", hours, continuousDunge
     const perSeedScores = [];
 
     for (const res of arr) {
-        if (!isValidEntry(res)) {
+        if (!isPlainObject(res) || !isValidEntry(res)) {
             hasError = true;
             lastError = res?.error || "invalid evaluation entry";
             continue;
         }
-        const simHours = Number(res.hours);
-        const encounters = Number(res.encounters);
+        const simHours = res.hours;
+        const encounters = res.encounters;
         if (
-            !Number.isFinite(simHours) || simHours <= 0 ||
-            !Number.isFinite(encounters) || encounters < 0 ||
-            !(requestedHours > 0) || simHours < requestedHours * 0.999999
+            !isStrictFinitePositiveNumber(simHours) ||
+            !isStrictNonNegativeSafeInt(encounters) ||
+            !isStrictFinitePositiveNumber(requestedHours) ||
+            simHours < requestedHours * 0.999999 ||
+            simHours > requestedHours * 1.001
         ) {
             hasError = true;
             lastError = "incomplete or invalid simulation duration";
             continue;
         }
-        const clears = mode === "dungeon" ? Number(res.completed ?? res.dungeonsCompleted ?? 0) : 0;
-        const failed = mode === "dungeon" ? Number(res.failed ?? 0) : 0;
-        const wipes = Number(res.wipes || 0);
-        const deaths = Number(res.deaths || 0);
-        if (mode === "dungeon" && (!Number.isFinite(clears) || clears < 0)) {
+        if (res.simulatedTimeNs !== undefined) {
+            if (!isStrictFinitePositiveNumber(res.simulatedTimeNs) || Math.abs(res.simulatedTimeNs / 3600e9 - simHours) > Math.max(1e-6, simHours * 1e-6)) {
+                hasError = true;
+                lastError = "simulatedTimeNs inconsistent with hours";
+                continue;
+            }
+        }
+        const strictDungeon = mode === "dungeon" && !continuousDungeon;
+        const rawClears = res.completed !== undefined ? res.completed : res.dungeonsCompleted;
+        const clears = mode === "dungeon" ? (strictDungeon ? rawClears : Number(rawClears ?? 0)) : 0;
+        const failed = mode === "dungeon" ? (strictDungeon ? res.failed : Number(res.failed ?? 0)) : 0;
+        const wipes = strictDungeon ? res.wipes : Number(res.wipes ?? 0);
+        const deaths = typeof res.deaths === "number" && Number.isFinite(res.deaths) ? res.deaths : 0;
+        if (
+            mode === "dungeon" &&
+            (!isStrictNonNegativeSafeInt(clears) || !isStrictNonNegativeSafeInt(failed) || !isStrictNonNegativeSafeInt(wipes))
+        ) {
             hasError = true;
-            lastError = "invalid clear count";
+            lastError = "invalid dungeon counts";
+            continue;
+        }
+        if (strictDungeon && !isStrictNonNegativeSafeInt(wipes)) {
+            hasError = true;
+            lastError = "invalid wipes count";
             continue;
         }
 
@@ -189,7 +264,7 @@ export function calcFitnessV2(entries, { mode = "planet", hours, continuousDunge
         }
     }
 
-    if (validRuns === 0) {
+    if (hasError || validRuns === 0) {
         return {
             isCrash: true,
             hasError,
@@ -215,14 +290,23 @@ export function calcFitnessV2(entries, { mode = "planet", hours, continuousDunge
     const avgExpPerHour = totalExpPerHour / validRuns;
     let score;
     let successPerHour = null;
+    let aggregateSuccessPerHour = null;
     let avgCompletionMinutes = null;
     if (mode === "dungeon") {
-        // Pure unbiased clear rate across total effective hours (or full hours if any wipe/fail)
-        const useEff = totalFailed === 0 && totalWipes === 0 && continuousDungeon && totalEffectiveHours > 0;
-        const denom = useEff ? totalEffectiveHours : totalHours;
-        score = totalClears / denom;
-        successPerHour = score;
-        avgCompletionMinutes = totalClears > 0 ? (60 * denom) / totalClears : null;
+        aggregateSuccessPerHour = totalHours > 0 ? totalClears / totalHours : 0;
+        if (!continuousDungeon) {
+            // Fixed-duration v3.1 dungeon decision metric: equal-weight mean of per-seed clears / actual hours.
+            score = perSeedScores.reduce((a, b) => a + b, 0) / validRuns;
+            successPerHour = score;
+            avgCompletionMinutes = totalClears > 0 ? (60 * totalHours) / totalClears : null;
+        } else {
+            // Legacy continuous mode retained for backward compatibility and comparisons.
+            const useEff = totalFailed === 0 && totalWipes === 0 && totalEffectiveHours > 0;
+            const denom = useEff ? totalEffectiveHours : totalHours;
+            score = totalClears / denom;
+            successPerHour = score;
+            avgCompletionMinutes = totalClears > 0 ? (60 * denom) / totalClears : null;
+        }
     } else {
         score = perSeedScores.reduce((a, b) => a + b, 0) / validRuns;
     }
@@ -242,21 +326,27 @@ export function calcFitnessV2(entries, { mode = "planet", hours, continuousDunge
         totalHours,
         avgCompletionMinutes,
         successPerHour,
+        aggregateSuccessPerHour,
         perSeedScores,
         validRuns,
     };
 }
 
-function summarizeEntriesV2(entries, mode, hours) {
+function summarizeEntriesV2(entries, mode, hours, { equalWeightDungeon = false } = {}) {
     const valid = entries.filter(isValidEntry);
     if (valid.length === 0) return null;
-    const totalHours = valid.reduce((a, e) => a + Number(e.hours), 0);
-    const totalEncounters = valid.reduce((a, e) => a + Number(e.encounters || 0), 0);
-    const totalClears = valid.reduce((a, e) => a + Number(e.completed || 0), 0);
+    const totalHours = valid.reduce((a, e) => a + e.hours, 0);
+    const totalEncounters = valid.reduce((a, e) => a + e.encounters, 0);
+    const totalClears = valid.reduce((a, e) => a + (e.completed !== undefined ? e.completed : e.dungeonsCompleted ?? 0), 0);
     const totalFailed = valid.reduce((a, e) => a + Number(e.failed || 0), 0);
     const totalWipes = valid.reduce((a, e) => a + Number(e.wipes || 0), 0);
     const totalDeaths = valid.reduce((a, e) => a + Number(e.deaths || 0), 0);
     const avg = (field) => valid.reduce((a, e) => a + (Number(e[field]) || 0), 0) / valid.length;
+    const aggregateSuccessPerHour = mode === "dungeon" ? (totalHours > 0 ? totalClears / totalHours : 0) : null;
+    const meanSuccessPerHour =
+        mode === "dungeon"
+            ? valid.reduce((a, e) => a + ((e.completed !== undefined ? e.completed : e.dungeonsCompleted ?? 0) / e.hours), 0) / valid.length
+            : null;
     return {
         samples: valid.length,
         hours: totalHours,
@@ -268,7 +358,8 @@ function summarizeEntriesV2(entries, mode, hours) {
         wipes: totalWipes,
         wipesPer100Hours: totalHours > 0 ? (totalWipes * 100) / totalHours : 0,
         avgCompletionMinutes: mode === "dungeon" ? (totalClears > 0 ? (60 * totalHours) / totalClears : null) : null,
-        successPerHour: mode === "dungeon" ? (totalHours > 0 ? totalClears / totalHours : 0) : null,
+        successPerHour: mode === "dungeon" ? (equalWeightDungeon ? meanSuccessPerHour : aggregateSuccessPerHour) : null,
+        ...(mode === "dungeon" ? { aggregateSuccessPerHour, meanSuccessPerHour } : {}),
         deaths: totalDeaths,
         deathsPerHour: totalHours > 0 ? totalDeaths / totalHours : 0,
         dps: avg("dps"),
@@ -366,7 +457,8 @@ function pickQuantileIndices(len, count = 7, includeIdx = null) {
 }
 
 function pairedStats(candScores, baseScores, alpha05 = true) {
-    const n = Math.min(candScores.length, baseScores.length);
+    if (candScores.length !== baseScores.length || candScores.length < 2) throw new Error("Incomplete paired panel");
+    const n = candScores.length;
     const diffs = [];
     for (let i = 0; i < n; i++) diffs.push(candScores[i] - baseScores[i]);
     const meanDiff = mean(diffs);
@@ -489,7 +581,7 @@ export async function runTriggerSearchV2({
     const usableMs = Math.max(0, budgetMs - fixed);
     const usableEnd = startWall + usableMs;
 
-    const W = Math.max(4, Math.min(16, Math.floor(Number(config.threads) || 12)));
+    const W = Math.max(1, Math.min(16, Math.floor(Number(config.threads) || 12)));
     const dim = specs.length;
     const centerIdx = valuesToIdxVec(specs, centerVector);
     const centerKey = vectorKey(centerVector);
@@ -513,6 +605,8 @@ export async function runTriggerSearchV2({
     let evaluations = 0;
     let simHoursDone = 0;
     let cacheHits = 0;
+    let completedGenerations = 0;
+    let actualPopSize = 0;
     let msPerSimHour = null;
     let lastProgressWall = -Infinity;
 
@@ -535,15 +629,194 @@ export async function runTriggerSearchV2({
             simHours: simHoursDone,
             cacheHits,
             msPerSimHour,
+            completedGenerations,
+            popSize: actualPopSize > 0 ? actualPopSize : undefined,
             ...extra,
         });
     };
 
+    const deadline = new Error("Simulation budget exhausted");
+    let budgetTimedOut = false;
+    let inFlightBatch = false;
+    let safeguardRetrySkippedBudget = false;
+    let lastBatchMisses = 0;
+    let stage = "pilot";
+    let stageEnd = usableEnd;
+    const stageMs = {};
+    let stageStarted = startWall;
+    const changeStage = (name, end) => {
+        const t = now();
+        stageMs[stage] = (stageMs[stage] || 0) + t - stageStarted;
+        stageStarted = t;
+        stage = name;
+        stageEnd = Math.min(end, usableEnd);
+    };
+    const uniqueVectors = new Set();
+    const limitedStages = [];
+    const addLimitedStage = (name) => {
+        if (!limitedStages.includes(name)) limitedStages.push(name);
+    };
+    let requestedTasks = 0;
+    let duplicateTasks = 0;
+    let duplicateHours = 0;
+    let retries = 0;
+    let validEvaluations = 0;
+    let failedEvaluations = 0;
+    const extraCacheBase = {};
+    for (const k of Object.keys(cacheKeyBase || {})) {
+        if (k !== "dataFingerprint" && k !== "server" && k !== "environmentFingerprint" && k !== "coreVersion") {
+            extraCacheBase[k] = cacheKeyBase[k];
+        }
+    }
+    const hasExtraCacheBase = Object.keys(extraCacheBase).length > 0;
+    const waveSimHoursForCount = (count, hours) => (count > 0 ? Math.ceil(count / W) * W * Number(hours || 0) : 0);
+    const waveSimHoursForTasks = (tasks) => {
+        const byHours = new Map();
+        for (const t of tasks) {
+            const h = Number(t.hours || 0);
+            byHours.set(h, (byHours.get(h) || 0) + 1);
+        }
+        let total = 0;
+        for (const [h, count] of byHours) total += waveSimHoursForCount(count, h);
+        return total;
+    };
+    const sumTaskHours = (tasks) => tasks.reduce((a, t) => a + Number(t.hours || 0), 0);
+    const estimateMs = (count, hours) => waveSimHoursForCount(count, hours) * (msPerSimHour || 0);
+    const estimateBatchMs = (tasks) => waveSimHoursForTasks(tasks) * (msPerSimHour || 0);
+    const fits = (count, hours, end) => !budgetTimedOut && now() + estimateMs(count, hours) * 1.05 < end;
+    const fitsBatch = (tasks, end) => !budgetTimedOut && now() + estimateBatchMs(tasks) * 1.05 < end;
+
+    async function submit(tasks, statisticsMode) {
+        assertNotCancelled();
+        if (budgetTimedOut || inFlightBatch) throw deadline;
+        const remaining = usableEnd - now();
+        if (remaining <= 0) {
+            budgetTimedOut = true;
+            throw deadline;
+        }
+        const controller = new AbortController();
+        let onExternalAbort = null;
+        if (signal && typeof signal.addEventListener === "function") {
+            if (signal.aborted) throw new SearchCancelledError(signal.reason || "cancelled");
+            onExternalAbort = () => controller.abort(new SearchCancelledError(signal.reason || "cancelled"));
+            signal.addEventListener("abort", onExternalAbort, { once: true });
+        }
+        let timer;
+        let timedOut = false;
+        let failedRecorded = false;
+        const markFailed = () => {
+            if (!failedRecorded) {
+                failedRecorded = true;
+                failedEvaluations += tasks.length;
+            }
+        };
+        inFlightBatch = true;
+        evaluations += tasks.length;
+        let evalPromise;
+        try {
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    timedOut = true;
+                    budgetTimedOut = true;
+                    try {
+                        controller.abort(deadline);
+                    } catch {
+                        // ignore abort listener errors
+                    }
+                    reject(deadline);
+                }, Math.ceil(remaining));
+            });
+            evalPromise = Promise.resolve().then(() =>
+                evaluateTasks(tasks, { statisticsMode, signal: controller.signal, remainingMs: remaining, stage })
+            );
+            evalPromise.catch(() => {});
+            const raw = await Promise.race([evalPromise, timeout]);
+            assertNotCancelled();
+            if (budgetTimedOut || timedOut || now() > usableEnd) {
+                budgetTimedOut = true;
+                markFailed();
+                throw deadline;
+            }
+            return alignEvaluatorResults(tasks, raw);
+        } catch (error) {
+            if (error instanceof SearchCancelledError || (signal && signal.aborted)) {
+                throw error instanceof SearchCancelledError
+                    ? error
+                    : new SearchCancelledError(signal.reason || "cancelled");
+            }
+            if (error === deadline || timedOut || budgetTimedOut) {
+                budgetTimedOut = true;
+                markFailed();
+                throw deadline;
+            }
+            markFailed();
+            if (isProgrammingError(error) || error instanceof InvalidEvaluationError) throw error;
+            throw new InvalidEvaluationError(error?.message || String(error), { cause: error });
+        } finally {
+            clearTimeout(timer);
+            if (onExternalAbort && signal && typeof signal.removeEventListener === "function") {
+                signal.removeEventListener("abort", onExternalAbort);
+            }
+            if (!timedOut) {
+                inFlightBatch = false;
+            } else {
+                evalPromise?.then(
+                    () => {
+                        inFlightBatch = false;
+                    },
+                    () => {
+                        inFlightBatch = false;
+                    }
+                );
+            }
+        }
+    }
+
+    function validTask(entry, task, { checkCandidateId = true } = {}) {
+        if (!isPlainObject(entry) || entry.isError) return false;
+        if (entry.status !== undefined && entry.status !== "ok") return false;
+        if (
+            checkCandidateId &&
+            typeof task.candidateId === "string" &&
+            task.candidateId.length > 0 &&
+            (typeof entry.candidateId !== "string" || entry.candidateId !== task.candidateId)
+        ) {
+            return false;
+        }
+        if (!isStrictNonNegativeSafeInt(entry.seed) || !isStrictNonNegativeSafeInt(task.seed) || entry.seed !== task.seed) {
+            return false;
+        }
+        if (!isStrictFinitePositiveNumber(entry.hours) || !isStrictFinitePositiveNumber(task.hours)) {
+            return false;
+        }
+        if (entry.hours < task.hours * 0.999999 || entry.hours > task.hours * 1.001) return false;
+        if (!isStrictNonNegativeSafeInt(entry.encounters)) return false;
+        if (!isStrictNonNegativeSafeInt(entry.wipes)) return false;
+        if (entry.simulatedTimeNs !== undefined) {
+            if (!isStrictFinitePositiveNumber(entry.simulatedTimeNs) || Math.abs(entry.simulatedTimeNs / 3600e9 - entry.hours) > Math.max(1e-6, entry.hours * 1e-6)) {
+                return false;
+            }
+        }
+        if (mode === "dungeon") {
+            const clears = entry.completed !== undefined ? entry.completed : entry.dungeonsCompleted;
+            if (!isStrictNonNegativeSafeInt(clears) || !isStrictNonNegativeSafeInt(entry.failed)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     async function evalRaw(tasks, { statisticsMode = "lite" } = {}) {
         assertNotCancelled();
+        if (budgetTimedOut || now() >= usableEnd) throw deadline;
         const result = new Array(tasks.length);
         const misses = [];
         const missIdx = [];
+        const pending = new Map();
+        const copies = [];
+        let plannedHits = 0;
+        let plannedDupes = 0;
+        let plannedDupHours = 0;
         for (let i = 0; i < tasks.length; i++) {
             const t = tasks[i];
             const key = cacheEnabled && buildCacheKey
@@ -556,34 +829,99 @@ export async function runTriggerSearchV2({
                       seed: t.seed,
                       hours: t.hours,
                       mode,
+                      ...(hasExtraCacheBase ? { extra: extraCacheBase } : {}),
                   })
                 : null;
-            if (key && evalCache.has(key)) {
-                result[i] = evalCache.get(key);
-                cacheHits++;
+            const batchKey = key || JSON.stringify([(t.vector || []).map(Number), Number(t.seed), Number(t.hours), mode]);
+            const cached = stage !== "safeguard" && key && evalCache.has(key) ? evalCache.get(key) : null;
+            if (cached && validTask(cached, t, { checkCandidateId: false })) {
+                result[i] = { ...cached, candidateId: t.candidateId };
+                plannedHits++;
             } else {
+                if (pending.has(batchKey)) {
+                    copies.push([i, pending.get(batchKey)]);
+                    plannedDupes++;
+                    plannedDupHours += Number(t.hours || 0);
+                    continue;
+                }
+                pending.set(batchKey, i);
                 misses.push({ ...t, candidateId: t.candidateId ?? `t${i}` });
                 missIdx.push({ i, key });
             }
         }
+        if (misses.length > 0 && !fitsBatch(misses, stageEnd)) throw deadline;
+        requestedTasks += tasks.length;
+        cacheHits += plannedHits;
+        duplicateTasks += plannedDupes;
+        duplicateHours += plannedDupHours;
+        lastBatchMisses = misses.length;
         if (misses.length > 0) {
             const t0 = now();
-            const raw = await evaluateTasks(misses, { statisticsMode });
+            const aligned = await submit(misses, statisticsMode);
             const elapsed = now() - t0;
-            assertNotCancelled();
-            const aligned = alignEvaluatorResults(misses, raw);
-            for (let k = 0; k < misses.length; k++) {
-                const entry = aligned[k];
-                const outIdx = missIdx[k].i;
-                result[outIdx] = entry;
-                if (entry && !entry.isError && entry.status === "ok" && missIdx[k].key) {
-                    evalCache.set(missIdx[k].key, entry);
+            simHoursDone += sumTaskHours(misses);
+            updateThroughput(elapsed, waveSimHoursForTasks(misses));
+            if (stage === "safeguard") {
+                const failed = [];
+                for (let k = 0; k < misses.length; k++) {
+                    const entry = aligned[k];
+                    const outIdx = missIdx[k].i;
+                    if (validTask(entry, misses[k])) {
+                        result[outIdx] = entry;
+                        validEvaluations++;
+                        uniqueVectors.add(vectorKey(misses[k].vector));
+                    } else {
+                        failed.push(k);
+                        failedEvaluations++;
+                        result[outIdx] = { ...(entry || {}), candidateId: misses[k].candidateId, seed: misses[k].seed, isError: true };
+                    }
+                }
+                if (failed.length > 0) {
+                    const retryTasks = failed.map((idx) => misses[idx]);
+                    if (fitsBatch(retryTasks, usableEnd)) {
+                        retries += retryTasks.length;
+                        const rt0 = now();
+                        const retryAligned = await submit(retryTasks, statisticsMode);
+                        const relapsed = now() - rt0;
+                        simHoursDone += sumTaskHours(retryTasks);
+                        updateThroughput(relapsed, waveSimHoursForTasks(retryTasks));
+                        for (let j = 0; j < failed.length; j++) {
+                            const origK = failed[j];
+                            const outIdx = missIdx[origK].i;
+                            const entry = retryAligned[j];
+                            if (validTask(entry, retryTasks[j])) {
+                                result[outIdx] = entry;
+                                validEvaluations++;
+                                uniqueVectors.add(vectorKey(retryTasks[j].vector));
+                            } else {
+                                failedEvaluations++;
+                                result[outIdx] = { ...(entry || {}), candidateId: retryTasks[j].candidateId, seed: retryTasks[j].seed, isError: true };
+                            }
+                        }
+                    } else {
+                        safeguardRetrySkippedBudget = true;
+                    }
+                }
+            } else {
+                for (let k = 0; k < misses.length; k++) {
+                    const entry = aligned[k];
+                    const outIdx = missIdx[k].i;
+                    const valid = validTask(entry, misses[k]);
+                    result[outIdx] = valid
+                        ? entry
+                        : { ...(entry || {}), candidateId: misses[k].candidateId, seed: misses[k].seed, isError: true };
+                    if (valid) {
+                        validEvaluations++;
+                        uniqueVectors.add(vectorKey(misses[k].vector));
+                        if (missIdx[k].key) evalCache.set(missIdx[k].key, entry);
+                    } else {
+                        failedEvaluations++;
+                    }
                 }
             }
-            const simh = misses.reduce((a, t) => a + Number(t.hours || 0), 0);
-            evaluations += misses.length;
-            simHoursDone += simh;
-            updateThroughput(elapsed, simh);
+        }
+        for (const [i, source] of copies) {
+            result[i] = { ...result[source], candidateId: tasks[i].candidateId };
         }
         return result;
     }
@@ -602,7 +940,7 @@ export async function runTriggerSearchV2({
         for (let c = 0; c < valVectors.length; c++) {
             const slice = entries.slice(cursor, cursor + seeds.length);
             cursor += seeds.length;
-            const fit = calcFitnessV2(slice, { mode, hours, continuousDungeon: true, ...fitOpts });
+            const fit = calcFitnessV2(slice, { mode, hours, ...fitOpts, continuousDungeon: isV3 ? false : (fitOpts.continuousDungeon ?? true) });
             out.push({ idxVec: idxVectors[c].slice(), vector: valVectors[c], entries: slice, fit });
         }
         return out;
@@ -612,10 +950,10 @@ export async function runTriggerSearchV2({
     const isV3 = strategy === "hybrid_v3";
     const safeguardTargetN = Math.max(12, Math.min(24, W * 2));
     const seedPools = deriveV2SeedPools(optimizerSeed, {
-        pilotCount: W,
-        phase1Count: W,
-        screenCount: W,
-        refineCount: W,
+        pilotCount: Math.max(2, W),
+        phase1Count: Math.max(2, W),
+        screenCount: Math.max(2, W),
+        refineCount: Math.max(2, W),
         rescoreCount: W,
         tournamentCount: isV3 ? Math.max(18, W * 2) : W,
         safeguardCount: safeguardTargetN,
@@ -660,19 +998,31 @@ export async function runTriggerSearchV2({
     const isShortRun = usableMs <= 75000;
     let pilotHours = mode === "dungeon" ? 30 : 15;
     report("init", { phaseLabel: "pilot" }, true);
-    let pilotRes = (await evalMatrix([centerIdx], seedPools.pilot, pilotHours))[0];
+    let pilotRes;
+    try {
+        pilotRes = (await evalMatrix([centerIdx], seedPools.pilot, pilotHours))[0];
+    } catch (error) {
+        if (error !== deadline) throw error;
+        addLimitedStage(stage);
+        pilotRes = { entries: [], fit: calcFitnessV2([], { mode, hours: pilotHours }) };
+    }
     const pilotMinClearsPerSeed = isV3 ? 2.5 : 2;
     const pilotBumpMinMs = isV3 ? 120000 : 90000;
-    if (mode === "dungeon" && !pilotRes.fit.isCrash && pilotRes.fit.totalClears < seedPools.pilot.length * pilotMinClearsPerSeed && usableMs > pilotBumpMinMs) {
-        pilotHours = 45;
-        pilotRes = (await evalMatrix([centerIdx], seedPools.pilot, pilotHours))[0];
+    if (!limitedStages.length && mode === "dungeon" && !pilotRes.fit.isCrash && pilotRes.fit.totalClears < seedPools.pilot.length * pilotMinClearsPerSeed && usableMs > pilotBumpMinMs && fits(seedPools.pilot.length, 45, startWall + usableMs * 0.2)) {
+        try {
+            pilotRes = (await evalMatrix([centerIdx], seedPools.pilot, 45))[0];
+            pilotHours = 45;
+        } catch (error) {
+            if (error !== deadline) throw error;
+            addLimitedStage(stage);
+        }
     }
-    if (pilotRes.fit.isCrash || !Number.isFinite(pilotRes.fit.score)) {
+    if (!limitedStages.length && (pilotRes.fit.isCrash || !Number.isFinite(pilotRes.fit.score))) {
         throw new Error("baseline evaluation is invalid");
     }
     const baselineFit = pilotRes.fit;
     const baselineEntries = pilotRes.entries;
-    const baselineSummary = summarizeEntriesV2(baselineEntries, mode, pilotHours);
+    const baselineSummary = summarizeEntriesV2(baselineEntries, mode, pilotHours, { equalWeightDungeon: isV3 });
 
     const pilotScores = pilotRes.fit.perSeedScores;
     const pilotSd = pilotScores.length > 1 ? sampleSd(pilotScores) : 0;
@@ -681,7 +1031,7 @@ export async function runTriggerSearchV2({
 
     const estSimHoursTotal = msPerSimHour > 0 ? usableMs / msPerSimHour : 10000;
     const estScreenSeeds = isV3
-        ? Math.min(2, W)
+        ? 2
         : (!isShortRun && mode === "planet" && sigmaDiff1h < 5) ? Math.min(W, 6) : W;
     const screenSeeds = seedPools.screen.slice(0, estScreenSeeds);
     const screenHours = isV3
@@ -690,7 +1040,7 @@ export async function runTriggerSearchV2({
         ? (isShortRun ? 30 : Math.min(45, pilotHours))
         : 15;
     const refineSeeds = isV3
-        ? seedPools.refine.slice(0, Math.min(2, W))
+        ? seedPools.refine.slice(0, 2)
         : seedPools.refine.slice(0, W);
     let refineHours;
     if (isV3) {
@@ -720,7 +1070,7 @@ export async function runTriggerSearchV2({
             estSimHoursTotal * 0.08,
             (8 * 6 + 3 * 10) * tournMaxH
         );
-        plannedGuardN = estSimHoursTotal * 0.18 >= 2 * 24 * minGuardH ? 24 : Math.min(12, W);
+        plannedGuardN = estSimHoursTotal * 0.18 >= 2 * 24 * minGuardH ? 24 : Math.max(4, Math.min(12, W));
         const rawGuardHours = Math.floor((estSimHoursTotal * 0.18) / Math.max(1, 2 * plannedGuardN));
         plannedGuardHours = rawGuardHours;
         if (mode === "planet" && sigmaDiff1h > 0) {
@@ -735,7 +1085,10 @@ export async function runTriggerSearchV2({
             ? msPerSimHour * (tournTargetSimH + 2 * plannedGuardN * plannedGuardHours) * 1.06
             : remainingAfterPilot * (isShortRun ? 0.24 : 0.28);
         phase3ReserveMs = Math.min(remainingAfterPilot * 0.36, Math.max(remainingAfterPilot * 0.12, rawReserveMs));
-        phase1End = now() + remainingAfterPilot * phase1Ratio;
+        const minValidationMs = 1.15 * (estimateMs(6, minGuardH) + estimateMs(10, minGuardH)
+            + estimateMs(2 * Math.max(4, Math.min(12, W)), minGuardH));
+        phase3ReserveMs = Math.max(phase3ReserveMs, Math.min(remainingAfterPilot, minValidationMs));
+        phase1End = Math.min(usableEnd - phase3ReserveMs, now() + remainingAfterPilot * phase1Ratio);
         phase2End = Math.max(phase1End, usableEnd - phase3ReserveMs);
     } else {
         phase1Ratio = strategy === "bp1_grid" ? 0 : 0.20;
@@ -753,7 +1106,7 @@ export async function runTriggerSearchV2({
     const screenSimHEst = screenSeeds.length * screenHours;
     const refineSimHEst = refineSeeds.length * refineHours;
     const phase1Seeds = isV3
-        ? seedPools.phase1.slice(0, Math.min(2, W))
+        ? seedPools.phase1.slice(0, 2)
         : seedPools.phase1.slice(0, isShortRun && mode === "planet" ? Math.min(W, 6) : W);
     const phase1Hours = screenHours;
 
@@ -762,151 +1115,172 @@ export async function runTriggerSearchV2({
     let incumbentFit = baselineFit;
     let sensitivityOrder = Array.from({ length: dim }, (_, i) => i);
     const roundDiagnostics = [];
-    let completedGenerations = 0;
     let skippedGenerations = 0;
     const bestFromPhase1 = [];
 
     const hasBudgetFor = (simHoursNeeded, safety = 1.08, endCap = phase2End) => {
+        if (budgetTimedOut) return false;
         if (msPerSimHour === null) return now() < endCap;
         return now() + msPerSimHour * simHoursNeeded * safety <= Math.min(endCap, usableEnd - phase3ReserveMs);
     };
+    let totalSpaceSize = 1;
+    for (const s of specs) {
+        totalSpaceSize *= Math.max(1, Array.isArray(s.values) ? s.values.length : 1);
+        if (totalSpaceSize > 1000) break;
+    }
 
-    // ================= PHASE 1: 2-Stage Coordinate Warm-Start (hybrid_v2 & ils_v2) =================
-    if (phase1Ratio > 0) {
-        report("search", { phaseLabel: "phase1-1d-sweep", currentGen: 0, bestScore: baselineFit.score }, true);
-        const probeTasks = [{ idxVec: centerIdx.slice(), tag: "v0" }];
-        const probeMeta = [{ d: -1, idx: -1 }];
-        for (let d = 0; d < dim; d++) {
-            const qCount = isV3 ? (isShortRun && mode === "dungeon" ? 4 : (isShortRun ? 6 : 7)) : (isShortRun ? 5 : 7);
-            const qIdxs = pickQuantileIndices(specs[d].values.length, qCount, centerIdx[d]);
-            for (const q of qIdxs) {
-                if (q === centerIdx[d]) continue;
-                const iv = centerIdx.slice();
-                iv[d] = q;
-                probeTasks.push({ idxVec: iv, tag: `d${d}:${q}` });
-                probeMeta.push({ d, idx: q });
-            }
-        }
-        // Only run full 1D sweep if it fits in Phase 1 (or shrink seeds to fit cleanly)
-        const estSweepCost = msPerSimHour * probeTasks.length * phase1Seeds.length * phase1Hours;
-        const p1AvailMs = Math.max(0, phase1End - now());
-        const useP1Seeds = estSweepCost > p1AvailMs * 1.1
-            ? phase1Seeds.slice(0, Math.max(2, Math.min(phase1Seeds.length, Math.floor((p1AvailMs * 0.6) / Math.max(1, msPerSimHour * probeTasks.length * phase1Hours)))))
-            : phase1Seeds;
-
-        const sweepRes = await evalMatrix(probeTasks.map((t) => t.idxVec), useP1Seeds, phase1Hours);
-        const baseP1Score = sweepRes[0].fit.score;
-        const dimBestIdx = centerIdx.slice();
-        const dimBestScore = new Array(dim).fill(baseP1Score);
-        const dimWorstScore = new Array(dim).fill(baseP1Score);
-        for (let i = 1; i < sweepRes.length; i++) {
-            const { d, idx } = probeMeta[i];
-            const fit = sweepRes[i].fit;
-            if (fit.isCrash || !Number.isFinite(fit.score)) continue;
-            recordArchive(sweepRes[i].idxVec, fit, phase1Hours, 0, "p1_sweep", 1);
-            if (fit.score > dimBestScore[d]) {
-                dimBestScore[d] = fit.score;
-                dimBestIdx[d] = idx;
-            }
-            if (fit.score < dimWorstScore[d]) {
-                dimWorstScore[d] = fit.score;
-            }
-        }
-        // Sort dims by gain (falling back to span)
-        sensitivityOrder = Array.from({ length: dim }, (_, d) => d).sort((a, b) => {
-            const ga = dimBestScore[a] - baseP1Score;
-            const gb = dimBestScore[b] - baseP1Score;
-            if (Math.abs(gb - ga) > 1e-9) return gb - ga;
-            return (dimBestScore[b] - dimWorstScore[b]) - (dimBestScore[a] - dimWorstScore[a]);
-        });
-
-        // Evaluate cumulative greedy prefixes + boundary anchors in 1 parallel wave!
-        const prefixVecs = [centerIdx.slice()];
-        const seenKeys = new Set([vectorKey(idxVecToValues(specs, centerIdx))]);
-        const addUnique = (iv) => {
-            const k = vectorKey(idxVecToValues(specs, iv));
-            if (!seenKeys.has(k)) {
-                seenKeys.add(k);
-                prefixVecs.push(iv.slice());
-            }
-        };
-        const running = centerIdx.slice();
-        for (const d of sensitivityOrder) {
-            if (dimBestIdx[d] !== running[d]) {
-                running[d] = dimBestIdx[d];
-                addUnique(running);
-            }
-        }
-        // Boundary anchors
-        addUnique(specs.map(() => 0));
-        addUnique(specs.map((s) => Math.min(s.values.length - 1, Math.max(0, Math.floor(s.values.length * 0.25)))));
-
-        const prefixSeeds = isV3
-            ? seedPools.phase1.slice(0, Math.min(4, W))
-            : refineSeeds.slice(0, isShortRun ? Math.min(W, 6) : W);
-        const prefixHours = isV3 ? screenHours : refineHours;
-        const prefixRes = await evalMatrix(prefixVecs, prefixSeeds, prefixHours);
-        prefixRes.sort((a, b) => b.fit.score - a.fit.score);
-        for (const item of prefixRes) {
-            recordArchive(item.idxVec, item.fit, prefixHours, 0, "p1_prefix", isV3 ? 1 : 2);
-            if (bestFromPhase1.length < 6) bestFromPhase1.push(item.idxVec.slice());
-        }
-        if (prefixRes[0] && !prefixRes[0].fit.isCrash && prefixRes[0].fit.score > -99999) {
-            incumbentIdx = prefixRes[0].idxVec.slice();
-            incumbentFit = prefixRes[0].fit;
-        }
-        log(`Phase1a done: baseP1=${baseP1Score.toFixed(4)} incumbent=${incumbentFit.score.toFixed(4)} topDims=[${sensitivityOrder.slice(0, 4).join(",")}]`);
-
-        // Stage 1b: sequential fine coordinate refinement along sensitivity order (skipped in hybrid_v3)
-        const maxSweeps = isV3 ? 0 : (isShortRun ? 1 : 2);
-        for (let sweep = 0; sweep < maxSweeps; sweep++) {
-            let improvedAny = false;
-            for (const d of sensitivityOrder) {
-                assertNotCancelled();
-                if (now() >= phase1End) break;
-                const candIdxs = [];
-                const seenLocal = new Set([incumbentIdx[d]]);
-                for (const delta of [-4, -2, -1, 1, 2, 4]) {
-                    const ni = clampIndex(specs[d], incumbentIdx[d] + delta);
-                    if (!seenLocal.has(ni)) {
-                        seenLocal.add(ni);
-                        const iv = incumbentIdx.slice();
-                        iv[d] = ni;
-                        candIdxs.push(iv);
-                    }
-                }
-                if (candIdxs.length === 0) continue;
-                const cost = candIdxs.length * prefixSeeds.length * phase1Hours;
-                if (msPerSimHour !== null && now() + msPerSimHour * cost > phase1End) break;
-                report("search", { phaseLabel: `phase1b-s${sweep + 1}-d${d}`, bestScore: incumbentFit.score });
-                // Screen + verify best if improved
-                const batch = [incumbentIdx.slice(), ...candIdxs];
-                const res = await evalMatrix(batch, prefixSeeds, phase1Hours);
-                const cur = res[0].fit.score;
-                let bestItem = res[0];
-                for (let k = 1; k < res.length; k++) {
-                    recordArchive(res[k].idxVec, res[k].fit, phase1Hours, sweep + 1, "p1b_fine", 1);
-                    if (res[k].fit.score > bestItem.fit.score) bestItem = res[k];
-                }
-                if (bestItem !== res[0] && bestItem.fit.score > cur + 1e-6) {
-                    const verify = await evalMatrix([incumbentIdx, bestItem.idxVec], refineSeeds, refineHours);
-                    recordArchive(verify[0].idxVec, verify[0].fit, refineHours, sweep + 1, "p1b_verify", 2);
-                    recordArchive(verify[1].idxVec, verify[1].fit, refineHours, sweep + 1, "p1b_verify", 2);
-                    if (verify[1].fit.score > verify[0].fit.score) {
-                        incumbentIdx = verify[1].idxVec.slice();
-                        incumbentFit = verify[1].fit;
-                        improvedAny = true;
-                        bestFromPhase1.unshift(incumbentIdx.slice());
-                    }
-                }
-            }
-            if (!improvedAny) break;
-        }
-        if (maxSweeps > 0) {
-            log(`Phase1b done: incumbent=${incumbentFit.score.toFixed(4)} vec=[${idxVecToValues(specs, incumbentIdx).join(",")}]`);
+    async function runStage(name, end, run) {
+        if (budgetTimedOut || limitedStages.includes("pilot")) return;
+        changeStage(name, end);
+        try {
+            if (now() >= stageEnd) throw deadline;
+            await run();
+        } catch (error) {
+            if (error !== deadline) throw error;
+            addLimitedStage(name);
         }
     }
 
+    // ================= PHASE 1: 2-Stage Coordinate Warm-Start (hybrid_v2 & ils_v2) =================
+    await runStage("warmup", phase1End, warmup);
+    async function warmup() {
+        if (phase1Ratio > 0) {
+            report("search", { phaseLabel: "phase1-1d-sweep", currentGen: 0, bestScore: baselineFit.score }, true);
+            const probeTasks = [{ idxVec: centerIdx.slice(), tag: "v0" }];
+            const probeMeta = [{ d: -1, idx: -1 }];
+            for (let d = 0; d < dim; d++) {
+                const qCount = isV3 ? (isShortRun && mode === "dungeon" ? 4 : (isShortRun ? 6 : 7)) : (isShortRun ? 5 : 7);
+                const qIdxs = pickQuantileIndices(specs[d].values.length, qCount, centerIdx[d]);
+                for (const q of qIdxs) {
+                    if (q === centerIdx[d]) continue;
+                    const iv = centerIdx.slice();
+                    iv[d] = q;
+                    probeTasks.push({ idxVec: iv, tag: `d${d}:${q}` });
+                    probeMeta.push({ d, idx: q });
+                }
+            }
+            // Keep the center and spread affordable probes across the full dimension range.
+            let count = probeTasks.length;
+            while (count > 1 && !fits(count * phase1Seeds.length, phase1Hours, stageEnd)) count--;
+            if (count < 2) throw deadline;
+            const selected = Array.from({ length: count }, (_, i) =>
+                i === 0 ? 0 : 1 + Math.floor((i - 0.5) * (probeTasks.length - 1) / (count - 1)));
+            const sweepRes = await evalMatrix(selected.map(i => probeTasks[i].idxVec), phase1Seeds, phase1Hours);
+            const baseP1Score = sweepRes[0].fit.score;
+            const dimBestIdx = centerIdx.slice();
+            const dimBestScore = new Array(dim).fill(baseP1Score);
+            const dimWorstScore = new Array(dim).fill(baseP1Score);
+            for (let i = 1; i < sweepRes.length; i++) {
+                const { d, idx } = probeMeta[selected[i]];
+                const fit = sweepRes[i].fit;
+                if (fit.isCrash || !Number.isFinite(fit.score)) continue;
+                recordArchive(sweepRes[i].idxVec, fit, phase1Hours, 0, "p1_sweep", 1);
+                if (fit.score > dimBestScore[d]) {
+                    dimBestScore[d] = fit.score;
+                    dimBestIdx[d] = idx;
+                }
+                if (fit.score < dimWorstScore[d]) {
+                    dimWorstScore[d] = fit.score;
+                }
+            }
+            // Sort dims by gain (falling back to span)
+            sensitivityOrder = Array.from({ length: dim }, (_, d) => d).sort((a, b) => {
+                const ga = dimBestScore[a] - baseP1Score;
+                const gb = dimBestScore[b] - baseP1Score;
+                if (Math.abs(gb - ga) > 1e-9) return gb - ga;
+                return (dimBestScore[b] - dimWorstScore[b]) - (dimBestScore[a] - dimWorstScore[a]);
+            });
+
+            // Evaluate cumulative greedy prefixes + boundary anchors in 1 parallel wave!
+            const prefixVecs = [centerIdx.slice()];
+            const seenKeys = new Set([vectorKey(idxVecToValues(specs, centerIdx))]);
+            const addUnique = (iv) => {
+                const k = vectorKey(idxVecToValues(specs, iv));
+                if (!seenKeys.has(k)) {
+                    seenKeys.add(k);
+                    prefixVecs.push(iv.slice());
+                }
+            };
+            const running = centerIdx.slice();
+            for (const d of sensitivityOrder) {
+                if (dimBestIdx[d] !== running[d]) {
+                    running[d] = dimBestIdx[d];
+                    addUnique(running);
+                }
+            }
+            // Boundary anchors
+            addUnique(specs.map(() => 0));
+            addUnique(specs.map((s) => Math.min(s.values.length - 1, Math.max(0, Math.floor(s.values.length * 0.25)))));
+
+            const prefixSeeds = isV3
+                ? seedPools.phase1.slice(0, Math.min(4, W))
+                : refineSeeds.slice(0, isShortRun ? Math.min(W, 6) : W);
+            const prefixHours = isV3 ? screenHours : refineHours;
+            while (prefixVecs.length > 1 && !fits(prefixVecs.length * prefixSeeds.length, prefixHours, stageEnd)) prefixVecs.pop();
+            if (!fits(prefixVecs.length * prefixSeeds.length, prefixHours, stageEnd)) throw deadline;
+            const prefixRes = await evalMatrix(prefixVecs, prefixSeeds, prefixHours);
+            prefixRes.sort((a, b) => b.fit.score - a.fit.score);
+            for (const item of prefixRes) {
+                recordArchive(item.idxVec, item.fit, prefixHours, 0, "p1_prefix", isV3 ? 1 : 2);
+                if (bestFromPhase1.length < 6) bestFromPhase1.push(item.idxVec.slice());
+            }
+            if (prefixRes[0] && !prefixRes[0].fit.isCrash && prefixRes[0].fit.score > -99999) {
+                incumbentIdx = prefixRes[0].idxVec.slice();
+                incumbentFit = prefixRes[0].fit;
+            }
+            log(`Phase1a done: baseP1=${baseP1Score.toFixed(4)} incumbent=${incumbentFit.score.toFixed(4)} topDims=[${sensitivityOrder.slice(0, 4).join(",")}]`);
+
+            // Stage 1b: sequential fine coordinate refinement along sensitivity order (skipped in hybrid_v3)
+            const maxSweeps = isV3 ? 0 : (isShortRun ? 1 : 2);
+            for (let sweep = 0; sweep < maxSweeps; sweep++) {
+                let improvedAny = false;
+                for (const d of sensitivityOrder) {
+                    assertNotCancelled();
+                    if (now() >= phase1End) break;
+                    const candIdxs = [];
+                    const seenLocal = new Set([incumbentIdx[d]]);
+                    for (const delta of [-4, -2, -1, 1, 2, 4]) {
+                        const ni = clampIndex(specs[d], incumbentIdx[d] + delta);
+                        if (!seenLocal.has(ni)) {
+                            seenLocal.add(ni);
+                            const iv = incumbentIdx.slice();
+                            iv[d] = ni;
+                            candIdxs.push(iv);
+                        }
+                    }
+                    if (candIdxs.length === 0) continue;
+                    const cost = candIdxs.length * prefixSeeds.length * phase1Hours;
+                    if (msPerSimHour !== null && now() + msPerSimHour * cost > phase1End) break;
+                    report("search", { phaseLabel: `phase1b-s${sweep + 1}-d${d}`, bestScore: incumbentFit.score });
+                    // Screen + verify best if improved
+                    const batch = [incumbentIdx.slice(), ...candIdxs];
+                    const res = await evalMatrix(batch, prefixSeeds, phase1Hours);
+                    const cur = res[0].fit.score;
+                    let bestItem = res[0];
+                    for (let k = 1; k < res.length; k++) {
+                        recordArchive(res[k].idxVec, res[k].fit, phase1Hours, sweep + 1, "p1b_fine", 1);
+                        if (res[k].fit.score > bestItem.fit.score) bestItem = res[k];
+                    }
+                    if (bestItem !== res[0] && bestItem.fit.score > cur + 1e-6) {
+                        const verify = await evalMatrix([incumbentIdx, bestItem.idxVec], refineSeeds, refineHours);
+                        recordArchive(verify[0].idxVec, verify[0].fit, refineHours, sweep + 1, "p1b_verify", 2);
+                        recordArchive(verify[1].idxVec, verify[1].fit, refineHours, sweep + 1, "p1b_verify", 2);
+                        if (verify[1].fit.score > verify[0].fit.score) {
+                            incumbentIdx = verify[1].idxVec.slice();
+                            incumbentFit = verify[1].fit;
+                            improvedAny = true;
+                            bestFromPhase1.unshift(incumbentIdx.slice());
+                        }
+                    }
+                }
+                if (!improvedAny) break;
+            }
+            if (maxSweeps > 0) {
+                log(`Phase1b done: incumbent=${incumbentFit.score.toFixed(4)} vec=[${idxVecToValues(specs, incumbentIdx).join(",")}]`);
+            }
+        }
+
+    }
     const coupledPairs = buildCoupledPairs(coordinates, sensitivityOrder);
 
     // ================= PHASE 2: Main Search Engine (bp1_grid | hybrid_v2 | hybrid_v3 | ils_v2) =================
@@ -916,419 +1290,459 @@ export async function runTriggerSearchV2({
         ? Math.max(0, (phase2End - now()) * 0.12)
         : Math.min(35000, Math.max(0, (phase2End - now()) * 0.16));
     const mainSearchEnd = Math.max(now(), phase2End - polishReserveMs);
-    let actualPopSize = W * 2;
 
-    if (strategy === "bp1_grid" || strategy === "hybrid_v2" || isV3) {
-        const popSize = isV3
-            ? ((usableMs >= 180000 && mode === "planet") ? W * 3 : W * 2)
-            : Math.max(W, strategy === "bp1_grid" ? W * 2 : (isShortRun ? W : W * 2));
-        actualPopSize = popSize;
-        const isWarm = strategy === "hybrid_v2" || isV3;
-        const pop = [];
-        pop.push(isWarm ? incumbentIdx.slice() : centerIdx.slice());
-        if (isWarm) {
-            if (vectorKey(idxVecToValues(specs, centerIdx)) !== vectorKey(idxVecToValues(specs, incumbentIdx))) {
-                pop.push(centerIdx.slice());
-            }
-            const seedLimit = isV3 ? 4 : bestFromPhase1.length;
-            let seeded = 0;
-            for (const p1 of bestFromPhase1) {
-                if (pop.length >= popSize || seeded >= seedLimit) break;
-                const k = vectorKey(idxVecToValues(specs, p1));
-                if (!pop.some((existing) => vectorKey(idxVecToValues(specs, existing)) === k)) {
-                    pop.push(p1.slice());
-                    seeded++;
+
+    await runStage("evolution", mainSearchEnd, evolve);
+    async function evolve() {
+        if (strategy === "bp1_grid" || strategy === "hybrid_v2" || isV3) {
+            let popSize = Math.max(4, isV3
+                ? ((usableMs >= 180000 && mode === "planet") ? W * 3 : W * 2)
+                : Math.max(W, strategy === "bp1_grid" ? W * 2 : (isShortRun ? W : W * 2)));
+            while (popSize > 4 && !fits(popSize * refineSeeds.length, refineHours, mainSearchEnd)) popSize--;
+            if (!fits(popSize * refineSeeds.length, refineHours, mainSearchEnd)) throw deadline;
+            actualPopSize = popSize;
+            const isWarm = strategy === "hybrid_v2" || isV3;
+            const pop = [];
+            pop.push(isWarm ? incumbentIdx.slice() : centerIdx.slice());
+            if (isWarm) {
+                if (vectorKey(idxVecToValues(specs, centerIdx)) !== vectorKey(idxVecToValues(specs, incumbentIdx))) {
+                    pop.push(centerIdx.slice());
+                }
+                const seedLimit = isV3 ? 4 : bestFromPhase1.length;
+                let seeded = 0;
+                for (const p1 of bestFromPhase1) {
+                    if (pop.length >= popSize || seeded >= seedLimit) break;
+                    const k = vectorKey(idxVecToValues(specs, p1));
+                    if (!pop.some((existing) => vectorKey(idxVecToValues(specs, existing)) === k)) {
+                        pop.push(p1.slice());
+                        seeded++;
+                    }
                 }
             }
-        }
-        // Fill remaining slots
-        while (pop.length < popSize) {
-            const iv = (isWarm ? incumbentIdx : centerIdx).slice();
-            const r = rng.next();
-            if (!isWarm && r < 0.45) {
-                // Low-zone / finisher prior across adaptive grid (first 40% of indices)
-                for (let d = 0; d < dim; d++) {
-                    if (rng.next() < 0.75) {
-                        const cap = Math.max(1, Math.floor(specs[d].values.length * 0.45));
-                        iv[d] = Math.floor(rng.next() * cap);
-                    } else {
+            // Fill remaining slots
+            while (pop.length < popSize) {
+                const iv = (isWarm ? incumbentIdx : centerIdx).slice();
+                const r = rng.next();
+                if (!isWarm && r < 0.45) {
+                    // Low-zone / finisher prior across adaptive grid (first 40% of indices)
+                    for (let d = 0; d < dim; d++) {
+                        if (rng.next() < 0.75) {
+                            const cap = Math.max(1, Math.floor(specs[d].values.length * 0.45));
+                            iv[d] = Math.floor(rng.next() * cap);
+                        } else {
+                            iv[d] = Math.floor(rng.next() * specs[d].values.length);
+                        }
+                    }
+                } else if (isWarm && r < 0.50) {
+                    // Local perturbation around incumbent (±1..±3 grid steps)
+                    const numChanges = 1 + Math.floor(rng.next() * Math.min(3, dim));
+                    for (let c = 0; c < numChanges; c++) {
+                        const d = rng.next() < 0.7 ? sensitivityOrder[Math.floor(rng.next() * Math.min(5, dim))] : Math.floor(rng.next() * dim);
+                        const delta = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3));
+                        iv[d] = clampIndex(specs[d], iv[d] + delta);
+                    }
+                } else if (coupledPairs.length > 0 && r < 0.78) {
+                    // Coupled pair jump
+                    const pair = coupledPairs[Math.floor(rng.next() * coupledPairs.length)];
+                    iv[pair.a] = clampIndex(specs[pair.a], iv[pair.a] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4)));
+                    iv[pair.b] = clampIndex(specs[pair.b], iv[pair.b] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4)));
+                } else {
+                    // Full diverse sample across entire adaptive grid
+                    for (let d = 0; d < dim; d++) {
                         iv[d] = Math.floor(rng.next() * specs[d].values.length);
                     }
                 }
-            } else if (isWarm && r < 0.50) {
-                // Local perturbation around incumbent (±1..±3 grid steps)
-                const numChanges = 1 + Math.floor(rng.next() * Math.min(3, dim));
-                for (let c = 0; c < numChanges; c++) {
-                    const d = rng.next() < 0.7 ? sensitivityOrder[Math.floor(rng.next() * Math.min(5, dim))] : Math.floor(rng.next() * dim);
-                    const delta = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3));
-                    iv[d] = clampIndex(specs[d], iv[d] + delta);
-                }
-            } else if (coupledPairs.length > 0 && r < 0.78) {
-                // Coupled pair jump
-                const pair = coupledPairs[Math.floor(rng.next() * coupledPairs.length)];
-                iv[pair.a] = clampIndex(specs[pair.a], iv[pair.a] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4)));
-                iv[pair.b] = clampIndex(specs[pair.b], iv[pair.b] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4)));
-            } else {
-                // Full diverse sample across entire adaptive grid
-                for (let d = 0; d < dim; d++) {
-                    iv[d] = Math.floor(rng.next() * specs[d].values.length);
-                }
-            }
-            pop.push(iv);
-        }
-
-        const initEval = await evalMatrix(pop, refineSeeds, refineHours);
-        const fitness = initEval.map((x) => (x.fit.isCrash ? -999999 : x.fit.score));
-        const fitnessAge = new Array(popSize).fill(0);
-        if (isV3 && initEval[0] && !initEval[0].fit.isCrash && Number.isFinite(initEval[0].fit.score)) {
-            // Anchor incumbent strictly on refine panel scale so a lucky 15h Phase 1 score cannot block improvements
-            incumbentFit = initEval[0].fit;
-            incumbentIdx = pop[0].slice();
-        }
-        for (let i = 0; i < popSize; i++) {
-            recordArchive(pop[i], initEval[i].fit, refineHours, 0, "p2_init", 2);
-            if (fitness[i] > incumbentFit.score) {
-                incumbentFit = initEval[i].fit;
-                incumbentIdx = pop[i].slice();
-            }
-        }
-
-        // SHADE-style success-history memory (bimodal for hybrid_v3, low-CR for v2)
-        const H = 6;
-        const memCR = isV3 ? [0.20, 0.35, 0.55, 0.75, 0.85, 0.90] : new Array(H).fill(isWarm ? 0.25 : 0.35);
-        const memF = isV3 ? [0.45, 0.55, 0.65, 0.50, 0.70, 0.60] : new Array(H).fill(0.45);
-        const crMin = isV3 ? 0.05 : 0.08;
-        const crMax = isV3 ? 0.95 : 0.85;
-        let memIdx = 0;
-        let stagnation = 0;
-
-        for (let gen = 1; gen <= 120; gen++) {
-            assertNotCancelled();
-            const promoteCap = Math.max(2, Math.ceil(popSize * 0.5));
-            const estGenSimH = popSize * screenSimHEst + promoteCap * refineSimHEst;
-            if (!hasBudgetFor(estGenSimH, 1.05, mainSearchEnd)) {
-                log(`Phase2 stop before gen ${gen} (time limit)`);
-                break;
+                pop.push(iv);
             }
 
-            // Build top-pbest pool
-            const order = Array.from({ length: popSize }, (_, i) => i).sort((a, b) => fitness[b] - fitness[a]);
-            const pbestK = Math.max(2, Math.ceil(0.25 * popSize));
-            const topSlots = order.slice(0, pbestK);
-
-            const trials = [];
-            const trialCR = [];
-            const trialF = [];
+            const initEval = await evalMatrix(pop, refineSeeds, refineHours);
+            const fitness = initEval.map((x) => (x.fit.isCrash ? -999999 : x.fit.score));
+            const fitnessAge = new Array(popSize).fill(0);
+            if (isV3 && initEval[0] && !initEval[0].fit.isCrash && Number.isFinite(initEval[0].fit.score)) {
+                // Anchor incumbent strictly on refine panel scale so a lucky 15h Phase 1 score cannot block improvements
+                incumbentFit = initEval[0].fit;
+                incumbentIdx = pop[0].slice();
+            }
             for (let i = 0; i < popSize; i++) {
-                const mSlot = Math.floor(rng.next() * H);
-                const cr = Math.max(crMin, Math.min(crMax, memCR[mSlot] + (rng.next() - 0.5) * 0.2));
-                const f = Math.max(0.2, Math.min(0.85, memF[mSlot] + (rng.next() - 0.5) * 0.2));
-                trialCR.push(cr);
-                trialF.push(f);
-                const cand = pop[i].slice();
-                const opRoll = rng.next();
-                const oneDCap = isV3 ? 0.10 : 0.22;
-                const pairCap = isV3 ? 0.20 : 0.42;
+                recordArchive(pop[i], initEval[i].fit, refineHours, 0, "p2_init", 2);
+                if (fitness[i] > incumbentFit.score) {
+                    incumbentFit = initEval[i].fit;
+                    incumbentIdx = pop[i].slice();
+                }
+            }
 
-                if (opRoll < (coupledPairs.length > 0 ? oneDCap : pairCap)) {
-                    // Grouped 1D step along sensitivity or random dim
-                    const d = rng.next() < 0.7 ? sensitivityOrder[Math.floor(rng.next() * Math.min(5, dim))] : Math.floor(rng.next() * dim);
-                    const step = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * (stagnation >= 3 ? 5 : 2)));
-                    cand[d] = clampIndex(specs[d], pop[topSlots[Math.floor(rng.next() * pbestK)]][d] + step);
-                } else if (coupledPairs.length > 0 && opRoll < pairCap) {
-                    // Coupled pair move
-                    const pair = coupledPairs[Math.floor(rng.next() * coupledPairs.length)];
-                    const baseVec = pop[topSlots[Math.floor(rng.next() * pbestK)]];
-                    cand[pair.a] = clampIndex(specs[pair.a], baseVec[pair.a] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3)));
-                    cand[pair.b] = clampIndex(specs[pair.b], baseVec[pair.b] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3)));
-                } else if (stagnation >= 4 && i === popSize - 1) {
-                    // Stagnation diversity kick
-                    for (let d = 0; d < dim; d++) cand[d] = Math.floor(rng.next() * specs[d].values.length);
-                } else {
-                    // SHADE pbest DE in grid-index space
-                    const guide = topSlots[Math.floor(rng.next() * pbestK)];
-                    let r1;
-                    let r2;
-                    do { r1 = Math.floor(rng.next() * popSize); } while (r1 === i);
-                    do { r2 = Math.floor(rng.next() * popSize); } while (r2 === i || r2 === r1);
-                    const jrand = Math.floor(rng.next() * dim);
-                    for (let d = 0; d < dim; d++) {
-                        if (rng.next() < cr || d === jrand) {
-                            const nextIdx = pop[i][d] + f * (pop[guide][d] - pop[i][d]) + f * (pop[r1][d] - pop[r2][d]);
-                            cand[d] = clampIndex(specs[d], nextIdx);
+            // SHADE-style success-history memory (bimodal for hybrid_v3, low-CR for v2)
+            const H = 6;
+            const memCR = isV3 ? [0.20, 0.35, 0.55, 0.75, 0.85, 0.90] : new Array(H).fill(isWarm ? 0.25 : 0.35);
+            const memF = isV3 ? [0.45, 0.55, 0.65, 0.50, 0.70, 0.60] : new Array(H).fill(0.45);
+            const crMin = isV3 ? 0.05 : 0.08;
+            const crMax = isV3 ? 0.95 : 0.85;
+            let memIdx = 0;
+            let stagnation = 0;
+            let zeroMissGens = 0;
+
+            for (let gen = 1; gen <= 120; gen++) {
+                assertNotCancelled();
+                if (totalSpaceSize <= 1 || zeroMissGens >= 2) {
+                    log(`Phase2 stop before gen ${gen} (search space exhausted)`);
+                    break;
+                }
+                const promoteCap = Math.max(2, Math.ceil(popSize * 0.5));
+                const estGenMs = estimateMs(popSize * screenSeeds.length, screenHours) + estimateMs(promoteCap * refineSeeds.length, refineHours);
+                if (budgetTimedOut || now() + estGenMs * 1.05 > Math.min(mainSearchEnd, usableEnd - phase3ReserveMs)) {
+                    log(`Phase2 stop before gen ${gen} (time limit)`);
+                    break;
+                }
+
+                // Build top-pbest pool
+                const order = Array.from({ length: popSize }, (_, i) => i).sort((a, b) => fitness[b] - fitness[a]);
+                const pbestK = Math.max(2, Math.ceil(0.25 * popSize));
+                const topSlots = order.slice(0, pbestK);
+
+                const trials = [];
+                const trialCR = [];
+                const trialF = [];
+                for (let i = 0; i < popSize; i++) {
+                    const mSlot = Math.floor(rng.next() * H);
+                    const cr = Math.max(crMin, Math.min(crMax, memCR[mSlot] + (rng.next() - 0.5) * 0.2));
+                    const f = Math.max(0.2, Math.min(0.85, memF[mSlot] + (rng.next() - 0.5) * 0.2));
+                    trialCR.push(cr);
+                    trialF.push(f);
+                    const cand = pop[i].slice();
+                    const opRoll = rng.next();
+                    const oneDCap = isV3 ? 0.10 : 0.22;
+                    const pairCap = isV3 ? 0.20 : 0.42;
+
+                    if (opRoll < (coupledPairs.length > 0 ? oneDCap : pairCap)) {
+                        // Grouped 1D step along sensitivity or random dim
+                        const d = rng.next() < 0.7 ? sensitivityOrder[Math.floor(rng.next() * Math.min(5, dim))] : Math.floor(rng.next() * dim);
+                        const step = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * (stagnation >= 3 ? 5 : 2)));
+                        cand[d] = clampIndex(specs[d], pop[topSlots[Math.floor(rng.next() * pbestK)]][d] + step);
+                    } else if (coupledPairs.length > 0 && opRoll < pairCap) {
+                        // Coupled pair move
+                        const pair = coupledPairs[Math.floor(rng.next() * coupledPairs.length)];
+                        const baseVec = pop[topSlots[Math.floor(rng.next() * pbestK)]];
+                        cand[pair.a] = clampIndex(specs[pair.a], baseVec[pair.a] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3)));
+                        cand[pair.b] = clampIndex(specs[pair.b], baseVec[pair.b] + (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 3)));
+                    } else if (stagnation >= 4 && i === popSize - 1) {
+                        // Stagnation diversity kick
+                        for (let d = 0; d < dim; d++) cand[d] = Math.floor(rng.next() * specs[d].values.length);
+                    } else if (popSize >= 3) {
+                        // SHADE pbest DE in grid-index space
+                        const guide = topSlots[Math.floor(rng.next() * pbestK)];
+                        let r1;
+                        let r2;
+                        do { r1 = Math.floor(rng.next() * popSize); } while (r1 === i);
+                        do { r2 = Math.floor(rng.next() * popSize); } while (r2 === i || r2 === r1);
+                        const jrand = Math.floor(rng.next() * dim);
+                        for (let d = 0; d < dim; d++) {
+                            if (rng.next() < cr || d === jrand) {
+                                const nextIdx = pop[i][d] + f * (pop[guide][d] - pop[i][d]) + f * (pop[r1][d] - pop[r2][d]);
+                                cand[d] = clampIndex(specs[d], nextIdx);
+                            }
+                        }
+                    } else {
+                        const d = Math.floor(rng.next() * dim);
+                        const step = rng.next() < 0.5 ? -1 : 1;
+                        cand[d] = clampIndex(specs[d], cand[d] + step);
+                    }
+                    if (isV3 && cand.every((v, d) => v === pop[i][d])) {
+                        const start = Math.floor(rng.next() * dim);
+                        for (let j = 0; j < dim; j++) {
+                            const d = (start + j) % dim;
+                            if (specs[d].values.length < 2) continue;
+                            cand[d] += cand[d] === 0 || (cand[d] < specs[d].values.length - 1 && rng.next() < 0.5) ? 1 : -1;
+                            break;
                         }
                     }
+                    trials.push(cand);
                 }
-                trials.push(cand);
-            }
 
-            report("search", { phaseLabel: `gen${gen}-screen`, currentGen: gen, bestScore: incumbentFit.score });
-            const screenRes = await evalMatrix(trials, screenSeeds, screenHours);
-            const seScreen = sigmaDiff1h / Math.sqrt(Math.max(1, screenSeeds.length * screenHours));
-            const dropGate = (mode === "dungeon" || isV3) ? null : Math.max(2.5 * seScreen, 0.5);
+                report("search", { phaseLabel: `gen${gen}-screen`, currentGen: gen, bestScore: incumbentFit.score });
+                const screenRes = await evalMatrix(trials, screenSeeds, screenHours);
+                const screenMisses = lastBatchMisses;
+                const seScreen = sigmaDiff1h / Math.sqrt(Math.max(1, screenSeeds.length * screenHours));
+                const dropGate = (mode === "dungeon" || isV3) ? null : Math.max(2.5 * seScreen, 0.5);
 
-            const rankedIdx = Array.from({ length: popSize }, (_, i) => i)
-                .filter((i) => !screenRes[i].fit.isCrash && Number.isFinite(screenRes[i].fit.score))
-                .sort((a, b) => screenRes[b].fit.score - screenRes[a].fit.score);
-            const promotedIdx = rankedIdx
-                .slice(0, promoteCap)
-                .filter((i) => dropGate === null || screenRes[i].fit.score >= fitness[i] - dropGate);
+                const rankedIdx = Array.from({ length: popSize }, (_, i) => i)
+                    .filter((i) => !screenRes[i].fit.isCrash && Number.isFinite(screenRes[i].fit.score))
+                    .sort((a, b) => screenRes[b].fit.score - screenRes[a].fit.score);
+                const promotedIdx = rankedIdx
+                    .slice(0, promoteCap)
+                    .filter((i) => dropGate === null || screenRes[i].fit.score >= fitness[i] - dropGate);
 
-            if (promotedIdx.length === 0) {
-                skippedGenerations++;
-                stagnation++;
-                continue;
-            }
+                if (promotedIdx.length === 0) {
+                    skippedGenerations++;
+                    stagnation++;
+                    continue;
+                }
 
-            report("search", { phaseLabel: `gen${gen}-refine`, currentGen: gen, bestScore: incumbentFit.score });
-            const promotedRes = await evalMatrix(promotedIdx.map((i) => trials[i]), refineSeeds, refineHours);
-            const succCR = [];
-            const succF = [];
-            const succGain = [];
-            let improvedGen = false;
+                report("search", { phaseLabel: `gen${gen}-refine`, currentGen: gen, bestScore: incumbentFit.score });
+                const promotedRes = await evalMatrix(promotedIdx.map((i) => trials[i]), refineSeeds, refineHours);
+                const refineMisses = lastBatchMisses;
+                zeroMissGens = screenMisses === 0 && refineMisses === 0 ? zeroMissGens + 1 : 0;
+                const succCR = [];
+                const succF = [];
+                const succGain = [];
+                let improvedGen = false;
 
-            for (let k = 0; k < promotedIdx.length; k++) {
-                const slot = promotedIdx[k];
-                const item = promotedRes[k];
-                if (item.fit.isCrash || !Number.isFinite(item.fit.score)) continue;
-                recordArchive(item.idxVec, item.fit, refineHours, gen, "p2_trial", 2);
-                const gain = item.fit.score - fitness[slot];
-                if (gain >= 0) {
-                    if (gain > 0) {
-                        succCR.push(trialCR[slot]);
-                        succF.push(trialF[slot]);
-                        succGain.push(gain);
+                for (let k = 0; k < promotedIdx.length; k++) {
+                    const slot = promotedIdx[k];
+                    const item = promotedRes[k];
+                    if (item.fit.isCrash || !Number.isFinite(item.fit.score)) continue;
+                    recordArchive(item.idxVec, item.fit, refineHours, gen, "p2_trial", 2);
+                    const gain = item.fit.score - fitness[slot];
+                    if (gain >= 0) {
+                        if (gain > 0) {
+                            succCR.push(trialCR[slot]);
+                            succF.push(trialF[slot]);
+                            succGain.push(gain);
+                        }
+                        pop[slot] = item.idxVec.slice();
+                        fitness[slot] = item.fit.score;
+                        fitnessAge[slot] = 0;
+                        if (item.fit.score > incumbentFit.score) {
+                            incumbentFit = item.fit;
+                            incumbentIdx = item.idxVec.slice();
+                            improvedGen = true;
+                        }
+                    } else {
+                        fitnessAge[slot]++;
                     }
-                    pop[slot] = item.idxVec.slice();
-                    fitness[slot] = item.fit.score;
-                    fitnessAge[slot] = 0;
-                    if (item.fit.score > incumbentFit.score) {
-                        incumbentFit = item.fit;
-                        incumbentIdx = item.idxVec.slice();
-                        improvedGen = true;
+                }
+
+                if (succCR.length > 0) {
+                    const wSum = succGain.reduce((a, b) => a + b, 0);
+                    const wCR = succCR.reduce((a, c, idx) => a + (succGain[idx] / wSum) * c, 0);
+                    const fNum = succF.reduce((a, f, idx) => a + (succGain[idx] / wSum) * f * f, 0);
+                    const fDen = succF.reduce((a, f, idx) => a + (succGain[idx] / wSum) * f, 0);
+                    memCR[memIdx] = Math.max(crMin, Math.min(crMax, wCR));
+                    memF[memIdx] = fDen > 0 ? Math.max(0.2, Math.min(0.85, fNum / fDen)) : 0.45;
+                    memIdx = (memIdx + 1) % H;
+                }
+
+                // Periodic fresh-seed elite re-scoring (fixes old cache-hit bug!)
+                const rescoreEvery = isV3 ? 5 : 4;
+                const rescoreTopN = isV3 ? Math.min(8, popSize) : Math.min(6, popSize);
+                const rescoreSeedN = isV3 ? Math.min(4, W) : seedPools.rescore.length;
+                if (gen % rescoreEvery === 0 && fits(rescoreTopN * rescoreSeedN, refineHours, Math.min(mainSearchEnd, usableEnd - phase3ReserveMs))) {
+                    const freshSeeds = makeDisjointSeeds(seedPools.rescoreRng, seedPools.used, rescoreSeedN, 4000000);
+                    const topK = Array.from({ length: popSize }, (_, i) => i).sort((a, b) => fitness[b] - fitness[a]).slice(0, rescoreTopN);
+                    const reRes = await evalMatrix(topK.map((i) => pop[i]), freshSeeds, refineHours);
+                    for (let k = 0; k < topK.length; k++) {
+                        const slot = topK[k];
+                        if (reRes[k].fit.isCrash || !Number.isFinite(reRes[k].fit.score)) continue;
+                        // Blend old + fresh to reduce winner's curse without throwing away information
+                        fitness[slot] = 0.5 * fitness[slot] + 0.5 * reRes[k].fit.score;
+                        fitnessAge[slot] = 0;
+                        recordArchive(pop[slot], reRes[k].fit, refineHours, gen, "p2_rescore", isV3 ? 3 : 2);
+                    }
+                }
+
+                stagnation = improvedGen ? 0 : stagnation + 1;
+                completedGenerations = gen;
+                roundDiagnostics.push({ gen, promoted: promotedIdx.length, best: incumbentFit.score, stagnation });
+                log(`Gen ${gen}: promoted=${promotedIdx.length}/${popSize} best=${incumbentFit.score.toFixed(4)} stag=${stagnation}`);
+                report("search", { phaseLabel: `gen${gen}`, currentGen: gen, completedGenerations, bestScore: incumbentFit.score }, true);
+            }
+        } else if (strategy === "ils_v2") {
+            // Multi-Start Iterated Block-Coordinate / Pairwise 2-Opt Local Search
+            let iter = 0;
+            let zeroMissIters = 0;
+            let curBaseIdx = incumbentIdx.slice();
+            while (now() < mainSearchEnd && iter < 120) {
+                assertNotCancelled();
+                iter++;
+                let iterMisses = 0;
+                const dimsOrder = shuffleInPlace(sensitivityOrder.slice(), rng);
+                let basinImproved = false;
+
+                // 1D fine sweep around curBaseIdx
+                const oneDTasks = [];
+                const oneDMeta = [];
+                for (const d of dimsOrder) {
+                    for (const delta of [-2, -1, 1, 2]) {
+                        const ni = clampIndex(specs[d], curBaseIdx[d] + delta);
+                        if (ni === curBaseIdx[d]) continue;
+                        const iv = curBaseIdx.slice();
+                        iv[d] = ni;
+                        oneDTasks.push(iv);
+                        oneDMeta.push({ d, ni });
+                    }
+                }
+                if (oneDTasks.length > 0 && hasBudgetFor(oneDTasks.length * screenSimHEst, 1.02, mainSearchEnd)) {
+                    report("search", { phaseLabel: `ils${iter}-1d`, currentGen: iter, bestScore: incumbentFit.score });
+                    const res = await evalMatrix([curBaseIdx, ...oneDTasks], screenSeeds, screenHours);
+                    iterMisses += lastBatchMisses;
+                    let bestItem = res[0];
+                    for (let i = 1; i < res.length; i++) {
+                        recordArchive(res[i].idxVec, res[i].fit, screenHours, iter, "ils_1d", 1);
+                        if (res[i].fit.score > bestItem.fit.score) bestItem = res[i];
+                    }
+                    if (bestItem !== res[0] && bestItem.fit.score > res[0].fit.score) {
+                        // Take top 3 improving 1D candidates and check combined greedy prefix too!
+                        const ranked = res.slice(1).filter((x) => x.fit.score > res[0].fit.score).sort((a, b) => b.fit.score - a.fit.score).slice(0, 4);
+                        const combo = curBaseIdx.slice();
+                        for (const r of ranked) {
+                            for (let d = 0; d < dim; d++) if (r.idxVec[d] !== curBaseIdx[d]) combo[d] = r.idxVec[d];
+                        }
+                        const checkVecs = [curBaseIdx, bestItem.idxVec];
+                        if (vectorKey(idxVecToValues(specs, combo)) !== vectorKey(idxVecToValues(specs, bestItem.idxVec))) checkVecs.push(combo);
+                        if (hasBudgetFor(checkVecs.length * refineSimHEst, 1.02, mainSearchEnd)) {
+                            const ver = await evalMatrix(checkVecs, refineSeeds, refineHours);
+                            let top = ver[0];
+                            for (const v of ver) {
+                                recordArchive(v.idxVec, v.fit, refineHours, iter, "ils_1d_ver", 2);
+                                if (v.fit.score > top.fit.score) top = v;
+                            }
+                            if (top !== ver[0] && top.fit.score > ver[0].fit.score) {
+                                curBaseIdx = top.idxVec.slice();
+                                basinImproved = true;
+                                if (top.fit.score > incumbentFit.score) {
+                                    incumbentIdx = curBaseIdx.slice();
+                                    incumbentFit = top.fit;
+                                }
+                            }
+                        }
                     }
                 } else {
-                    fitnessAge[slot]++;
+                    break;
                 }
-            }
 
-            if (succCR.length > 0) {
-                const wSum = succGain.reduce((a, b) => a + b, 0);
-                const wCR = succCR.reduce((a, c, idx) => a + (succGain[idx] / wSum) * c, 0);
-                const fNum = succF.reduce((a, f, idx) => a + (succGain[idx] / wSum) * f * f, 0);
-                const fDen = succF.reduce((a, f, idx) => a + (succGain[idx] / wSum) * f, 0);
-                memCR[memIdx] = Math.max(crMin, Math.min(crMax, wCR));
-                memF[memIdx] = fDen > 0 ? Math.max(0.2, Math.min(0.85, fNum / fDen)) : 0.45;
-                memIdx = (memIdx + 1) % H;
-            }
-
-            // Periodic fresh-seed elite re-scoring (fixes old cache-hit bug!)
-            const rescoreEvery = isV3 ? 5 : 4;
-            const rescoreTopN = isV3 ? Math.min(8, popSize) : Math.min(6, popSize);
-            const rescoreSeedN = isV3 ? Math.min(4, W) : seedPools.rescore.length;
-            if (gen % rescoreEvery === 0 && hasBudgetFor(rescoreTopN * rescoreSeedN * refineHours, 1.05, mainSearchEnd)) {
-                const freshSeeds = makeDisjointSeeds(seedPools.rescoreRng, seedPools.used, rescoreSeedN, 4000000);
-                const topK = Array.from({ length: popSize }, (_, i) => i).sort((a, b) => fitness[b] - fitness[a]).slice(0, rescoreTopN);
-                const reRes = await evalMatrix(topK.map((i) => pop[i]), freshSeeds, refineHours);
-                for (let k = 0; k < topK.length; k++) {
-                    const slot = topK[k];
-                    if (reRes[k].fit.isCrash || !Number.isFinite(reRes[k].fit.score)) continue;
-                    // Blend old + fresh to reduce winner's curse without throwing away information
-                    fitness[slot] = 0.5 * fitness[slot] + 0.5 * reRes[k].fit.score;
-                    fitnessAge[slot] = 0;
-                    recordArchive(pop[slot], reRes[k].fit, refineHours, gen, "p2_rescore", isV3 ? 3 : 2);
-                }
-            }
-
-            stagnation = improvedGen ? 0 : stagnation + 1;
-            completedGenerations = gen;
-            roundDiagnostics.push({ gen, promoted: promotedIdx.length, best: incumbentFit.score, stagnation });
-            log(`Gen ${gen}: promoted=${promotedIdx.length}/${popSize} best=${incumbentFit.score.toFixed(4)} stag=${stagnation}`);
-            report("search", { phaseLabel: `gen${gen}`, currentGen: gen, completedGenerations, bestScore: incumbentFit.score }, true);
-        }
-    } else if (strategy === "ils_v2") {
-        // Multi-Start Iterated Block-Coordinate / Pairwise 2-Opt Local Search
-        let iter = 0;
-        let curBaseIdx = incumbentIdx.slice();
-        while (now() < mainSearchEnd) {
-            assertNotCancelled();
-            iter++;
-            const dimsOrder = shuffleInPlace(sensitivityOrder.slice(), rng);
-            let basinImproved = false;
-
-            // 1D fine sweep around curBaseIdx
-            const oneDTasks = [];
-            const oneDMeta = [];
-            for (const d of dimsOrder) {
-                for (const delta of [-2, -1, 1, 2]) {
-                    const ni = clampIndex(specs[d], curBaseIdx[d] + delta);
-                    if (ni === curBaseIdx[d]) continue;
-                    const iv = curBaseIdx.slice();
-                    iv[d] = ni;
-                    oneDTasks.push(iv);
-                    oneDMeta.push({ d, ni });
-                }
-            }
-            if (oneDTasks.length > 0 && hasBudgetFor(oneDTasks.length * screenSimHEst, 1.02, mainSearchEnd)) {
-                report("search", { phaseLabel: `ils${iter}-1d`, currentGen: iter, bestScore: incumbentFit.score });
-                const res = await evalMatrix([curBaseIdx, ...oneDTasks], screenSeeds, screenHours);
-                let bestItem = res[0];
-                for (let i = 1; i < res.length; i++) {
-                    recordArchive(res[i].idxVec, res[i].fit, screenHours, iter, "ils_1d", 1);
-                    if (res[i].fit.score > bestItem.fit.score) bestItem = res[i];
-                }
-                if (bestItem !== res[0] && bestItem.fit.score > res[0].fit.score) {
-                    // Take top 3 improving 1D candidates and check combined greedy prefix too!
-                    const ranked = res.slice(1).filter((x) => x.fit.score > res[0].fit.score).sort((a, b) => b.fit.score - a.fit.score).slice(0, 4);
-                    const combo = curBaseIdx.slice();
-                    for (const r of ranked) {
-                        for (let d = 0; d < dim; d++) if (r.idxVec[d] !== curBaseIdx[d]) combo[d] = r.idxVec[d];
-                    }
-                    const checkVecs = [curBaseIdx, bestItem.idxVec];
-                    if (vectorKey(idxVecToValues(specs, combo)) !== vectorKey(idxVecToValues(specs, bestItem.idxVec))) checkVecs.push(combo);
-                    if (hasBudgetFor(checkVecs.length * refineSimHEst, 1.02, mainSearchEnd)) {
-                        const ver = await evalMatrix(checkVecs, refineSeeds, refineHours);
-                        let top = ver[0];
-                        for (const v of ver) {
-                            recordArchive(v.idxVec, v.fit, refineHours, iter, "ils_1d_ver", 2);
-                            if (v.fit.score > top.fit.score) top = v;
+                // Coupled pair 3x3 block search (top 2 pairs per iter)
+                if (coupledPairs.length > 0 && now() < mainSearchEnd) {
+                    const pairPick = shuffleInPlace(coupledPairs.slice(), rng).slice(0, Math.min(2, coupledPairs.length));
+                    const pairVecs = [];
+                    const seenP = new Set([vectorKey(idxVecToValues(specs, curBaseIdx))]);
+                    for (const p of pairPick) {
+                        for (const da of [-1, 0, 1]) {
+                            for (const db of [-1, 0, 1]) {
+                                if (da === 0 && db === 0) continue;
+                                const iv = curBaseIdx.slice();
+                                iv[p.a] = clampIndex(specs[p.a], curBaseIdx[p.a] + da);
+                                iv[p.b] = clampIndex(specs[p.b], curBaseIdx[p.b] + db);
+                                const k = vectorKey(idxVecToValues(specs, iv));
+                                if (!seenP.has(k)) { seenP.add(k); pairVecs.push(iv); }
+                            }
                         }
-                        if (top !== ver[0] && top.fit.score > ver[0].fit.score) {
-                            curBaseIdx = top.idxVec.slice();
-                            basinImproved = true;
-                            if (top.fit.score > incumbentFit.score) {
-                                incumbentIdx = curBaseIdx.slice();
-                                incumbentFit = top.fit;
+                    }
+                    if (pairVecs.length > 0 && hasBudgetFor(pairVecs.length * screenSimHEst, 1.02, mainSearchEnd)) {
+                        report("search", { phaseLabel: `ils${iter}-2opt`, currentGen: iter, bestScore: incumbentFit.score });
+                        const pRes = await evalMatrix([curBaseIdx, ...pairVecs], screenSeeds, screenHours);
+                        iterMisses += lastBatchMisses;
+                        let bestP = pRes[0];
+                        for (let i = 1; i < pRes.length; i++) {
+                            recordArchive(pRes[i].idxVec, pRes[i].fit, screenHours, iter, "ils_2opt", 1);
+                            if (pRes[i].fit.score > bestP.fit.score) bestP = pRes[i];
+                        }
+                        if (bestP !== pRes[0] && bestP.fit.score > pRes[0].fit.score && hasBudgetFor(2 * refineSimHEst, 1.02, mainSearchEnd)) {
+                            const ver = await evalMatrix([curBaseIdx, bestP.idxVec], refineSeeds, refineHours);
+                            recordArchive(ver[1].idxVec, ver[1].fit, refineHours, iter, "ils_2opt_ver", 2);
+                            if (ver[1].fit.score > ver[0].fit.score) {
+                                curBaseIdx = ver[1].idxVec.slice();
+                                basinImproved = true;
+                                if (ver[1].fit.score > incumbentFit.score) {
+                                    incumbentIdx = curBaseIdx.slice();
+                                    incumbentFit = ver[1].fit;
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                break;
-            }
 
-            // Coupled pair 3x3 block search (top 2 pairs per iter)
-            if (coupledPairs.length > 0 && now() < mainSearchEnd) {
-                const pairPick = shuffleInPlace(coupledPairs.slice(), rng).slice(0, Math.min(2, coupledPairs.length));
-                const pairVecs = [];
-                const seenP = new Set([vectorKey(idxVecToValues(specs, curBaseIdx))]);
-                for (const p of pairPick) {
-                    for (const da of [-1, 0, 1]) {
-                        for (const db of [-1, 0, 1]) {
-                            if (da === 0 && db === 0) continue;
-                            const iv = curBaseIdx.slice();
-                            iv[p.a] = clampIndex(specs[p.a], curBaseIdx[p.a] + da);
-                            iv[p.b] = clampIndex(specs[p.b], curBaseIdx[p.b] + db);
-                            const k = vectorKey(idxVecToValues(specs, iv));
-                            if (!seenP.has(k)) { seenP.add(k); pairVecs.push(iv); }
-                        }
-                    }
-                }
-                if (pairVecs.length > 0 && hasBudgetFor(pairVecs.length * screenSimHEst, 1.02, mainSearchEnd)) {
-                    report("search", { phaseLabel: `ils${iter}-2opt`, currentGen: iter, bestScore: incumbentFit.score });
-                    const pRes = await evalMatrix([curBaseIdx, ...pairVecs], screenSeeds, screenHours);
-                    let bestP = pRes[0];
-                    for (let i = 1; i < pRes.length; i++) {
-                        recordArchive(pRes[i].idxVec, pRes[i].fit, screenHours, iter, "ils_2opt", 1);
-                        if (pRes[i].fit.score > bestP.fit.score) bestP = pRes[i];
-                    }
-                    if (bestP !== pRes[0] && bestP.fit.score > pRes[0].fit.score && hasBudgetFor(2 * refineSimHEst, 1.02, mainSearchEnd)) {
-                        const ver = await evalMatrix([curBaseIdx, bestP.idxVec], refineSeeds, refineHours);
-                        recordArchive(ver[1].idxVec, ver[1].fit, refineHours, iter, "ils_2opt_ver", 2);
-                        if (ver[1].fit.score > ver[0].fit.score) {
-                            curBaseIdx = ver[1].idxVec.slice();
-                            basinImproved = true;
-                            if (ver[1].fit.score > incumbentFit.score) {
-                                incumbentIdx = curBaseIdx.slice();
-                                incumbentFit = ver[1].fit;
-                            }
-                        }
-                    }
-                }
-            }
+                completedGenerations = iter;
+                roundDiagnostics.push({ gen: iter, promoted: oneDTasks.length, best: incumbentFit.score, basinImproved });
+                log(`ILS ${iter}: improved=${basinImproved} best=${incumbentFit.score.toFixed(4)}`);
+                report("search", { phaseLabel: `ils${iter}`, currentGen: iter, completedGenerations, bestScore: incumbentFit.score }, true);
 
-            completedGenerations = iter;
-            roundDiagnostics.push({ gen: iter, promoted: oneDTasks.length, best: incumbentFit.score, basinImproved });
-            log(`ILS ${iter}: improved=${basinImproved} best=${incumbentFit.score.toFixed(4)}`);
-            report("search", { phaseLabel: `ils${iter}`, currentGen: iter, completedGenerations, bestScore: incumbentFit.score }, true);
-
-            // Perturbation / restart if local optimum reached
-            if (!basinImproved) {
-                if (iter % 3 === 0 && bestFromPhase1.length > 0) {
-                    curBaseIdx = bestFromPhase1[Math.floor(rng.next() * bestFromPhase1.length)].slice();
-                } else {
-                    curBaseIdx = incumbentIdx.slice();
+                // Perturbation / restart if local optimum reached
+                zeroMissIters = iterMisses === 0 && !basinImproved ? zeroMissIters + 1 : 0;
+                if (zeroMissIters >= 3) {
+                    log(`ILS stop after iter ${iter} (search space exhausted)`);
+                    break;
                 }
-                const kickDims = Math.min(dim, 2 + Math.floor(rng.next() * 2));
-                const pick = shuffleInPlace(Array.from({ length: dim }, (_, i) => i), rng).slice(0, kickDims);
-                for (const d of pick) {
-                    const step = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4));
-                    curBaseIdx[d] = clampIndex(specs[d], curBaseIdx[d] + step);
+                if (!basinImproved) {
+                    if (iter % 3 === 0 && bestFromPhase1.length > 0) {
+                        curBaseIdx = bestFromPhase1[Math.floor(rng.next() * bestFromPhase1.length)].slice();
+                    } else {
+                        curBaseIdx = incumbentIdx.slice();
+                    }
+                    const kickDims = Math.min(dim, 2 + Math.floor(rng.next() * 2));
+                    const pick = shuffleInPlace(Array.from({ length: dim }, (_, i) => i), rng).slice(0, kickDims);
+                    for (const d of pick) {
+                        const step = (rng.next() < 0.5 ? -1 : 1) * (1 + Math.floor(rng.next() * 4));
+                        curBaseIdx[d] = clampIndex(specs[d], curBaseIdx[d] + step);
+                    }
                 }
             }
         }
+
+        // ================= Optional Final Local Polish (for hybrid_v2 & hybrid_v3) =================
     }
+    await runStage("polish", phase2End, polish);
+    async function polish() {
+        if (polishReserveMs > 0 && now() < phase2End) {
+            const polishSeeds = isV3 ? makeDisjointSeeds(seedPools.rescoreRng, seedPools.used, Math.min(4, W), 4500000) : refineSeeds;
+            const polishCostPerVec = polishSeeds.length * refineHours;
+            const centers = isV3
+                ? selectDiverseElites(Array.from(archive.values()), centerKey, 2, 2, true).map((e) => e.idxVec)
+                : [incumbentIdx];
+            if (centers.length === 0) centers.push(incumbentIdx);
 
-    // ================= Optional Final Local Polish (for hybrid_v2 & hybrid_v3) =================
-    if (polishReserveMs > 0 && now() < phase2End) {
-        const polishSeeds = isV3 ? makeDisjointSeeds(seedPools.rescoreRng, seedPools.used, Math.min(4, W), 4500000) : refineSeeds;
-        const polishCostPerVec = polishSeeds.length * refineHours;
-        const centers = isV3
-            ? selectDiverseElites(Array.from(archive.values()), centerKey, 2, 2, true).map((e) => e.idxVec)
-            : [incumbentIdx];
-        if (centers.length === 0) centers.push(incumbentIdx);
-
-        const polishVecs = [];
-        const seenPol = new Set(centers.map((iv) => vectorKey(idxVecToValues(specs, iv))));
-        const pushUniquePol = (iv) => {
-            const k = vectorKey(idxVecToValues(specs, iv));
-            if (!seenPol.has(k)) { seenPol.add(k); polishVecs.push(iv); }
-        };
-        for (const baseIdx of centers) {
-            const deltas = isV3 ? [-1, 1] : [-1, 1];
-            for (let d = 0; d < dim; d++) {
-                for (const delta of deltas) {
-                    const iv = baseIdx.slice();
-                    iv[d] = clampIndex(specs[d], baseIdx[d] + delta);
-                    pushUniquePol(iv);
-                }
-            }
-            // Top 2 coupled pairs (±1, ±1)
-            for (const p of coupledPairs.slice(0, 2)) {
-                for (const da of [-1, 1]) {
-                    for (const db of [-1, 1]) {
-                        const iv = baseIdx.slice();
-                        iv[p.a] = clampIndex(specs[p.a], baseIdx[p.a] + da);
-                        iv[p.b] = clampIndex(specs[p.b], baseIdx[p.b] + db);
-                        pushUniquePol(iv);
-                    }
-                }
-            }
-            if (isV3) {
+            const polishVecs = [];
+            const seenPol = new Set(centers.map((iv) => vectorKey(idxVecToValues(specs, iv))));
+            const pushUniquePol = (iv) => {
+                const k = vectorKey(idxVecToValues(specs, iv));
+                if (!seenPol.has(k)) { seenPol.add(k); polishVecs.push(iv); }
+            };
+            for (const baseIdx of centers) {
+                const deltas = isV3 ? [-1, 1] : [-1, 1];
                 for (let d = 0; d < dim; d++) {
-                    for (const delta of [-2, 2]) {
+                    for (const delta of deltas) {
                         const iv = baseIdx.slice();
                         iv[d] = clampIndex(specs[d], baseIdx[d] + delta);
                         pushUniquePol(iv);
                     }
                 }
-            }
-        }
-        const maxPolCount = msPerSimHour > 0
-            ? Math.max(0, Math.floor((phase2End - now()) / Math.max(1, msPerSimHour * polishCostPerVec)))
-            : polishVecs.length;
-        const runPolVecs = isV3
-            ? [...centers.map((c) => c.slice()), ...polishVecs].slice(0, maxPolCount)
-            : polishVecs;
-        if (runPolVecs.length > 0 && hasBudgetFor(runPolVecs.length * polishCostPerVec, 1.0, phase2End)) {
-            report("search", { phaseLabel: "local-polish", bestScore: incumbentFit.score });
-            const pRes = await evalMatrix(runPolVecs, polishSeeds, refineHours);
-            for (const item of pRes) {
-                recordArchive(item.idxVec, item.fit, refineHours, completedGenerations, "p2_polish", isV3 ? 3 : 2);
-                if (item.fit.score > incumbentFit.score) {
-                    incumbentIdx = item.idxVec.slice();
-                    incumbentFit = item.fit;
+                // Top 2 coupled pairs (±1, ±1)
+                for (const p of coupledPairs.slice(0, 2)) {
+                    for (const da of [-1, 1]) {
+                        for (const db of [-1, 1]) {
+                            const iv = baseIdx.slice();
+                            iv[p.a] = clampIndex(specs[p.a], baseIdx[p.a] + da);
+                            iv[p.b] = clampIndex(specs[p.b], baseIdx[p.b] + db);
+                            pushUniquePol(iv);
+                        }
+                    }
                 }
+                if (isV3) {
+                    for (let d = 0; d < dim; d++) {
+                        for (const delta of [-2, 2]) {
+                            const iv = baseIdx.slice();
+                            iv[d] = clampIndex(specs[d], baseIdx[d] + delta);
+                            pushUniquePol(iv);
+                        }
+                    }
+                }
+            }
+            const runPolVecs = isV3
+                ? [...centers.map((c) => c.slice()), ...polishVecs]
+                : polishVecs.slice();
+            while (runPolVecs.length > 0 && !fits(runPolVecs.length * polishSeeds.length, refineHours, stageEnd)) {
+                runPolVecs.pop();
+            }
+            if (runPolVecs.length > 0) {
+                report("search", { phaseLabel: "local-polish", bestScore: incumbentFit.score });
+                const pRes = await evalMatrix(runPolVecs, polishSeeds, refineHours);
+                for (const item of pRes) {
+                    recordArchive(item.idxVec, item.fit, refineHours, completedGenerations, "p2_polish", isV3 ? 3 : 2);
+                    if (item.fit.score > incumbentFit.score) {
+                        incumbentIdx = item.idxVec.slice();
+                        incumbentFit = item.fit;
+                    }
+                }
+            } else {
+                addLimitedStage("polish");
             }
         }
     }
@@ -1346,12 +1760,14 @@ export async function runTriggerSearchV2({
         searchTruncated = false,
     }) => {
         const nowEnd = now();
+        const finalStageMs = { ...stageMs, [stage]: (stageMs[stage] || 0) + nowEnd - stageStarted };
+        const actualElapsedMs = nowEnd - startWall;
         let baselineResultSummary = baselineSummary;
         let recommendedSummary = null;
         if (safeguard) {
-            baselineResultSummary = summarizeEntriesV2(safeguard.v0Entries, mode, safeguard.hours) || baselineSummary;
+            baselineResultSummary = summarizeEntriesV2(safeguard.v0Entries, mode, safeguard.hours, { equalWeightDungeon: isV3 }) || baselineSummary;
             const recEntries = decision && !decision.keptV0 ? safeguard.challengerEntries : safeguard.v0Entries;
-            recommendedSummary = summarizeEntriesV2(recEntries, mode, safeguard.hours);
+            recommendedSummary = summarizeEntriesV2(recEntries, mode, safeguard.hours, { equalWeightDungeon: isV3 });
         }
         const isOriginal = vectorKey(recommendationVector) === centerKey;
         const probableGain =
@@ -1435,8 +1851,8 @@ export async function runTriggerSearchV2({
                       v0Clears: safeguard.v0Fit.totalClears,
                       challengerWipes: safeguard.challengerFit.totalWipes,
                       v0Wipes: safeguard.v0Fit.totalWipes,
-                      challengerSummary: summarizeEntriesV2(safeguard.challengerEntries, mode, safeguard.hours),
-                      v0Summary: summarizeEntriesV2(safeguard.v0Entries, mode, safeguard.hours),
+                      challengerSummary: summarizeEntriesV2(safeguard.challengerEntries, mode, safeguard.hours, { equalWeightDungeon: isV3 }),
+                      v0Summary: summarizeEntriesV2(safeguard.v0Entries, mode, safeguard.hours, { equalWeightDungeon: isV3 }),
                       extendedHours: null,
                       lcb: decision ? decision.lcb : null,
                       stats: decision ? decision.stats : null,
@@ -1446,11 +1862,23 @@ export async function runTriggerSearchV2({
             search: {
                 completedGenerations,
                 skippedGenerations,
+                requestedTasks,
                 evaluations,
+                validEvaluations,
+                failedEvaluations,
                 simHours: simHoursDone,
                 cacheHits,
-                truncatedByBudget: Boolean(searchTruncated),
+                revision: isV3 ? "hybrid_v3.1" : strategy,
+                duplicateTasks,
+                duplicateHours,
+                retries,
+                uniqueEvaluatedVectors: uniqueVectors.size,
+                limitedStages: limitedStages.slice(),
+                truncatedByBudget: Boolean(searchTruncated || limitedStages.length),
                 budgetStopReason,
+                actualThreads: W,
+                actualElapsedMs,
+                stageMs: finalStageMs,
                 rounds: [{
                     roundSeed: optimizerSeed >>> 0,
                     completedGenerations,
@@ -1465,7 +1893,8 @@ export async function runTriggerSearchV2({
                 overheadMs: overhead,
                 displayReplayMs: Math.max(0, Number(displayReplayMs) || 0),
                 usableMs,
-                actualElapsedMs: nowEnd - startWall,
+                stageMs: finalStageMs,
+                actualElapsedMs,
                 idleMs: Math.max(0, usableEnd - nowEnd),
                 searchElapsedMs: (phaseTimes.searchEnd ?? nowEnd) - phaseTimes.searchStart,
                 reviewElapsedMs: phaseTimes.reviewStart !== null ? (phaseTimes.reviewEnd ?? nowEnd) - phaseTimes.reviewStart : 0,
@@ -1476,209 +1905,294 @@ export async function runTriggerSearchV2({
     };
 
     // ================= PHASE 3a: Diverse Tournament (Disjoint Seeds) =================
-    const elites = isV3
-        ? selectTournamentElites(Array.from(archive.values()), centerKey, 8, 2)
-        : selectDiverseElites(Array.from(archive.values()), centerKey, 6, 2);
-    if (elites.length === 0) {
-        return buildResult({
-            recommendationVector: centerVector.slice(),
-            fallbackReason: "no valid challenger candidate found; keep v0",
-            budgetStopReason: "no_candidate",
+    let searchBest = null;
+    let reviewInfo = null;
+    let challenger = null;
+    async function validate() {
+        if (budgetTimedOut || limitedStages.includes("pilot") || now() >= usableEnd) throw deadline;
+        const guardFloor = estimateMs(2 * Math.max(4, Math.min(12, W)), minGuardH) * 1.1;
+        changeStage("review", usableEnd - guardFloor);
+        const elites = isV3
+            ? selectTournamentElites(Array.from(archive.values()), centerKey, 8, 2)
+            : selectDiverseElites(Array.from(archive.values()), centerKey, 6, 2);
+        if (elites.length === 0) {
+            return buildResult({
+                recommendationVector: centerVector.slice(),
+                fallbackReason: "no valid challenger candidate found; keep v0",
+                budgetStopReason: "no_candidate",
+            });
+        }
+        searchBest = {
+            vector: elites[0].vector.slice(),
+            searchScore: elites[0].score,
+            searchAvgEph: elites[0].avgEph,
+        };
+
+        phaseTimes.reviewStart = now();
+        report("review", { phaseLabel: `top-${elites.length}-tournament` }, true);
+        const remMsForP3 = Math.max(0, usableEnd - now());
+        const remSimHForP3 = msPerSimHour > 0 ? remMsForP3 / msPerSimHour : 1000;
+        let tournSeeds;
+        let tournHours;
+        let reviewCandidates;
+
+        if (isV3) {
+            const r1Count = Math.min(6, seedPools.tournament.length);
+            const r2Count = Math.min(10, Math.max(0, seedPools.tournament.length - r1Count));
+            const r1Seeds = seedPools.tournament.slice(0, r1Count);
+            const r2Seeds = seedPools.tournament.slice(r1Count, r1Count + r2Count);
+            const tournBudgetSimH = Math.min(remSimHForP3 * 0.30, tournTargetSimH > 0 ? tournTargetSimH * 1.15 : remSimHForP3 * 0.30);
+            const minTH = mode === "dungeon" ? pilotHours : 15;
+            const reviewCost = (n, hours) => 1.08 * (estimateMs(n * r1Count, hours)
+                + estimateMs(Math.min(3, n) * r2Count, hours));
+            while (elites.length > 1 && now() + reviewCost(elites.length, minTH) >= stageEnd) elites.pop();
+            if (now() + reviewCost(elites.length, minTH) >= stageEnd) throw deadline;
+            const r2ElitesN = Math.min(3, elites.length);
+            const totalCandSeeds = Math.max(1, elites.length * r1Count + r2ElitesN * r2Count);
+            const maxTH = tournMaxH;
+            tournHours = Math.max(minTH, Math.min(maxTH, Math.floor(tournBudgetSimH / totalCandSeeds)));
+            while (tournHours > minTH && now() + reviewCost(elites.length, tournHours) >= stageEnd) tournHours--;
+            tournSeeds = [...r1Seeds, ...r2Seeds];
+
+            const r1Res = await evalMatrix(elites.map((e) => e.idxVec), r1Seeds, tournHours, { continuousPlanetScreen: false });
+            const r1List = r1Res
+                .map((r, i) => ({
+                    key: elites[i].key,
+                    enrollOrder: elites[i].enrollOrder,
+                    idxVec: elites[i].idxVec,
+                    vector: elites[i].vector,
+                    searchScore: elites[i].score,
+                    searchAvgEph: elites[i].avgEph,
+                    r1Entries: r.entries,
+                    r1Score: r.fit.isCrash ? null : r.fit.score,
+                    reviewScore: r.fit.isCrash ? null : r.fit.score,
+                    reviewAvgEph: r.fit.avgEph,
+                    reviewClears: r.fit.totalClears,
+                    reviewWipes: r.fit.totalWipes,
+                    valid: !r.fit.isCrash && Number.isFinite(r.fit.score),
+                }))
+                .sort((a, b) => (b.valid ? 1 : 0) - (a.valid ? 1 : 0) || (b.r1Score ?? -Infinity) - (a.r1Score ?? -Infinity) || a.enrollOrder - b.enrollOrder);
+
+            const finalists = r1List.filter((c) => c.valid).slice(0, r2ElitesN);
+            let r2Ran = false;
+            if (finalists.length > 0 && r2Seeds.length > 0) {
+                while (finalists.length > 0 && !fits(finalists.length * r2Seeds.length, tournHours, stageEnd)) {
+                    finalists.pop();
+                }
+                if (finalists.length > 0) {
+                    r2Ran = true;
+                    report("review", { phaseLabel: `top-${finalists.length}-final` }, true);
+                    const r2Res = await evalMatrix(finalists.map((f) => f.idxVec), r2Seeds, tournHours, { continuousPlanetScreen: false });
+                    for (let k = 0; k < finalists.length; k++) {
+                        const rr = r2Res[k];
+                        const pooledFit = calcFitnessV2(
+                            [...finalists[k].r1Entries, ...rr.entries],
+                            { mode, hours: tournHours, continuousDungeon: false, continuousPlanetScreen: false }
+                        );
+                        finalists[k].reviewScore = pooledFit.isCrash ? null : pooledFit.score;
+                        finalists[k].reviewAvgEph = pooledFit.avgEph;
+                        finalists[k].reviewClears = pooledFit.totalClears;
+                        finalists[k].reviewWipes = pooledFit.totalWipes;
+                        finalists[k].valid = !pooledFit.isCrash && Number.isFinite(pooledFit.score);
+                        finalists[k].finalRound = 2;
+                    }
+                } else {
+                    addLimitedStage("review");
+                    tournSeeds = r1Seeds.slice();
+                    log("Review round 2 skipped due to tight budget; proceeding with round 1 winner");
+                }
+            }
+            if (!r2Ran && r2Seeds.length === 0) tournSeeds = r1Seeds.slice();
+            reviewCandidates = r1List.sort(
+                (a, b) =>
+                    (b.finalRound || 1) - (a.finalRound || 1) ||
+                    (b.valid ? 1 : 0) - (a.valid ? 1 : 0) ||
+                    (b.reviewScore ?? -Infinity) - (a.reviewScore ?? -Infinity) ||
+                    a.enrollOrder - b.enrollOrder
+            );
+        } else {
+            const tournSimH = remSimHForP3 * 0.30;
+            tournSeeds = seedPools.tournament.slice(0, Math.min(W, seedPools.tournament.length));
+            tournHours = Math.max(
+                mode === "dungeon" ? pilotHours : 15,
+                Math.min(mode === "dungeon" ? 90 : 45, Math.floor(tournSimH / Math.max(1, elites.length * tournSeeds.length)))
+            );
+            const tournRes = await evalMatrix(elites.map((e) => e.idxVec), tournSeeds, tournHours, { continuousPlanetScreen: false });
+            reviewCandidates = tournRes
+                .map((r, i) => ({
+                    key: elites[i].key,
+                    enrollOrder: elites[i].enrollOrder,
+                    idxVec: elites[i].idxVec,
+                    vector: elites[i].vector,
+                    searchScore: elites[i].score,
+                    searchAvgEph: elites[i].avgEph,
+                    reviewScore: r.fit.isCrash ? null : r.fit.score,
+                    reviewAvgEph: r.fit.avgEph,
+                    reviewClears: r.fit.totalClears,
+                    reviewWipes: r.fit.totalWipes,
+                    valid: !r.fit.isCrash && Number.isFinite(r.fit.score),
+                }))
+                .sort((a, b) => (b.valid ? 1 : 0) - (a.valid ? 1 : 0) || (b.reviewScore ?? -Infinity) - (a.reviewScore ?? -Infinity) || a.enrollOrder - b.enrollOrder);
+        }
+
+        challenger = reviewCandidates.find((c) => c.valid) || null;
+        phaseTimes.reviewEnd = now();
+        reviewInfo = {
+            seeds: tournSeeds.slice(),
+            hours: tournHours,
+            candidates: reviewCandidates.map(({ idxVec, r1Entries, ...rest }) => rest),
+        };
+        if (!challenger) {
+            return buildResult({
+                searchBest,
+                review: reviewInfo,
+                recommendationVector: centerVector.slice(),
+                fallbackReason: "tournament review failed for every candidate",
+                budgetStopReason: "review_failed",
+            });
+        }
+
+        // ================= PHASE 3b: High-Power Fixed-n Disjoint Safeguard =================
+        changeStage("safeguard", usableEnd);
+        phaseTimes.safeguardStart = now();
+        const remMsGuard = Math.max(0, usableEnd - now());
+        const remSimHGuard = msPerSimHour > 0 ? remMsGuard / msPerSimHour : 1000;
+        // Size the independent paired panel before looking at any validation scores.
+        let guardN = Math.min(seedPools.safeguard.length, (isV3 ? remSimHGuard * 0.92 : remSimHGuard) >= 2 * 24 * minGuardH ? 24 : Math.max(4, Math.min(12, W)));
+        guardN = Math.max(4, guardN);
+        let guardHours = Math.floor((isV3 ? remSimHGuard * 0.92 : remSimHGuard) / Math.max(1, 2 * guardN));
+        if (mode === "planet" && sigmaDiff1h > 0) {
+            // Cap early on low-noise planets once SE_diff <= 0.08 EPH
+            const capH = Math.ceil((sigmaDiff1h / 0.08) ** 2 / Math.max(1, guardN));
+            guardHours = Math.min(guardHours, Math.max(45, capH));
+        }
+        guardHours = Math.max(minGuardH, Math.min(480, guardHours));
+        while (guardN > 4 && !fits(guardN * 2, minGuardH, usableEnd)) guardN--;
+        while (guardHours > minGuardH && !fits(guardN * 2, guardHours, usableEnd)) guardHours--;
+        const guardSeeds = seedPools.safeguard.slice(0, guardN);
+
+        report("safeguard", { phaseLabel: `${guardN}x${guardHours}h` }, true);
+        const guardRes = await evalMatrix(
+            [challenger.idxVec, centerIdx],
+            guardSeeds,
+            guardHours,
+            { continuousPlanetScreen: false }
+        );
+        phaseTimes.safeguardEnd = now();
+
+        const cItem = guardRes[0];
+        const bItem = guardRes[1];
+        const seedsUnique = new Set(guardSeeds).size === guardSeeds.length;
+        const distinctChallenger = vectorKey(challenger.vector) !== centerKey;
+        const complete =
+            distinctChallenger &&
+            seedsUnique &&
+            [cItem, bItem].every((item, idx) =>
+                item &&
+                !item.fit.hasError &&
+                item.fit.validRuns === guardSeeds.length &&
+                Array.isArray(item.entries) &&
+                item.entries.length === guardSeeds.length &&
+                guardSeeds.every((seed, i) =>
+                    validTask(item.entries[i], { candidateId: `c${idx}s${i}`, seed, hours: guardHours })
+                )
+            );
+        if (!complete) return buildResult({
+            challenger, review: reviewInfo, searchBest,
+            fallbackReason: safeguardRetrySkippedBudget
+                ? "incomplete safeguard panel (retry skipped: insufficient budget); keep v0"
+                : "incomplete safeguard panel; keep v0",
+            budgetStopReason: "invalid_safeguard",
         });
-    }
-    const searchBest = {
-        vector: elites[0].vector.slice(),
-        searchScore: elites[0].score,
-        searchAvgEph: elites[0].avgEph,
-    };
+        const safeguard = {
+            seeds: guardSeeds,
+            hours: guardHours,
+            challengerEntries: cItem.entries,
+            v0Entries: bItem.entries,
+            challengerFit: cItem.fit,
+            v0Fit: bItem.fit,
+            challengerScores: cItem.fit.perSeedScores,
+            v0Scores: bItem.fit.perSeedScores,
+        };
 
-    phaseTimes.reviewStart = now();
-    report("review", { phaseLabel: `top-${elites.length}-tournament` }, true);
-    const remMsForP3 = Math.max(0, usableEnd - now());
-    const remSimHForP3 = msPerSimHour > 0 ? remMsForP3 / msPerSimHour : 1000;
-    let tournSeeds;
-    let tournHours;
-    let reviewCandidates;
-
-    if (isV3) {
-        const r1Count = Math.min(6, seedPools.tournament.length);
-        const r2Count = Math.min(10, Math.max(0, seedPools.tournament.length - r1Count));
-        const r1Seeds = seedPools.tournament.slice(0, r1Count);
-        const r2Seeds = seedPools.tournament.slice(r1Count, r1Count + r2Count);
-        const tournBudgetSimH = Math.min(remSimHForP3 * 0.30, tournTargetSimH > 0 ? tournTargetSimH * 1.15 : remSimHForP3 * 0.30);
-        const r2ElitesN = Math.min(3, elites.length);
-        const totalCandSeeds = Math.max(1, elites.length * r1Count + r2ElitesN * r2Count);
-        const minTH = mode === "dungeon" ? pilotHours : 15;
-        const maxTH = tournMaxH;
-        tournHours = Math.max(minTH, Math.min(maxTH, Math.floor(tournBudgetSimH / totalCandSeeds)));
-        tournSeeds = [...r1Seeds, ...r2Seeds];
-
-        const r1Res = await evalMatrix(elites.map((e) => e.idxVec), r1Seeds, tournHours, { continuousPlanetScreen: false });
-        const r1List = r1Res
-            .map((r, i) => ({
-                key: elites[i].key,
-                enrollOrder: elites[i].enrollOrder,
-                idxVec: elites[i].idxVec,
-                vector: elites[i].vector,
-                searchScore: elites[i].score,
-                searchAvgEph: elites[i].avgEph,
-                r1Entries: r.entries,
-                r1Score: r.fit.isCrash ? null : r.fit.score,
-                reviewScore: r.fit.isCrash ? null : r.fit.score,
-                reviewAvgEph: r.fit.avgEph,
-                reviewClears: r.fit.totalClears,
-                reviewWipes: r.fit.totalWipes,
-                valid: !r.fit.isCrash && Number.isFinite(r.fit.score),
-            }))
-            .sort((a, b) => (b.valid ? 1 : 0) - (a.valid ? 1 : 0) || (b.r1Score ?? -Infinity) - (a.r1Score ?? -Infinity) || a.enrollOrder - b.enrollOrder);
-
-        const finalists = r1List.filter((c) => c.valid).slice(0, r2ElitesN);
-        if (finalists.length > 0 && r2Seeds.length > 0) {
-            report("review", { phaseLabel: `top-${finalists.length}-final` }, true);
-            const r2Res = await evalMatrix(finalists.map((f) => f.idxVec), r2Seeds, tournHours, { continuousPlanetScreen: false });
-            for (let k = 0; k < finalists.length; k++) {
-                const rr = r2Res[k];
-                const pooledFit = calcFitnessV2(
-                    [...finalists[k].r1Entries, ...rr.entries],
-                    { mode, hours: tournHours, continuousDungeon: true, continuousPlanetScreen: false }
-                );
-                finalists[k].reviewScore = pooledFit.isCrash ? null : pooledFit.score;
-                finalists[k].reviewAvgEph = pooledFit.avgEph;
-                finalists[k].reviewClears = pooledFit.totalClears;
-                finalists[k].reviewWipes = pooledFit.totalWipes;
-                finalists[k].valid = !pooledFit.isCrash && Number.isFinite(pooledFit.score);
-                finalists[k].finalRound = 2;
+        let decision;
+        if (cItem.fit.isCrash || bItem.fit.isCrash) {
+            decision = { keptV0: true, reason: "safeguard evaluation invalid; keep v0", lcb: null, gain: null, stats: null };
+        } else if (mode === "dungeon" && bItem.fit.totalWipes === 0 && cItem.fit.totalWipes > 0) {
+            const stats = pairedStats(cItem.fit.perSeedScores, bItem.fit.perSeedScores, true);
+            decision = { keptV0: true, reason: `challenger wiped ${cItem.fit.totalWipes}x vs v0 0x; keep v0`, lcb: stats.lcb, gain: stats.meanDiff, stats };
+        } else {
+            const stats = pairedStats(cItem.fit.perSeedScores, bItem.fit.perSeedScores, true);
+            if (stats.lcb > 0) {
+                decision = {
+                    keptV0: false,
+                    reason: `paired lower bound ${stats.lcb.toFixed(4)} > 0 (n=${stats.n}, alpha=0.05); adopt challenger`,
+                    lcb: stats.lcb,
+                    gain: stats.meanDiff,
+                    stats,
+                };
+            } else if (stats.meanDiff > 0) {
+                decision = {
+                    keptV0: true,
+                    reason: `probable gain +${stats.meanDiff.toFixed(4)} (SE ${stats.se.toFixed(4)}, LCB95 ${stats.lcb.toFixed(4)} <= 0); keep v0`,
+                    lcb: stats.lcb,
+                    gain: stats.meanDiff,
+                    stats,
+                };
+            } else {
+                decision = {
+                    keptV0: true,
+                    reason: `paired mean diff ${stats.meanDiff.toFixed(4)} <= 0 (LCB95 ${stats.lcb.toFixed(4)}); keep v0`,
+                    lcb: stats.lcb,
+                    gain: stats.meanDiff,
+                    stats,
+                };
             }
         }
-        reviewCandidates = r1List.sort(
-            (a, b) =>
-                (b.finalRound || 1) - (a.finalRound || 1) ||
-                (b.valid ? 1 : 0) - (a.valid ? 1 : 0) ||
-                (b.reviewScore ?? -Infinity) - (a.reviewScore ?? -Infinity) ||
-                a.enrollOrder - b.enrollOrder
-        );
-    } else {
-        const tournSimH = remSimHForP3 * 0.30;
-        tournSeeds = seedPools.tournament.slice(0, Math.min(W, seedPools.tournament.length));
-        tournHours = Math.max(
-            mode === "dungeon" ? pilotHours : 15,
-            Math.min(mode === "dungeon" ? 90 : 45, Math.floor(tournSimH / Math.max(1, elites.length * tournSeeds.length)))
-        );
-        const tournRes = await evalMatrix(elites.map((e) => e.idxVec), tournSeeds, tournHours, { continuousPlanetScreen: false });
-        reviewCandidates = tournRes
-            .map((r, i) => ({
-                key: elites[i].key,
-                enrollOrder: elites[i].enrollOrder,
-                idxVec: elites[i].idxVec,
-                vector: elites[i].vector,
-                searchScore: elites[i].score,
-                searchAvgEph: elites[i].avgEph,
-                reviewScore: r.fit.isCrash ? null : r.fit.score,
-                reviewAvgEph: r.fit.avgEph,
-                reviewClears: r.fit.totalClears,
-                reviewWipes: r.fit.totalWipes,
-                valid: !r.fit.isCrash && Number.isFinite(r.fit.score),
-            }))
-            .sort((a, b) => (b.valid ? 1 : 0) - (a.valid ? 1 : 0) || (b.reviewScore ?? -Infinity) - (a.reviewScore ?? -Infinity) || a.enrollOrder - b.enrollOrder);
-    }
 
-    const challenger = reviewCandidates.find((c) => c.valid) || null;
-    phaseTimes.reviewEnd = now();
-    const reviewInfo = {
-        seeds: tournSeeds.slice(),
-        hours: tournHours,
-        candidates: reviewCandidates.map(({ idxVec, r1Entries, ...rest }) => rest),
-    };
-    if (!challenger) {
+        report("done", { bestScore: decision.keptV0 ? bItem.fit.score : cItem.fit.score }, true);
         return buildResult({
+            challenger,
             searchBest,
             review: reviewInfo,
-            recommendationVector: centerVector.slice(),
-            fallbackReason: "tournament review failed for every candidate",
-            budgetStopReason: "review_failed",
+            safeguard,
+            decision,
+            recommendationVector: decision.keptV0 ? centerVector.slice() : challenger.vector.slice(),
         });
     }
 
-    // ================= PHASE 3b: High-Power Fixed-n Disjoint Safeguard =================
-    phaseTimes.safeguardStart = now();
-    const remMsGuard = Math.max(0, usableEnd - now());
-    const remSimHGuard = msPerSimHour > 0 ? remMsGuard / msPerSimHour : 1000;
-    // Use n=24 when we have enough budget, else n=12
-    let guardN = Math.min(seedPools.safeguard.length, (isV3 ? remSimHGuard * 0.92 : remSimHGuard) >= 2 * 24 * minGuardH ? 24 : Math.min(12, W));
-    guardN = Math.max(4, guardN);
-    let guardHours = Math.floor((isV3 ? remSimHGuard * 0.92 : remSimHGuard) / Math.max(1, 2 * guardN));
-    if (mode === "planet" && sigmaDiff1h > 0) {
-        // Cap early on low-noise planets once SE_diff <= 0.08 EPH
-        const capH = Math.ceil((sigmaDiff1h / 0.08) ** 2 / Math.max(1, guardN));
-        guardHours = Math.min(guardHours, Math.max(45, capH));
-    }
-    guardHours = Math.max(minGuardH, Math.min(480, guardHours));
-    const guardSeeds = seedPools.safeguard.slice(0, guardN);
-
-    report("safeguard", { phaseLabel: `${guardN}x${guardHours}h` }, true);
-    const guardRes = await evalMatrix(
-        [challenger.idxVec, centerIdx],
-        guardSeeds,
-        guardHours,
-        { continuousPlanetScreen: false }
-    );
-    phaseTimes.safeguardEnd = now();
-
-    const cItem = guardRes[0];
-    const bItem = guardRes[1];
-    const safeguard = {
-        seeds: guardSeeds,
-        hours: guardHours,
-        challengerEntries: cItem.entries,
-        v0Entries: bItem.entries,
-        challengerFit: cItem.fit,
-        v0Fit: bItem.fit,
-        challengerScores: cItem.fit.perSeedScores,
-        v0Scores: bItem.fit.perSeedScores,
-    };
-
-    let decision;
-    if (cItem.fit.isCrash || bItem.fit.isCrash) {
-        decision = { keptV0: true, reason: "safeguard evaluation invalid; keep v0", lcb: null, gain: null, stats: null };
-    } else if (mode === "dungeon" && bItem.fit.totalWipes === 0 && cItem.fit.totalWipes > 0) {
-        const stats = pairedStats(cItem.fit.perSeedScores, bItem.fit.perSeedScores, true);
-        decision = { keptV0: true, reason: `challenger wiped ${cItem.fit.totalWipes}x vs v0 0x; keep v0`, lcb: stats.lcb, gain: stats.meanDiff, stats };
-    } else {
-        const stats = pairedStats(cItem.fit.perSeedScores, bItem.fit.perSeedScores, true);
-        if (stats.lcb > 0) {
-            decision = {
-                keptV0: false,
-                reason: `paired lower bound ${stats.lcb.toFixed(4)} > 0 (n=${stats.n}, alpha=0.05); adopt challenger`,
-                lcb: stats.lcb,
-                gain: stats.meanDiff,
-                stats,
-            };
-        } else if (stats.meanDiff > 0) {
-            decision = {
-                keptV0: true,
-                reason: `probable gain +${stats.meanDiff.toFixed(4)} (SE ${stats.se.toFixed(4)}, LCB95 ${stats.lcb.toFixed(4)} <= 0); keep v0`,
-                lcb: stats.lcb,
-                gain: stats.meanDiff,
-                stats,
-            };
-        } else {
-            decision = {
-                keptV0: true,
-                reason: `paired mean diff ${stats.meanDiff.toFixed(4)} <= 0 (LCB95 ${stats.lcb.toFixed(4)}); keep v0`,
-                lcb: stats.lcb,
-                gain: stats.meanDiff,
-                stats,
-            };
+    try {
+        return await validate();
+    } catch (error) {
+        if (error !== deadline) {
+            if (error instanceof SearchCancelledError || (signal && signal.aborted)) {
+                throw error instanceof SearchCancelledError
+                    ? error
+                    : new SearchCancelledError(signal.reason || "cancelled");
+            }
+            if (error instanceof InvalidEvaluationError && stage === "safeguard") {
+                log("Safeguard failed: " + String(error?.message || error));
+                phaseTimes.safeguardEnd = now();
+                return buildResult({
+                    challenger,
+                    review: reviewInfo,
+                    searchBest,
+                    fallbackReason: "invalid safeguard response; keep v0",
+                    budgetStopReason: "invalid_safeguard",
+                });
+            }
+            throw error;
         }
+        addLimitedStage(stage);
+        if (phaseTimes.reviewStart !== null) phaseTimes.reviewEnd ??= now();
+        if (phaseTimes.safeguardStart !== null) phaseTimes.safeguardEnd ??= now();
+        return buildResult({
+            challenger,
+            review: reviewInfo,
+            searchBest,
+            fallbackReason: "insufficient validation budget; keep v0",
+            budgetStopReason: "budget_exhausted",
+            searchTruncated: true,
+        });
     }
-
-    report("done", { bestScore: decision.keptV0 ? bItem.fit.score : cItem.fit.score }, true);
-    return buildResult({
-        challenger,
-        searchBest,
-        review: reviewInfo,
-        safeguard,
-        decision,
-        recommendationVector: decision.keptV0 ? centerVector.slice() : challenger.vector.slice(),
-    });
 }

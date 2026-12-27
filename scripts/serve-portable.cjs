@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const { NativeBridge, ALLOWED_OPS, MAX_BODY_BYTES } = require("./native-bridge.cjs");
+const { NativeBridge, attachNativeRoute } = require("./native-bridge.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT, "dist");
@@ -116,6 +116,8 @@ if (!fs.existsSync(path.join(DIST_DIR, "index.html"))) {
 }
 
 const bridge = new NativeBridge({ root: ROOT });
+let nativeHandler = null;
+attachNativeRoute({ post(_path, handler) { nativeHandler = handler; } }, { bridge });
 let shuttingDown = false;
 const cleanup = () => {
     if (shuttingDown) return;
@@ -137,41 +139,7 @@ process.on("SIGTERM", () => {
 });
 
 async function handleNative(req, res) {
-    if (!isLocalRequest(req)) {
-        sendJson(res, 403, { ok: false, error: { code: "forbidden", message: "Local requests only" } });
-        return;
-    }
-    let body;
-    try {
-        const text = await collectBody(req);
-        body = JSON.parse(text);
-    } catch (error) {
-        const code = error.code === "request_too_large" ? "request_too_large" : "invalid_request";
-        sendJson(res, statusForErrorCode(code), { ok: false, error: { code, message: error.message } });
-        return;
-    }
-    const op = body?.op;
-    if (typeof op !== "string" || !ALLOWED_OPS.has(op)) {
-        sendJson(res, 400, { ok: false, error: { code: "unknown_op", message: "Unsupported op" } });
-        return;
-    }
-    let aborted = false;
-    res.on("close", () => {
-        if (!res.writableEnded) {
-            aborted = true;
-            if (body.sessionId) bridge.cancelSession(body.sessionId);
-        }
-    });
-    const fields = { ...body };
-    delete fields.op;
-    delete fields.requestId;
-    const reply = await bridge.rpc(op, fields);
-    if (aborted) return;
-    if (reply.ok) {
-        sendJson(res, 200, { ok: true, result: reply.result });
-    } else {
-        sendJson(res, statusForErrorCode(reply.error?.code), { ok: false, error: reply.error });
-    }
+    return nativeHandler(req, res);
 }
 
 function handleStatic(req, res, urlPath) {

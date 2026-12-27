@@ -155,7 +155,7 @@ test("DEFAULT configs use hybrid_v3 and runTriggerSearch emits pooled tournament
                 isError: false,
                 hours: t.hours,
                 simulatedTimeNs: t.hours * 3600e9,
-                encounters: 1000,
+                encounters: Math.round(eph * t.hours),
                 eph,
                 teamDps: 500,
                 expPerHourTotal: 1000,
@@ -189,4 +189,102 @@ test("DEFAULT configs use hybrid_v3 and runTriggerSearch emits pooled tournament
         assert.ok(res.recommendation.probableGain, "probableGain must be emitted when meanDiff > 0 and lcb <= 0");
         assert.equal(res.recommendation.probableGain.meanDiff, res.safeguard.stats.meanDiff);
     }
+});
+
+async function runPanel({threads = 12, dim = 3, rate = 1, overheadMs = 0, fault, mode = "planet", budgetMs = 60000} = {}) {
+    const specs = Array.from({length: dim}, (_, i) => ({id: String(i), values: [1, 501, 1001, 2001, 5001]}));
+    let clock = 0, phase, badSeed, calls = 0, sent = 0;
+    const centerVector = specs.map(() => 1001);
+    const result = await runTriggerSearch({
+        specs, centerVector, mode, budgetMs, optimizerSeed: 42, config: {threads},
+        now: () => clock, overheadMs, onProgress: p => { phase = p.phase; },
+        evaluateTasks: async tasks => {
+            const keys = tasks.map(t => JSON.stringify([t.vector, t.seed, t.hours]));
+            assert.equal(new Set(keys).size, keys.length);
+            sent += tasks.length;
+            clock += Math.ceil(tasks.length / threads) * threads * tasks[0].hours * rate;
+            const guard = phase === "safeguard";
+            if (guard) {
+                calls++;
+                badSeed ??= tasks[0].seed;
+                if (fault === "missing") return [];
+            }
+            return tasks.map((t, i) => {
+                const base = t.vector.every(x => x === 1001);
+                const score = guard && fault === "shift" ? 100 + (i % (tasks.length / 2)) : base ? 100 : 102;
+                const row = {candidateId: t.candidateId, seed: t.seed, hours: t.hours, status: "ok",
+                    encounters: score * t.hours, completed: score * t.hours, wipes: 0, failed: 0,
+                    lastDungeonFinishTimeNs: t.hours * 3600e9 * (base ? 0.6 : 0.9)};
+                if (guard && !base && t.seed === badSeed) {
+                    if (fault === "shift" || (fault === "retry" && calls === 1)) row.status = "error";
+                    if (fault === "short") row.hours /= 2;
+                    if (fault === "wipe") row.wipes = 1;
+                }
+                return row;
+            }).reverse();
+        },
+    });
+    return {result, calls, sent, clock};
+}
+
+test("v3.1 fails closed on shifted, short and missing safeguard rows", async () => {
+    for (const fault of ["shift", "short", "missing"]) {
+        const {result} = await runPanel({fault});
+        assert.equal(result.search.budgetStopReason, "invalid_safeguard");
+        assert.equal(result.recommendation.isOriginal, true);
+        assert.equal(result.recommendation.stats, null);
+        if (fault !== "missing") assert.equal(result.search.retries, 1);
+    }
+});
+
+test("v3.1 retries only the failed seed and restores complete pairs after reordering", async () => {
+    const {result, calls, sent} = await runPanel({fault:"retry"});
+    assert.equal(calls, 2);
+    assert.equal(result.search.retries, 1);
+    assert.equal(result.search.evaluations, sent);
+    assert.equal(result.safeguard.stats.n, result.safeguard.seeds.length);
+    assert.ok(result.safeguard.diff.every(x => x === 2));
+    assert.equal(result.recommendation.isOriginal, false);
+});
+
+test("v3.1 dungeon ranking and paired decision use fixed duration including unfinished waves", async () => {
+    const {result} = await runPanel({mode:"dungeon"});
+    assert.equal(result.baseline.fitness.score, 100);
+    assert.equal(result.challenger.reviewScore, 102);
+    assert.equal(result.recommendation.meanDiff, 2);
+    assert.equal(result.recommendation.isOriginal, false);
+    const wiped = await runPanel({mode:"dungeon", fault:"wipe"});
+    assert.equal(wiped.result.recommendation.isOriginal, true);
+});
+
+test("v3.1 deduplicates tasks and reports worker count, work and time", async () => {
+    for (const threads of [1,2,3,4,12,16]) {
+        const {result, sent, clock} = await runPanel({threads, dim:1});
+        assert.equal(result.config.threads, threads);
+        assert.ok(result.search.duplicateTasks > 0);
+        assert.ok(result.search.duplicateHours > 0);
+        assert.equal(result.search.validEvaluations, sent);
+        assert.ok(result.search.uniqueEvaluatedVectors <= 5);
+        assert.equal(Object.values(result.budget.stageMs).reduce((a,b)=>a+b,0), clock);
+        assert.ok(result.safeguard.stats.n >= 4);
+    }
+});
+
+test("v3.1 bounds simulation work at low throughput and skips unaffordable validation", async () => {
+    for (const rate of [1,5,10,15,50]) {
+        const {result, clock} = await runPanel({dim:18, rate});
+        assert.ok(clock <= 60000);
+        if (!result.safeguard) assert.equal(result.recommendation.isOriginal, true);
+    }
+    const {result, sent} = await runPanel({budgetMs:1, overheadMs:1});
+    assert.equal(sent, 0);
+    assert.equal(result.recommendation.isOriginal, true);
+    assert.equal(result.search.truncatedByBudget, true);
+});
+
+test("v3.1 returns V0 when an in-flight pilot stalls", async () => {
+    const result = await runTriggerSearch({specs:[{values:[1,2]}],centerVector:[1], budgetMs:30,
+        evaluateTasks: () => new Promise(()=>{})});
+    assert.equal(result.recommendation.isOriginal, true);
+    assert.equal(result.search.budgetStopReason, "budget_exhausted");
 });

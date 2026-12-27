@@ -33,6 +33,10 @@ class NativeBridge {
         this.threads = Math.min(16, Math.max(1, Number.isFinite(requestedThreads) ? Math.floor(requestedThreads) : defaultThreads));
         this.child = null;
         this.pending = new Map();
+        this.pendingMeta = new Map();
+        this.cancellingSessions = new Map();
+        this.closingSessions = new Map();
+        this.closedSessions = new Set();
         this.buffer = "";
         this.nextId = 0;
         this.exited = false;
@@ -74,8 +78,8 @@ class NativeBridge {
             if (child.pid) {
                 os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
             }
-        } catch {
-            // ignore priority adjustment failures on restricted environments
+        } catch (error) {
+            process.stderr.write(`[native] unable to lower priority: ${error?.message || error}\n`);
         }
         child.stderr.on("data", (chunk) => {
             process.stderr.write(`[native] ${chunk}`);
@@ -111,6 +115,12 @@ class NativeBridge {
                 process.stderr.write("[native] invalid JSON line from service\n");
                 continue;
             }
+            const meta = this.pendingMeta.get(msg.requestId);
+            this.pendingMeta.delete(msg.requestId);
+            if (meta?.timedOut && meta.op === "open" && msg?.ok && msg.result?.sessionId) {
+                process.stderr.write(`[native] reclaiming timed-out open session=${msg.result.sessionId}\n`);
+                this.closeSession(msg.result.sessionId);
+            }
             const waiter = this.pending.get(msg.requestId);
             if (!waiter) continue;
             this.pending.delete(msg.requestId);
@@ -125,6 +135,7 @@ class NativeBridge {
             waiter.resolve({ requestId: id, ok: false, error: { code, message } });
         }
         this.pending.clear();
+        this.pendingMeta.clear();
     }
 
     setThreads(nextThreads) {
@@ -138,7 +149,7 @@ class NativeBridge {
         return this.threads;
     }
 
-    rpc(op, fields = {}) {
+    rpc(op, fields = {}, { timeoutMs = CALL_TIMEOUT_MS } = {}) {
         const reqFields = { ...fields };
         if (op === "open" && reqFields.threads !== undefined && reqFields.threads !== null && reqFields.threads !== "") {
             this.setThreads(reqFields.threads);
@@ -156,16 +167,23 @@ class NativeBridge {
         this.nextId += 1;
         const requestId = `n${this.nextId}`;
         const payload = JSON.stringify({ ...reqFields, op, requestId }) + "\n";
+        const effectiveTimeoutMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : CALL_TIMEOUT_MS;
+        const meta = { op, sessionId: reqFields.sessionId || null, timedOut: false };
+        this.pendingMeta.set(requestId, meta);
         return new Promise((resolve) => {
             const timer = setTimeout(() => {
                 if (!this.pending.has(requestId)) return;
                 this.pending.delete(requestId);
-                if (reqFields.sessionId) this.rpc("cancel", { sessionId: reqFields.sessionId }).catch(() => {});
+                meta.timedOut = true;
+                if (op !== "open" && op !== "close" && reqFields.sessionId) {
+                    this.cancelSession(reqFields.sessionId);
+                }
                 resolve({ requestId, ok: false, error: { code: "timeout", message: "Native request timed out" } });
-            }, CALL_TIMEOUT_MS);
+            }, effectiveTimeoutMs);
             this.pending.set(requestId, { resolve, timer });
             child.stdin.write(payload, (error) => {
                 if (error) {
+                    this.pendingMeta.delete(requestId);
                     if (this.pending.has(requestId)) {
                         this.pending.delete(requestId);
                         clearTimeout(timer);
@@ -187,8 +205,59 @@ class NativeBridge {
     }
 
     cancelSession(sessionId) {
-        if (!sessionId) return;
-        this.rpc("cancel", { sessionId }).catch(() => {});
+        if (!sessionId || this.closedSessions.has(sessionId) || this.closingSessions.has(sessionId)) {
+            return Promise.resolve(null);
+        }
+        if (this.cancellingSessions.has(sessionId)) {
+            return this.cancellingSessions.get(sessionId);
+        }
+        const promise = this.rpc("cancel", { sessionId }, { timeoutMs: 5000 })
+            .then((res) => {
+                if (!res?.ok && res?.error?.code !== "unknown_session") {
+                    process.stderr.write(`[native] cancelSession failed session=${sessionId} code=${res?.error?.code} message=${res?.error?.message}\n`);
+                }
+                return res;
+            })
+            .catch((error) => {
+                process.stderr.write(`[native] cancelSession error session=${sessionId}: ${error?.message || error}\n`);
+                return null;
+            })
+            .finally(() => {
+                this.cancellingSessions.delete(sessionId);
+            });
+        this.cancellingSessions.set(sessionId, promise);
+        return promise;
+    }
+
+    closeSession(sessionId, { timeoutMs = 5000 } = {}) {
+        if (!sessionId || this.closedSessions.has(sessionId)) {
+            return Promise.resolve({ ok: true, alreadyClosed: true });
+        }
+        if (this.closingSessions.has(sessionId)) {
+            return this.closingSessions.get(sessionId);
+        }
+        const promise = this.rpc("close", { sessionId }, { timeoutMs })
+            .then((res) => {
+                if (res?.ok || res?.error?.code === "unknown_session") {
+                    this.closedSessions.add(sessionId);
+                    if (this.closedSessions.size > 1000) {
+                        const oldest = this.closedSessions.values().next().value;
+                        this.closedSessions.delete(oldest);
+                    }
+                } else {
+                    process.stderr.write(`[native] closeSession failed session=${sessionId} code=${res?.error?.code} message=${res?.error?.message}\n`);
+                }
+                return res;
+            })
+            .catch((error) => {
+                process.stderr.write(`[native] closeSession error session=${sessionId}: ${error?.message || error}\n`);
+                return null;
+            })
+            .finally(() => {
+                this.closingSessions.delete(sessionId);
+            });
+        this.closingSessions.set(sessionId, promise);
+        return promise;
     }
 
     stop() {
@@ -296,18 +365,55 @@ function attachNativeRoute(app, options = {}) {
             sendJson(res, 400, { ok: false, error: { code: "unknown_op", message: "Unsupported op" } });
             return;
         }
-        let aborted = false;
-        res.on("close", () => {
-            if (!res.writableEnded) {
-                aborted = true;
-                if (body.sessionId) bridge.cancelSession(body.sessionId);
+        let disconnected = false;
+        let delivered = false;
+        const closeOrphanSession = (orphanId) => {
+            if (!orphanId) return;
+            if (typeof bridge.closeSession === "function") {
+                Promise.resolve(bridge.closeSession(orphanId)).catch((err) => {
+                    process.stderr.write(`[native] orphan close error session=${orphanId}: ${err?.message || err}\n`);
+                });
+            } else {
+                Promise.resolve(bridge.rpc("close", { sessionId: orphanId })).catch(() => {});
             }
+        };
+        const onDisconnect = () => {
+            if (disconnected || delivered || res.writableFinished) return;
+            disconnected = true;
+            if (op !== "open" && op !== "close" && body.sessionId) {
+                bridge.cancelSession(body.sessionId);
+            }
+        };
+        res.on("close", onDisconnect);
+        res.on("finish", () => {
+            if (!disconnected && res.writableFinished) delivered = true;
         });
+        if (res.destroyed || res.writableEnded || req.aborted) {
+            onDisconnect();
+            return;
+        }
         const fields = { ...body };
         delete fields.op;
         delete fields.requestId;
         const reply = await bridge.rpc(op, fields);
-        if (aborted) return;
+        if (op === "open" && reply?.ok && reply.result?.sessionId) {
+            const orphanId = reply.result.sessionId;
+            if (disconnected || res.destroyed || res.writableEnded) {
+                closeOrphanSession(orphanId);
+                return;
+            }
+            let openReclaimed = false;
+            const reclaimOnce = () => {
+                if (openReclaimed || delivered || res.writableFinished) return;
+                openReclaimed = true;
+                disconnected = true;
+                closeOrphanSession(orphanId);
+            };
+            res.once("close", reclaimOnce);
+            sendJson(res, 200, { ok: true, result: reply.result });
+            return;
+        }
+        if (disconnected || res.destroyed || res.writableEnded) return;
         if (reply.ok) {
             sendJson(res, 200, { ok: true, result: reply.result });
         } else {
