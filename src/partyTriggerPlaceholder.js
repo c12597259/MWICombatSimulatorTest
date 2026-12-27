@@ -2044,6 +2044,10 @@ export function initPartyTriggerOptimizer({ getSnapshot, applyTriggerPatch, undo
     }
 
     const openModal = () => {
+        if (globalThis.window?.__featureWorkbench) {
+            globalThis.window.__featureWorkbench.open("trigger");
+            return;
+        }
         if (globalThis.bootstrap?.Modal) {
             globalThis.bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }

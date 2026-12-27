@@ -41,19 +41,40 @@ export function createTalismanPanel(container, { onChange, getLanguage }) {
         if (value !== undefined) result.textContent = value;
         return result;
     };
+    function syncTabLabels(belt) {
+        const isZh = getLanguage().startsWith('zh');
+        const equipTab = document.getElementById('equipmentTabLabel');
+        if (equipTab) equipTab.textContent = isZh ? '装备' : 'Equipment';
+        const talismanTab = document.getElementById('talismanTabLabel');
+        if (talismanTab) talismanTab.textContent = isZh ? '战斗符石' : 'Talismans';
+        const badge = document.getElementById('talismanTabSummaryBadge');
+        if (badge) {
+            const activeSlots = config.slots.filter(s => s.slotIndex <= belt.slots && s.modifiers.length > 0).length;
+            badge.textContent = `${activeSlots}/${belt.slots}`;
+            badge.classList.toggle('is-active', activeSlots > 0);
+        }
+        const profitTab = document.getElementById('resultTabProfitLabel');
+        if (profitTab) profitTab.textContent = isZh ? '收益明细' : 'Profit';
+        const combatTab = document.getElementById('resultTabCombatLabel');
+        if (combatTab) combatTab.textContent = isZh ? '伤害与承伤' : 'Damage & Kills';
+        const dropsTab = document.getElementById('resultTabDropsLabel');
+        if (dropsTab) dropsTab.textContent = isZh ? '掉落与吃喝' : 'Drops & Sustain';
+    }
     function render() {
         language = getLanguage();
         const belt = talismanBeltDetails(config);
+        syncTabLabels(belt);
         const existingSlots = [...container.querySelectorAll('details')];
         const openSlots = new Set(existingSlots.filter(details => details.open).map(details => Number(details.dataset.slotIndex)));
         container.replaceChildren();
-        const title = element('div', 'fw-bold mb-1', text('战斗符石', 'Combat Talismans'));
-        container.append(title, element('div', 'small text-secondary mb-2',
+        container.append(element('div', 'talisman-panel-note small mb-2',
             text('已装备的符石参与战斗计算（特殊词条不叠加，仅最高品级生效），配置随队伍保存。',
                 'Equipped talismans apply in combat (unique modifiers do not stack; highest grade applies) and are saved with the team.')));
         const fieldset = element('fieldset');
-        const beltRow = element('div', 'd-flex gap-1 mb-1');
-        const beltSelect = element('select', 'form-select form-select-sm');
+        const beltRow = element('div', 'talisman-belt-row d-flex align-items-center gap-2 mb-2');
+        const beltLabel = element('span', 'talisman-belt-label fw-semibold flex-shrink-0', text('腰带', 'Belt'));
+        const beltSelect = element('select', 'form-select flex-grow-1');
+        beltSelect.style.minWidth = '0';
         beltSelect.id = 'selectTalismanBelt'; beltSelect.setAttribute('aria-label', text('符石腰带', 'Talisman belt'));
         beltSelect.add(new Option(text('无腰带', 'No belt'), ''));
         for (const item of Object.values(TALISMAN_DATA.belts).sort((a, b) => a.sortIndex - b.sortIndex)) {
@@ -63,28 +84,43 @@ export function createTalismanPanel(container, { onChange, getLanguage }) {
             beltSelect.add(option);
         }
         beltSelect.value = config.belt.hrid;
-        const enhancement = element('input', 'form-control form-control-sm');
+        const enhancement = element('input', 'form-control flex-shrink-0');
         Object.assign(enhancement, { id: 'inputTalismanBeltEnhancement', type: 'number', min: 0, max: 20, value: config.belt.enhancementLevel });
-        enhancement.style.width = '4.3rem'; enhancement.setAttribute('aria-label', text('符石腰带强化', 'Belt enhancement'));
+        enhancement.style.width = '4.4rem'; enhancement.setAttribute('aria-label', text('符石腰带强化', 'Belt enhancement'));
+        const beltMeta = element('span', 'talisman-belt-pill flex-shrink-0',
+            text(`${belt.slots} 槽 · +${Number((belt.power * 100).toFixed(2))}%`, `${belt.slots} slots · +${Number((belt.power * 100).toFixed(2))}%`));
         beltSelect.addEventListener('change', () => { config.belt.hrid = beltSelect.value; changed(); });
         enhancement.addEventListener('change', () => { config.belt.enhancementLevel = Number(enhancement.value); changed(); });
-        beltRow.append(beltSelect, enhancement); fieldset.append(beltRow);
-        fieldset.append(element('div', 'small text-secondary mb-2', text(`${belt.slots} 个槽位 · 强度 +${Number((belt.power * 100).toFixed(2))}%`, `${belt.slots} slots · Power +${Number((belt.power * 100).toFixed(2))}%`)));
+        beltRow.append(beltLabel, beltSelect, enhancement, beltMeta); fieldset.append(beltRow);
         for (const stone of config.slots) {
-            const details = element('details', 'border rounded p-1 mb-1'); details.dataset.slotIndex = stone.slotIndex;
+            const details = element('details', 'talisman-slot-card mb-2'); details.dataset.slotIndex = stone.slotIndex;
             details.open = existingSlots.length ? openSlots.has(stone.slotIndex) : stone.slotIndex === 1 || stone.modifiers.length > 0;
             const locked = stone.slotIndex > belt.slots;
-            details.append(element('summary', 'small fw-semibold', text(`符石 ${stone.slotIndex}${locked ? ' · 未解锁' : ''}`, `Talisman ${stone.slotIndex}${locked ? ' · Locked' : ''}`)));
-            const controls = element('fieldset');
+            details.classList.toggle('is-locked', locked);
+            const summary = element('summary', 'talisman-slot-summary');
+            const summaryTitle = element('span', 'fw-semibold', text(`符石 ${stone.slotIndex}`, `Talisman ${stone.slotIndex}`));
+            const modCount = stone.modifiers.length;
+            const summaryStatus = element(
+                'span',
+                `talisman-slot-status ${locked ? 'is-locked' : modCount > 0 ? 'is-equipped' : ''}`.trim(),
+                locked
+                    ? text('未解锁', 'Locked')
+                    : modCount > 0
+                        ? text(`已配 ${modCount}/${TALISMAN_DATA.maxModifierCount} 词条`, `${modCount}/${TALISMAN_DATA.maxModifierCount} mods`)
+                        : text('空槽位', 'Empty')
+            );
+            summary.append(summaryTitle, summaryStatus);
+            details.append(summary);
+            const controls = element('fieldset', 'talisman-slot-body');
             const editorRows = stone.editorRows ?? Array.from({ length: TALISMAN_DATA.maxModifierCount }, (_, index) => ({
                 hrid: stone.modifiers[index]?.hrid ?? '', grade: stone.modifiers[index]?.grade ?? 1,
             }));
             for (let index = 0; index < TALISMAN_DATA.maxModifierCount; index++) {
                 const modifier = editorRows[index];
-                const row = element('div', 'mt-1');
-                const inputs = element('div', 'd-flex flex-wrap gap-1');
+                const row = element('div', 'talisman-mod-row mt-2');
+                const inputs = element('div', 'd-flex flex-nowrap align-items-center gap-2');
                 const selection = element('div', 'position-relative flex-grow-1');
-                Object.assign(selection.style, { minWidth: '0', flexBasis: '11rem' });
+                Object.assign(selection.style, { minWidth: '0' });
                 const select = element('select', 'form-select');
                 Object.assign(select.style, { minWidth: '0', paddingRight: '5.5rem', textOverflow: 'ellipsis' });
                 select.id = `selectTalismanModifier_${stone.slotIndex}_${index}`;
@@ -96,7 +132,7 @@ export function createTalismanPanel(container, { onChange, getLanguage }) {
                     select.add(option);
                 }
                 select.value = modifier?.hrid ?? '';
-                const grade = element('input', 'form-control'); grade.style.width = '4rem';
+                const grade = element('input', 'form-control'); grade.style.width = '4.2rem';
                 grade.id = `selectTalismanGrade_${stone.slotIndex}_${index}`;
                 grade.setAttribute('aria-label', text(`符石 ${stone.slotIndex} 词条 ${index + 1} 品级`, `Talisman ${stone.slotIndex} modifier ${index + 1} grade`));
                 Object.assign(grade, { type: 'number', min: 1, max: 6, step: 1, required: true, value: modifier.grade });
@@ -114,7 +150,7 @@ export function createTalismanPanel(container, { onChange, getLanguage }) {
                 const value = element('span', 'position-absolute top-50 translate-middle-y text-end pe-none',
                     formatTalismanValue(modifier.hrid, modifier.grade, belt.power));
                 value.classList.add('talisman-modifier-value');
-                Object.assign(value.style, { right: '2.2rem', fontVariantNumeric: 'tabular-nums' });
+                Object.assign(value.style, { right: '2.1rem', fontVariantNumeric: 'tabular-nums' });
                 grade.style.flexShrink = '0';
                 selection.append(select, value); inputs.append(selection, grade); row.append(inputs);
                 const description = getTalismanModifierDescription(modifier.hrid, modifier.grade, belt.power, language);

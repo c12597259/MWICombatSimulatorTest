@@ -4,12 +4,14 @@ import { createCombatProfileSwitch } from "./combatProfileSwitch.js";
 import { getTalismanModifierLabel, createTalismanPanel } from "./talismanPanel.js";
 import { normalizeTalismans, talismanBeltDetails } from "./talismans.js";
 import { fetchPrices, hydrateCachedPrices, getMarketStatus, onPricesUpdated } from "./marketPrices.js";
-import { computeProfitSummary, formatSmart, getSelectedPriceSettings, updateProfitDisplay } from "./profitDisplay.js";
+import { applyDungeonDefaultSettings, computeProfitSummary, formatSmart, getSelectedPriceSettings, updateProfitDisplay } from "./profitDisplay.js";
 import { createBuildScoreView, getCleanPlayerTabName } from "./buildScoreView.js";
 import { initMwitoolsImportBridge } from "./mwitoolsImportBridge.js";
+import { initSimSettings } from "./simSettingsController.js";
 import { initTalismanOptimizer } from "./talismanOptimizer.js";
 import { initPartyTriggerOptimizer } from "./partyTriggerPlaceholder.js";
 import { initJigsOptimizer } from "./jigsOptimizer.js";
+import { initFeatureWorkbench } from "./featureWorkbench.js";
 import { applyJigsPatchToPlayer } from "./jigsCostEngine.js";
 import { initPartyLoadoutPresets } from "./partyLoadoutPresets.js";
 import { normalizeSimulationRequest } from "./rustSimulationInput.js";
@@ -7106,9 +7108,10 @@ function initSimulationControls() {
         const maxWorkers = getMaxWorkerCount(navigator.hardwareConcurrency);
         const defaultWorkers = getDefaultWorkerCount(maxWorkers);
         const current = getSavedWorkerCount(maxWorkers);
+        const fallbackDefaultTag = i18next.language?.startsWith("zh") ? "默认" : "Default";
         const defaultTag = i18next.t("common:controls.defaultTag", {
-            defaultValue: i18next.language?.startsWith("zh") ? "默认" : "Default",
-        });
+            defaultValue: fallbackDefaultTag,
+        }) || fallbackDefaultTag;
         simulationWorkersSelect.replaceChildren();
         for (let i = 1; i <= maxWorkers; i++) {
             const opt = document.createElement("option");
@@ -10545,6 +10548,14 @@ initMwitoolsImportBridge({
     showToast: (msg, type) => showMessage(msg, type),
 });
 
+initSimSettings({
+    onSettingsChanged: (settings) => {
+        applyDungeonDefaultSettings(settings.dungeon);
+        refreshProfitAndScores();
+    },
+    showToast: (msg, type) => showMessage(msg, type),
+});
+
 initTalismanOptimizer({
     getSnapshot: buildCurrentSimulationSnapshot,
     applyTalismans: (newSlots) => {
@@ -10615,6 +10626,8 @@ for (const id of ['selectZone', 'selectDungeon', 'allowSoloZoneToggle', 'simDung
     'personalBuffsToggle', 'personalBuffsBox', 'mooPassToggle', 'comExpToggle', 'comExpInput', 'comDropToggle', 'comDropInput']) {
     document.getElementById(id).addEventListener('change', updateCombatStatsUI);
 }
+
+initFeatureWorkbench();
 
 updateState();
 updateUI();

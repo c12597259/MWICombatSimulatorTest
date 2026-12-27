@@ -1,0 +1,912 @@
+<!doctype html><!-- 独立交互原型：不接入正式模拟器 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MWI 战斗实验室 · 布局原型</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --card-2: #f7f9fc;
+    --ink: #172641;
+    --sub: #617087;
+    --line: #dbe2ec;
+    --blue: #205fd6;
+    --blue-bg: #2463da;
+    --soft: #edf4ff;
+    --green: #0a8754;
+    --green-bg: #e7f6ef;
+    --red: #d04444;
+    --amber: #a86806;
+    --amber-bg: #fff3d6;
+    --purple: #6f42c1;
+    --term-bg: #121824;
+    --term-ink: #c6d4ea;
+  }
+  body.dark {
+    --bg: #0f1520;
+    --card: #192231;
+    --card-2: #202b3d;
+    --ink: #eef3ff;
+    --sub: #9eb0cb;
+    --line: #2f3e55;
+    --blue: #7ab0ff;
+    --blue-bg: #2d6ce0;
+    --soft: #223450;
+    --green: #4fe0a7;
+    --green-bg: rgba(79, 224, 167, 0.14);
+    --red: #ff7e7e;
+    --amber: #f5b951;
+    --amber-bg: rgba(245, 185, 81, 0.16);
+    --purple: #a78bfa;
+    color-scheme: dark;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  button, input, select {
+    font: inherit;
+    color: inherit;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 4px 8px;
+    min-width: 0;
+  }
+  button, select { cursor: pointer; }
+  button { font-weight: 550; white-space: nowrap; }
+  button:hover, select:hover, input:hover { border-color: var(--blue); }
+  button.primary { background: var(--blue-bg); border-color: var(--blue-bg); color: #fff; }
+  button.primary:hover { filter: brightness(1.06); }
+  button.success { background: #198754; border-color: #198754; color: #fff; }
+  button.danger { background: #d04444; border-color: #d04444; color: #fff; }
+  button.warn-btn { background: #f5b951; border-color: #f5b951; color: #1b2230; }
+  button.purple { background: var(--purple); border-color: var(--purple); color: #fff; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Header */
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header > div, main {
+    width: min(1840px, 98%);
+    margin: 0 auto;
+  }
+  .hbar {
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 0;
+  }
+  .brand { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .brand small { font-size: 11px; font-weight: 500; color: var(--sub); background: var(--soft); padding: 2px 7px; border-radius: 999px; }
+  .push { margin-left: auto; }
+  .feat-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .feat-btns button.on { background: var(--soft); color: var(--blue); border-color: var(--blue); font-weight: 700; }
+  .hbar button { padding: 5px 10px; font-size: 12.5px; }
+
+  /* Party bar */
+  nav.team {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 10px 0 8px;
+    overflow-x: auto;
+  }
+  nav.team button { padding: 5px 12px; font-size: 12.5px; border-radius: 6px; background: transparent; border-color: transparent; color: var(--sub); }
+  nav.team button.on { background: var(--card); border-color: var(--line); color: var(--blue); font-weight: 700; }
+  nav.team em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--amber); background: var(--amber-bg); padding: 0 5px; border-radius: 4px; margin-left: 3px; }
+
+  /* Main 40% / 60% grid */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+    gap: 12px;
+    align-items: start;
+    padding-bottom: 24px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 12px;
+    min-width: 0;
+  }
+  .card + .card { margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  h3 { margin: 0 0 4px; font-size: 12px; font-weight: 700; }
+  .sub { color: var(--sub); font-size: 11.5px; }
+  .ok { color: var(--green); }
+  .bad { color: var(--red); }
+  .warn { color: var(--amber); background: var(--amber-bg); font-size: 11.5px; padding: 4px 8px; border-radius: 5px; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--line); font-size: 11px; }
+  .line:last-child { border-bottom: 0; }
+  .line span { color: var(--sub); }
+
+  /* LEFT PANEL — preserves Screenshot 1 layout, compact to <=40% width */
+  #left {
+    padding: 8px 9px;
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  #left input, #left select, #left button {
+    font-size: 10.5px;
+    padding: 1px 4px;
+    height: 21px;
+    border-radius: 4px;
+  }
+  #left h3 {
+    font-size: 11px;
+    padding-bottom: 3px;
+    margin-bottom: 3px;
+    border-bottom: 1px solid var(--line);
+  }
+  .lp-top {
+    display: grid;
+    grid-template-columns: minmax(76px, 0.9fr) minmax(0, 1.95fr) minmax(112px, 1.2fr);
+    gap: 7px;
+  }
+  .lp-top > div { min-width: 0; }
+  .lv-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+  }
+  .lv-row span { color: var(--sub); }
+  .lv-row input { width: 100%; text-align: center; font-weight: 600; }
+  .lv-row b { text-align: center; display: block; font-size: 11px; }
+  .lv-btn { width: 100%; margin-top: 4px; }
+  .gear-head, .gear-row {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) 34px;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+  }
+  .gear-head { color: var(--sub); font-weight: 700; border-bottom: 1px solid var(--line); margin-bottom: 2px; height: 19px; }
+  .gear-item { display: flex; align-items: center; gap: 3px; min-width: 0; }
+  .gear-ico {
+    width: 16px; height: 16px; flex: none; border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700; background: #3c4250; color: #f6c445;
+  }
+  .gear-ico.empty { background: var(--card-2); color: var(--sub); }
+  .gear-item select { width: 100%; }
+  .gear-row input { width: 100%; text-align: center; }
+  .rune-box {
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 4px 5px;
+    background: var(--card-2);
+    margin-bottom: 6px;
+  }
+  .rune-belt { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 3px; margin: 3px 0; }
+  .rune-box details { border-top: 1px solid var(--line); padding-top: 2px; margin-top: 2px; }
+  .rune-box summary { cursor: pointer; font-weight: 600; font-size: 10px; color: var(--ink); }
+  .rune-slot { display: grid; grid-template-columns: minmax(0, 1fr) 26px; gap: 2px; margin-top: 2px; }
+  .stats-scroll { max-height: 222px; overflow-y: auto; padding-right: 2px; }
+  .stat-row { display: flex; justify-content: space-between; padding: 1px 0; font-size: 10px; }
+  .stat-row span { color: var(--sub); }
+  .stat-row b { font-weight: 600; }
+
+  .lp-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .lp-bottom > div { min-width: 0; }
+  .cons-row { display: grid; grid-template-columns: minmax(0, 1fr) 38px; gap: 3px; margin-bottom: 3px; align-items: center; }
+  .cons-row.drink { grid-template-columns: minmax(0, 1fr) 18px 18px 38px; }
+  .cons-row .mini { padding: 0; text-align: center; }
+  .skill-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 34px 38px; gap: 3px; align-items: center; margin-bottom: 3px; }
+  .skill-ico { width: 16px; height: 16px; border-radius: 3px; background: var(--soft); color: var(--blue); font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .skill-row input { width: 100%; text-align: center; }
+  .prog-wrap { flex: 1; height: 16px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; position: relative; min-width: 90px; }
+  .prog-wrap i { display: block; height: 100%; background: var(--blue-bg); width: 100%; }
+  .prog-wrap span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9.5px; color: #fff; font-weight: 600; }
+  .price-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); }
+  .price-mini label { font-size: 9.5px; color: var(--sub); display: flex; flex-direction: column; gap: 2px; }
+  .preset-bar { display: flex; gap: 3px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .preset-bar select, .preset-bar input { flex: 1; min-width: 72px; }
+  .lp-actions { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .lp-links { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+
+  /* RIGHT PANEL */
+  .fields { display: grid; grid-template-columns: 1fr 1.8fr 0.85fr 0.9fr; gap: 8px; margin: 8px 0; }
+  .fields label { font-size: 11.5px; color: var(--sub); display: flex; flex-direction: column; gap: 3px; }
+  .hero {
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 10px;
+  }
+  .hero strong { font-size: 30px; color: var(--green); line-height: 1.2; display: block; }
+  .hero-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hero-box { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; }
+  .hero-box strong { font-size: 23px; }
+  .hero-box .neg { color: var(--red); }
+  .meta-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .meta-pills span { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--blue); }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin: 12px 0; }
+  .kpi div { padding: 4px 10px; border-left: 2px solid var(--line); }
+  .kpi small { color: var(--sub); font-size: 11px; display: block; }
+  .kpi b { font-size: 17px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 10px 0 12px; overflow-x: auto; }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 0; color: var(--sub); font-size: 13px; }
+  .tabs button.on { color: var(--blue); border-bottom-color: var(--blue); font-weight: 700; }
+  .item { display: flex; align-items: center; gap: 10px; margin: 9px 0; font-size: 12.5px; }
+  .item span { width: 88px; }
+  .item b { width: 88px; text-align: right; }
+  .bar { flex: 1; height: 7px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 999px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 8px 0; font-size: 12px; color: var(--sub); }
+  .toggles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .sheet { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; text-align: right; }
+  th, td { padding: 7px 9px; border-bottom: 1px solid var(--line); }
+  th { background: var(--card-2); color: var(--sub); font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  th.mid, td.mid { text-align: center; }
+  tr.tot td { font-weight: 700; background: var(--card-2); }
+  tr:hover td { background: var(--soft); }
+  .cost { color: var(--red); }
+  .gain { color: var(--green); }
+
+  /* SUBPAGES: JIGS / Trigger / Runes — unified visual tokens matching main page */
+  .subpage {
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    padding: 12px 0 24px;
+  }
+  .sub-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  .sub-section {
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 9px 10px;
+    margin-bottom: 10px;
+  }
+  .sub-section h4 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--ink); display: flex; justify-content: space-between; align-items: center; }
+  .jigs-actions { display: grid; grid-template-columns: 1.4fr 1fr 0.9fr; gap: 6px; margin: 8px 0; }
+  .jigs-actions button { height: 52px; font-size: 12.5px; }
+  .jigs-base { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; font-size: 11.5px; }
+  .jigs-base div { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+  .jigs-base span { color: var(--sub); }
+  .jigs-cols { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 11.5px; color: var(--sub); margin: 6px 0; }
+  .jigs-cols label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+  .stat-chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; align-items: end; height: 110px; padding: 10px; background: var(--card-2); border: 1px solid var(--line); border-radius: 7px; }
+  .stat-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; font-size: 11px; }
+  .stat-col i { display: block; width: 100%; max-width: 48px; border-radius: 5px 5px 0 0; background: var(--blue-bg); }
+  .trig-kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .trig-kpi div { background: var(--card-2); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  .trig-kpi small { color: var(--sub); display: block; font-size: 11px; }
+  .trig-kpi b { font-size: 16px; }
+  .term {
+    background: var(--term-bg);
+    color: var(--term-ink);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11.5px;
+    border-radius: 7px;
+    padding: 10px 12px;
+    max-height: 185px;
+    overflow-y: auto;
+    line-height: 1.55;
+  }
+  .badge-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--blue); font-weight: 600; }
+  .badge-pill.ok { background: var(--green-bg); color: var(--green); }
+  dialog {
+    width: min(520px, 94%);
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  dialog::backdrop { background: rgba(12, 18, 30, 0.55); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1160px) {
+    .grid { grid-template-columns: minmax(340px, 40%) minmax(0, 60%); }
+    .lp-top { grid-template-columns: 74px minmax(0, 1fr); }
+    .lp-attrs-col { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .subpage { grid-template-columns: 1fr; }
+    .trig-kpi { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 860px) {
+    .grid { display: flex; flex-direction: column; }
+    .grid > * { width: 100%; }
+    #right { order: -1; }
+    .hero-grid { grid-template-columns: 1fr; }
+    .fields { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar">
+    <div class="brand">MWI 战斗模拟器 <small>交互原型 · 演示数据</small></div>
+    <button class="primary" onclick="openImport()">从游戏导入</button>
+    <button onclick="openPresets()">配装管理</button>
+    <button onclick="openHistory()">历史记录</button>
+    <div class="push feat-btns" id="featNav"></div>
+    <button onclick="openSettings()">设置</button>
+    <button onclick="document.body.classList.toggle('dark')">主题</button>
+  </div>
+</header>
+
+<main>
+  <div id="homeView">
+    <nav class="team" id="teamBar"></nav>
+    <div class="grid">
+      <section class="card" id="left"></section>
+      <div id="right">
+        <section class="card" id="run"></section>
+        <section class="card" id="results"></section>
+      </div>
+    </div>
+  </div>
+  <div id="subView" hidden></div>
+</main>
+
+<dialog id="modal"></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const btn = (label, onclick, cls = '') => `<button class="${cls}" type="button" onclick="${onclick}">${label}</button>`;
+const opt = (arr, val, onchange) => `<select onchange="${onchange}">${arr.map(x => `<option value="${x}" ${String(x) === String(val) ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+const num = (val, key, max = 20) => `<input type="number" min="0" max="${max}" value="${val}" onchange="${key}=Math.max(0,Math.min(${max},Math.round(+this.value||0)));this.value=${key};renderAll()" />`;
+const line = (a, b) => `<div class="line"><span>${a}</span><b>${b}</b></div>`;
+
+const names = ['loydd', 'prprmoka', 'niuniu18', 'YunQue', 'Donmant'];
+const roles = ['魔法', '近战', '远程', '魔法', '防御'];
+const scores = [30158, 26813, 26401, 24886, 29768];
+const slots = ['头部', '项链', '耳环', '身体', '腿部', '脚部', '手部', '戒指', '主手', '副手', '袋子', '背部', '护符'];
+const gear = ['魔术师帽 ★', '贤者项链', '贤者耳环', '皇家自然袍 ★', '皇家自然裙 ★', '寻路者靴 ★', '时空手套', '贤者戒指', '绽放三叉戟 ★', '主教法典 ★', '暴饮之囊', '秘法披风 ★', '宗师魔法护符'];
+const foods = ['太空莓甜甜圈', '太空莓蛋糕', '桃子酸奶'];
+const drinks = ['究极魔法咖啡', '吟唱咖啡', '究极攻击咖啡'];
+const skills = ['暴击光环', '剧毒粉尘', '自然菌蔓', '快速治疗术', '缠绕'];
+const statList = [
+  ['最大HP', 2035], ['最大MP', 2259], ['战斗风格', '魔法'], ['伤害类型', '自然系'],
+  ['攻击间隔', '2.886s'], ['魔法精准度', 728], ['魔法伤害', 622], ['水系增幅', '14.95%'],
+  ['自然增幅', '93.33%'], ['火系增幅', '14.95%'], ['治疗增幅', '103.50%'], ['刺击闪避', 530],
+  ['斩击闪避', 530], ['钝击闪避', 530], ['远程闪避', 467], ['魔法闪避', 502],
+  ['护甲', 52], ['水系抗性', 167], ['自然抗性', 167], ['火系抗性', 141], ['综合抗性', 105],
+  ['生命恢复', '2.00%'], ['法力恢复', '3.03%'], ['战斗经验', '49.53%'], ['掉落数量', '29.5%'],
+  ['稀有发现', '54.26%'], ['暴击率', '7.64%'], ['自然穿透', '31.90%'], ['技能急速', 17],
+  ['韧性', 32], ['施法速度', '38.93%'], ['威胁', 100], ['绽放', '38%']
+];
+const fresh = () => names.map((name, i) => ({
+  name,
+  combatLv: (148.7 - i * 1.4).toFixed(1),
+  lv: [140, 131, 140, 81, 140, 101, 156].map(x => Math.max(1, x - i)),
+  eq: [12, 7, 7, 13, 12, 12, 12, 7, 15, 12, 10, 5, 7].map(x => Math.max(0, x - (i % 3))),
+  items: [...gear],
+  sk: [51, 85, 71, 70, 82].map(x => Math.max(1, x - i)),
+  foods: [...foods],
+  drinks: [...drinks],
+  belt: i === 0 ? 0 : (i % 3),
+  tr: [100, 100, 100, 75, 100],
+  active: true,
+  house: 5,
+}));
+
+const maps = { '星球': ['巨龙星球', '海盗湾'], '地牢': ['秘法要塞', '星座神殿', '奇美拉巢穴'], '迷宫': ['无尽迷宫'] };
+let players = fresh(), p = 0, rTab = 0, route = 'home', busy = false, showAllStats = false;
+let cfg = { mode: '星球', map: '巨龙星球', tier: 'T2', hours: '24h', threads: 4, seed: 2026 };
+let dgOpt = { tax: true, tea: true, noBack: true, noBell: true, expand: false, mode: 'all' };
+let records = [], base = null, saved = null, last = null;
+
+// JIGS state
+let jigs = {
+  dungeon: false, lab: false, zone: '巨龙星球', tier: 'T2', hours: 24, loops: 1,
+  targetSlot: 8, costM: 120, winsorize: true, wrap: true,
+  cols: { timeToBuy: true, repay: true, dps: true, profit: true, exp: true, eph: true, dph: true, goldPerDph: true },
+  queue: [
+    { slot: '主手', item: '绽放三叉戟 ★', from: 15, to: 16, cost: 380 },
+    { slot: '身体', item: '皇家自然袍 ★', from: 13, to: 14, cost: 240 },
+  ],
+  results: [
+    { name: '主手 +15 → +16', cost: 380, tBuy: '3.1d', repay: '26.4d', dps: '+24.8 (+3.9%)', profit: '+14.4M (+11.8%)', exp: '+18.2K (+2.7%)', eph: '+3.6 (+1.8%)', dph: '-0.01 (-18%)', goldDph: '21.1M' },
+    { name: '身体 +13 → +14', cost: 240, tBuy: '2.0d', repay: '31.6d', dps: '+11.2 (+1.8%)', profit: '+7.6M (+6.2%)', exp: '+9.4K (+1.4%)', eph: '+1.9 (+0.9%)', dph: '-0.02 (-36%)', goldDph: '12.0M' },
+  ],
+  captured: true,
+};
+
+// Trigger state
+let trig = {
+  mode: '挂机（纯收益）', budget: '6.0m', engine: 'hybrid_v3.1 (自适应)',
+  hours: 240, seeds: 8, seed: '', sparse: false, multiscale: false, earlyMix: false, pbest: false,
+  selected: [1, 2, 4], status: '待命',
+  logs: ['[READY] 已加载当前阵容（5 人）与区服：巨龙星球 T2', '[INFO] 单人上限 3 个维度，当前已选 3 / 15'],
+};
+
+// Runes state
+let rune = { mode: '快速扫描', grade: 5, pool: [0, 1, 2, 3], done: true };
+const runeMods = ['魔法增幅', '攻击速度', '技能伤害', '暴击伤害', '法力回复', '生命上限'];
+
+function dialog(title, html) {
+  $('modal').innerHTML = `<div class="row between" style="margin-bottom:10px"><h2>${title}</h2>${btn('关闭', "$('modal').close()")}</div>${html}`;
+  $('modal').showModal();
+}
+function openImport() {
+  dialog('从游戏导入', `<p class="sub">演示环境：点击后重置为 5 人示例队伍（不连接游戏）。</p>${names.map((n, i) => line(n, `${roles[i]} · ${scores[i]}`)).join('')}<div class="row" style="margin-top:10px">${btn('导入 5 人示例队伍', "players=fresh();last=snapshot();$('modal').close();renderAll()", 'primary')}</div>`);
+}
+function openPresets() {
+  dialog('配装管理', `<div class="row">${btn('保存整队配装', "saved=structuredClone(players);$('modal').close()")}${saved ? btn('恢复已保存配装', "players=structuredClone(saved);$('modal').close();renderAll()", 'primary') : ''}</div><p class="sub" style="margin-top:8px">原型内保存在内存中，刷新清空。</p>`);
+}
+function openHistory() {
+  dialog('模拟历史', records.map((rec, i) => line(`${rec.cfg.map} · ${rec.cfg.tier} · ${rec.cfg.hours}`, btn(`查看 #${records.length - i}`, `last=records[${i}];route='home';$('modal').close();renderAll()`))).join('') || '<p class="sub">暂无记录</p>');
+}
+function openSettings() {
+  dialog('设置与关于', `
+    <h3>地牢收益默认策略</h3>
+    <div class="toggles">
+      ${[['tax', '默认扣税(4%/18%)'], ['tea', '默认工匠茶'], ['noBack', '默认去披风'], ['noBell', '默认去牛铃']].map(([k, t]) => `<label><input type="checkbox" ${dgOpt[k] ? 'checked' : ''} onchange="dgOpt.${k}=this.checked;renderAll()" />${t}</label>`).join('')}
+    </div>
+    <h3>模拟参数</h3>
+    ${line('模拟线程', opt([1, 2, 4, 8, 12], cfg.threads, 'cfg.threads=+this.value;renderAll()'))}
+    ${line('固定种子', num(cfg.seed, 'cfg.seed', 99999))}
+    <h3 style="margin-top:10px">桥接脚本与反馈</h3>
+    <div class="row" style="margin:6px 0">
+      ${btn('安装 / 更新桥接脚本 v2.1.2', "$('modal').close()", 'success')}
+      ${btn('提交 Bug / 建议 (Issue)', "$('modal').close()")}
+    </div>
+    <p class="sub" style="margin-top:10px">Created by prprmoka, Neon, and Astra | Inspired by shykai, Vlad (mwisim), c12597259, Seal773, and aiwwb</p>
+  `);
+}
+function openTrigger(label, idx) {
+  dialog(`${label} · 触发条件`, `${line('触发阈值（演示）', num(players[p].tr[idx % 5], `players[p].tr[${idx % 5}]`, 1000))}<div class="row" style="margin-top:10px">${btn('确定', "$('modal').close()", 'primary')}</div>`);
+}
+function openHouse(kind) {
+  dialog(kind === 'house' ? '房屋等级' : '成就进度', kind === 'house' ? line('训练室等级', num(players[p].house, 'players[p].house', 8)) : line('已完成成就', '86 / 120'));
+}
+
+function snapshot() {
+  const sum = a => a.reduce((v, x) => v + x, 0);
+  return {
+    cfg: { ...cfg },
+    players: structuredClone(players),
+    key: JSON.stringify([players, cfg]),
+    data: players.map((x, i) => {
+      const f = (sum(x.eq) + sum(x.lv) / 8 + sum(x.sk) / 10 + x.house + x.belt * 5) / 260 * (1 - 0.06 * i) * (1 + 0.06 * Number(cfg.tier[1]));
+      return [128.4 * f, cfg.mode === '地牢' ? 2.45 * f : 204.6 * f, 672.5 * f, 588.2 * f, i === 1 ? 0.08 : 0.01 * i];
+    })
+  };
+}
+function runSim() {
+  if (busy) return;
+  busy = true; renderAll();
+  setTimeout(() => { busy = false; last = snapshot(); records.unshift(last); renderAll(); }, 450);
+}
+function moveDrink(i, dir) {
+  const d = players[p].drinks, j = i + dir;
+  if (j < 0 || j >= d.length) return;
+  [d[i], d[j]] = [d[j], d[i]];
+  renderLeft();
+}
+
+function renderHeader() {
+  const feats = [['home', '模拟首页'], ['jigs', 'JIGS 优化'], ['trigger', 'Trigger 优化'], ['runes', '符石模拟']];
+  $('featNav').innerHTML = feats.map(([id, label]) =>
+    btn(label, `route='${id}';renderAll()`, route === id ? 'on' : '')
+  ).join('');
+}
+
+function renderLeft() {
+  const x = players[p];
+  const lvNames = ['耐力', '智力', '攻击', '近战', '防御', '远程', '魔法'];
+  const shownStats = showAllStats ? statList : statList.slice(0, 18);
+  $('left').innerHTML = `
+    <div class="lp-top">
+      <div>
+        <h3>专业</h3>
+        <div class="lv-row"><span>战斗</span><b>${x.combatLv}</b></div>
+        ${lvNames.map((n, i) => `<div class="lv-row"><span>${n}</span>${num(x.lv[i], `players[p].lv[${i}]`, 200)}</div>`).join('')}
+        <button class="primary lv-btn" onclick="openHouse('house')">房屋</button>
+        <button class="primary lv-btn" onclick="openHouse('ach')">成就</button>
+      </div>
+      <div>
+        <div class="gear-head"><span>槽位</span><span>物品</span><span style="text-align:center">强化</span></div>
+        ${slots.map((s, i) => `
+          <div class="gear-row">
+            <span class="sub">${s}</span>
+            <div class="gear-item">
+              <span class="gear-ico ${x.items[i] === '未装备' ? 'empty' : ''}">${x.items[i] === '未装备' ? '-' : '★'}</span>
+              ${opt([gear[i], gear[i].replace(' ★', ''), '未装备'], x.items[i], `players[p].items[${i}]=this.value;renderAll()`)}
+            </div>
+            ${x.items[i] === '未装备' ? '<span class="sub" style="text-align:center">-</span>' : num(x.eq[i], `players[p].eq[${i}]`, 20)}
+          </div>
+        `).join('')}
+      </div>
+      <div class="lp-attrs-col">
+        <div>
+          <h3>战斗符石</h3>
+          <div class="rune-box">
+            <div class="rune-belt">
+              ${opt(['无腰带', '一级腰带', '二级腰带', '三级腰带'], ['无腰带', '一级腰带', '二级腰带', '三级腰带'][x.belt], 'players[p].belt=this.selectedIndex;renderAll()')}
+              <input type="number" min="0" max="20" value="0" />
+            </div>
+            <div class="sub" style="font-size:9.5px">${x.belt} 个槽位 · 强度 +${x.belt * 2}%</div>
+            <details open>
+              <summary>符石 1 · ${x.belt >= 1 ? '已解锁' : '未解锁'}</summary>
+              <div class="rune-slot">${opt(['空词条', '魔法增幅', '技能伤害'], x.belt >= 1 ? '魔法增幅' : '空词条', '')}<input type="number" min="1" max="5" value="1" /></div>
+            </details>
+            <details><summary>符石 2 · ${x.belt >= 2 ? '已解锁' : '未解锁'}</summary></details>
+            <details><summary>符石 3 · ${x.belt >= 3 ? '已解锁' : '未解锁'}</summary></details>
+          </div>
+        </div>
+        <div>
+          <h3>战斗属性</h3>
+          <label class="sub" style="display:flex;align-items:center;gap:4px;font-size:10px;margin-bottom:2px;cursor:pointer">
+            <input type="checkbox" style="height:auto;width:auto" ${showAllStats ? 'checked' : ''} onchange="showAllStats=this.checked;renderLeft()" /> 显示全部属性
+          </label>
+          <div class="stats-scroll">
+            ${shownStats.map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-bottom">
+      <div>
+        <h3>食物</h3>
+        ${x.foods.map((f, i) => `<div class="cons-row">${opt([f, '龙果酸奶', '太空莓派', '空'], f, `players[p].foods[${i}]=this.value`)}${btn('触发', `openTrigger('${f}',${i})`, 'primary')}</div>`).join('')}
+        <h3 style="margin-top:6px">饮料</h3>
+        ${x.drinks.map((d, i) => `<div class="cons-row drink">${opt([d, '智慧咖啡', '暴击咖啡', '空'], d, `players[p].drinks[${i}]=this.value`)}${btn('↑', `moveDrink(${i},-1)`, 'mini')}${btn('↓', `moveDrink(${i},1)`, 'mini')}${btn('触发', `openTrigger('${d}',${i + 3})`, 'primary')}</div>`).join('')}
+        <div class="price-mini">
+          <label>消耗品价格${opt(['最佳出售价', '最佳收购价'], '最佳出售价', '')}</label>
+          <label>掉落物价格${opt(['最佳收购价', '最佳出售价'], '最佳收购价', '')}</label>
+        </div>
+        <div class="lp-links">
+          ${btn('获取价格', '', 'success')}
+          ${btn('编辑价格', '', 'primary')}
+          ${btn('更新日志', '', '')}
+          ${btn('团灭日志', '', '')}
+        </div>
+      </div>
+      <div>
+        <h3>技能 · 等级</h3>
+        ${skills.map((s, i) => `<div class="skill-row"><span class="skill-ico">${s[0]}</span>${opt([s, '火球术', '冰矛', '空'], s, '')}${num(x.sk[i], `players[p].sk[${i}]`, 150)}${btn('触发', `openTrigger('${s}',${i})`, 'primary')}</div>`).join('')}
+        <div class="lp-actions">
+          <div class="row" style="flex-wrap:nowrap">
+            ${btn(busy ? '模拟中…' : '开始模拟', 'runSim()', 'primary')}
+            <div class="prog-wrap"><i></i><span>${busy ? '运行中…' : '100% (10/10 · 4.47s)'}</span></div>
+          </div>
+          <div class="lp-links">
+            ${btn('计划模拟 0', '', 'primary')}
+            ${btn('导入/导出', 'openImport()', 'primary')}
+            ${btn(`模拟历史 ${records.length}`, 'openHistory()', 'primary')}
+            ${btn('插件导入', 'openImport()', 'warn-btn')}
+          </div>
+          <div class="preset-bar">
+            <select><option>水水自(qa)盾火(揪) (5)</option></select>
+            <input value="水水自(qa)盾火(揪)" />
+            ${btn('保存', '', '')}
+            ${btn('删除', '', 'danger')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRight() {
+  const activeCount = players.filter(x => x.active).length;
+  $('run').innerHTML = `
+    <div class="row between">
+      <h2>模拟设置</h2>
+      <div class="row">${btn(`参战 ${activeCount}/5`, "dialog('选择参战队员', players.map((x,i)=>line(x.name,'<input type=checkbox '+(x.active?'checked':'')+' onchange=\"players['+i+'].active=this.checked;renderAll()\">')).join(''))")}${btn('高级设置', 'openSettings()')}</div>
+    </div>
+    <div class="fields">
+      <label>类型${opt(Object.keys(maps), cfg.mode, "cfg.mode=this.value;cfg.map=maps[this.value][0];renderRight()")}</label>
+      <label>地图${opt(maps[cfg.mode], cfg.map, "cfg.map=this.value;renderRight()")}</label>
+      <label>难度${opt(['T0', 'T1', 'T2'], cfg.tier, "cfg.tier=this.value;renderRight()")}</label>
+      <label>时长${opt(['12h', '24h', '48h', '120h', '240h'], cfg.hours, "cfg.hours=this.value;renderRight()")}</label>
+    </div>
+    <div class="row between">
+      <span class="sub">${cfg.threads} 线程 · 固定种子 ${cfg.seed}</span>
+      ${btn(busy ? '模拟中…' : '开始模拟', 'runSim()', 'primary')}
+    </div>
+  `;
+
+  if (!last) return;
+  const { cfg: c, players: ps } = last, y = last.data[p], old = base?.data[p];
+  const isDg = c.mode === '地牢';
+  const clearMin = isDg && y[1] > 0 ? (60 / y[1]) : 0;
+  const wipes = isDg ? (p % 2 === 0 ? 0 : 1) : 0;
+  const oomPct = p === 1 ? 1.8 : 0;
+  const dgMul = (dgOpt.tea ? 1.04 : 1) * (dgOpt.noBack ? 0.94 : 1) * (dgOpt.noBell ? 0.92 : 1) * (dgOpt.tax ? 0.96 : 1);
+  const dgScale = Math.max(0.5, y[1] / 2.4);
+  const dgCells = {
+    m_ab: { label: '制作·左买右卖', cost: 412.5 * (dgOpt.tea ? 0.88 : 1) * dgScale, outN: 325.9 * dgMul * dgScale, outR: 299.7 * dgMul * dgScale, outD: 14.0 * dgMul * dgScale },
+    m_aa: { label: '制作·左买左卖', cost: 412.5 * (dgOpt.tea ? 0.88 : 1) * dgScale, outN: 336.0 * dgMul * dgScale, outR: 300.9 * dgMul * dgScale, outD: 16.4 * dgMul * dgScale },
+    m_bb: { label: '制作·右买右卖', cost: 408.2 * (dgOpt.tea ? 0.88 : 1) * dgScale, outN: 325.9 * dgMul * dgScale, outR: 299.7 * dgMul * dgScale, outD: 14.0 * dgMul * dgScale },
+    m_ba: { label: '制作·右买左卖', cost: 408.2 * (dgOpt.tea ? 0.88 : 1) * dgScale, outN: 336.0 * dgMul * dgScale, outR: 300.9 * dgMul * dgScale, outD: 16.4 * dgMul * dgScale },
+    k_ab: { label: '购买·左买右卖', cost: 429.4 * dgScale, outN: 325.9 * dgMul * dgScale, outR: 299.7 * dgMul * dgScale, outD: 14.0 * dgMul * dgScale },
+    k_aa: { label: '购买·左买左卖', cost: 429.4 * dgScale, outN: 336.0 * dgMul * dgScale, outR: 300.9 * dgMul * dgScale, outD: 16.4 * dgMul * dgScale },
+    k_bb: { label: '购买·右买右卖', cost: 410.1 * dgScale, outN: 325.9 * dgMul * dgScale, outR: 299.7 * dgMul * dgScale, outD: 14.0 * dgMul * dgScale },
+    k_ba: { label: '购买·右买左卖', cost: 410.1 * dgScale, outN: 336.0 * dgMul * dgScale, outR: 300.9 * dgMul * dgScale, outD: 16.4 * dgMul * dgScale },
+  };
+  Object.values(dgCells).forEach(v => { v.daily = v.outN + v.outR + v.outD - v.cost; v.run = v.daily / Math.max(1, y[1] * 24); });
+
+  let h = `<div class="row between">
+    <div class="row"><h2>模拟结果</h2><span class="badge-pill">${names[p]}</span></div>
+    ${btn(base ? '取消基准' : '设为基准', 'base=base?null:last;renderRight()')}
+  </div>`;
+  if (JSON.stringify([players, cfg]) !== last.key) h += `<div class="warn" style="margin-top:8px">配置已改变，以下仍为上次模拟结果。</div>`;
+
+  if (isDg) {
+    h += `<div class="hero"><div class="hero-grid">
+      <div class="hero-box"><small>制作钥匙 · 左买右卖 日利 (24h)</small><strong class="${dgCells.m_ab.daily >= 0 ? '' : 'neg'}">${dgCells.m_ab.daily >= 0 ? '+' : ''}${dgCells.m_ab.daily.toFixed(2)}M</strong><small>每车 ${dgCells.m_ab.run.toFixed(2)}M · 总成本 ${dgCells.m_ab.cost.toFixed(2)}M/日</small></div>
+      <div class="hero-box"><small>制作钥匙 · 右买左卖 日利 (24h)</small><strong class="${dgCells.m_ba.daily >= 0 ? '' : 'neg'}">${dgCells.m_ba.daily >= 0 ? '+' : ''}${dgCells.m_ba.daily.toFixed(2)}M</strong><small>每车 ${dgCells.m_ba.run.toFixed(2)}M · 总成本 ${dgCells.m_ba.cost.toFixed(2)}M/日</small></div>
+    </div><div class="meta-pills"><span>${c.map} · ${c.tier}</span><span>${ps.filter(x => x.active).length} 人</span><span>暴饮之囊 +${ps[p].eq[10]}（自动）</span><span>掉落 +29.5%</span><span>吃喝/日 20.0M</span></div></div>`;
+  } else {
+    h += `<div class="hero"><small>${c.map} · ${c.tier} · ${ps.filter(x => x.active).length} 人 · ${c.hours}</small><strong>+${y[0].toFixed(2)}M</strong><small>税后预期日收益 · 已扣吃喝消耗${old ? `（基准 Δ ${(y[0] - old[0]).toFixed(2)}M）` : ''}</small></div>`;
+  }
+
+  const kpis = (isDg
+    ? [['平均完成时间', `${clearMin.toFixed(1)} 分/车`, ''], ['团灭次数', `${wipes} 次`, wipes ? 'bad' : 'ok'], ['EPH（轮/时）', y[1].toFixed(2), '']]
+    : [['EPH', `${y[1].toFixed(1)} /h`, '']]
+  ).concat([
+    ['经验 / 时', `${y[2].toFixed(1)}K`, ''],
+    ['DPS', y[3].toFixed(1), ''],
+    ['死亡 / 时', y[4].toFixed(2), y[4] > 0.05 ? 'bad' : 'ok'],
+    ['是否缺蓝', oomPct ? `缺蓝 ${oomPct.toFixed(1)}%` : '不缺蓝', oomPct ? 'bad' : 'ok'],
+  ]);
+  h += `<div class="kpi">${kpis.map(([a, v, cl]) => `<div><small>${a}</small><b class="${cl}">${v}</b></div>`).join('')}</div>`;
+  h += `<div class="tabs">${['收益分析', '战斗统计', '经验分析', '消耗与生存', '队伍对比'].map((t, i) => btn(t, `rTab=${i};renderRight()`, rTab === i ? 'on' : '')).join('')}</div>`;
+
+  if (rTab === 0 && isDg) {
+    const keys = dgOpt.expand ? (dgOpt.mode === 'all' ? Object.keys(dgCells) : [`m_${dgOpt.mode}`, `k_${dgOpt.mode}`]) : ['m_ab', 'm_ba'];
+    const rowM = (lbl, qty, fn, cls = '') => `<tr><td>${lbl}</td><td class="mid">${qty}</td>${keys.map(k => { const v = fn(dgCells[k]); return `<td class="${typeof cls === 'function' ? cls(v) : cls}">${v.toFixed(2)}M</td>`; }).join('')}</tr>`;
+    h += `<div class="row between"><span class="sub">默认策略：工匠茶 / 去披风 / 去牛铃 / 扣税（可在设置修改）</span>${btn(dgOpt.expand ? '收起其他定价与设置 ▴' : '展开全部 4 种定价 / 购买钥匙 / 设置 ▾', 'dgOpt.expand=!dgOpt.expand;renderRight()')}</div>`;
+    if (dgOpt.expand) {
+      h += `<div class="toggles">
+        ${opt(['all', 'ab', 'aa', 'bb', 'ba'], dgOpt.mode, 'dgOpt.mode=this.value;renderRight()').replace('>all<', '>全部4种<').replace('>ab<', '>左买右卖<').replace('>aa<', '>左买左卖<').replace('>bb<', '>右买右卖<').replace('>ba<', '>右买左卖<')}
+        ${[['tax', '扣税(4%/18%)'], ['tea', '工匠茶'], ['noBack', '去披风'], ['noBell', '去牛铃']].map(([k, t]) => `<label><input type="checkbox" ${dgOpt[k] ? 'checked' : ''} onchange="dgOpt.${k}=this.checked;renderRight()" />${t}</label>`).join('')}
+      </div>`;
+    }
+    h += `<div class="sheet" style="margin-top:6px"><table><thead><tr><th>项目</th><th class="mid">数量</th>${keys.map(k => `<th>${dgCells[k].label}</th>`).join('')}</tr></thead><tbody>
+      ${rowM('每日总成本', '-', v => v.cost, 'cost')}
+      ${rowM('每日普通宝箱产出', (y[1] * 24 * 1.295).toFixed(1), v => v.outN, 'gain')}
+      ${rowM('每日精炼宝箱产出', (y[1] * 24 * 1.295).toFixed(1), v => v.outR, 'gain')}
+      ${dgOpt.expand ? rowM('每日通关掉落产出', (y[1] * 24 * 0.05).toFixed(2), v => v.outD, 'gain') : ''}
+      ${rowM('每车期望收益', '-', v => v.run, x => x >= 0 ? 'gain' : 'cost')}
+      ${rowM('每日期望收益', '-', v => v.daily, x => x >= 0 ? 'gain' : 'cost')}
+    </tbody></table></div>`;
+    if (dgOpt.expand) h += `<p class="sub" style="margin:6px 0 0">代币估值（最高性价比 · 实时商店演示）：Chimerical Token 左卖 2.00K / 右卖 1.50K（兑 Griffin Leather）</p>`;
+  } else if (rTab < 4) {
+    const sets = [
+      [['装备掉落', 0.58], ['材料掉落', 0.35], ['代币兑换', 0.18], ['其他收益', 0.09], ['吃喝消耗', -0.15], ['市场税费', -0.05]],
+      [['水流打击', 0.42], ['冰矛', 0.30], ['火球术', 0.20], ['普通攻击', 0.08]],
+      [['魔法', 0.52], ['智力', 0.24], ['耐力', 0.14], ['防御', 0.10]],
+      [['食物', 0.06], ['饮料', 0.09]],
+    ];
+    const parts = sets[rTab];
+    const colors = ['#2d6ce0', '#12a38a', '#7c65d6', '#e6a23c'];
+    const baseVal = [y[0], y[3], y[2], y[0]][rTab];
+    const unit = ['M', '', 'K', 'M'][rTab];
+    h += parts.map(([a, v], i) => `<div class="item"><span>${a}</span><div class="bar"><i style="background:${v < 0 ? '#e06b6b' : colors[i % colors.length]};width:${Math.abs(v / parts[0][1]) * 100}%"></i></div><b>${(v * baseVal).toFixed(2)}${unit}</b></div>`).join('');
+  } else {
+    h += `<div class="sheet"><table><thead><tr><th>队员</th><th>DPS</th><th>经验 / 时</th><th>死亡 / 时</th><th>日收益</th></tr></thead><tbody>${ps.map((x, i) => `<tr><td>${x.name}</td><td>${last.data[i][3].toFixed(1)}</td><td>${last.data[i][2].toFixed(1)}K</td><td>${last.data[i][4].toFixed(2)}</td><td class="gain">+${last.data[i][0].toFixed(2)}M</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  $('results').innerHTML = h;
+}
+
+function renderJigsPage() {
+  const x = players[p];
+  const colDefs = [['timeToBuy', '购买耗时'], ['repay', '回本时间'], ['dps', 'DPS 变化'], ['profit', '日收益变化'], ['exp', '经验变化'], ['eph', 'EPH 变化'], ['dph', 'DPH 变化'], ['goldPerDph', '每0.01% DPH']];
+  $('subView').innerHTML = `<div class="subpage">
+    <section class="card">
+      <div class="sub-head"><h2>JIGS 投资分析</h2><span class="badge-pill">统一子页面</span></div>
+      <div class="row">
+        ${btn('手动捕获数据', "jigs.captured=true;renderSub()", 'primary')}
+        <label class="sub" style="display:inline-flex;align-items:center;gap:3px"><input type="checkbox" ${jigs.dungeon ? 'checked' : ''} onchange="jigs.dungeon=this.checked;renderSub()" /> 地牢</label>
+        <label class="sub" style="display:inline-flex;align-items:center;gap:3px"><input type="checkbox" ${jigs.lab ? 'checked' : ''} onchange="jigs.lab=this.checked;renderSub()" /> 迷宫</label>
+        ${btn('更新基准', "renderSub()", 'danger')}
+      </div>
+      <div class="sub-section" style="margin-top:8px">
+        <h4>基准数据 (Baseline) <span class="badge-pill ok">${jigs.captured ? '已捕获' : '未捕获'}</span></h4>
+        <div class="jigs-base">
+          <div><span>DPS</span><b>${last.data[p][3].toFixed(1)}</b></div>
+          <div><span>Profit/Day</span><b>${last.data[p][0].toFixed(1)}M</b></div>
+          <div><span>Exp/Hour</span><b>${last.data[p][2].toFixed(1)}K</b></div>
+          <div><span>EPH</span><b>${last.data[p][1].toFixed(1)}</b></div>
+          <div><span>DPH</span><b>${last.data[p][4].toFixed(2)}</b></div>
+        </div>
+      </div>
+      <div class="jigs-actions">
+        ${btn('运行队列<br>(Run Queue)', "jigs.results.unshift({name:slots[jigs.targetSlot]+' +'+x.eq[jigs.targetSlot]+' → +'+(x.eq[jigs.targetSlot]+1),cost:jigs.costM,tBuy:'1.8d',repay:'22.5d',dps:'+19.6 (+3.1%)',profit:'+11.2M (+9.1%)',exp:'+13.5K (+2.0%)',eph:'+2.7 (+1.3%)',dph:'-0.01 (-15%)',goldDph:'18.4M'});renderSub()", 'success')}
+        ${btn('加入队列', "jigs.queue.push({slot:slots[jigs.targetSlot],item:x.items[jigs.targetSlot],from:x.eq[jigs.targetSlot],to:x.eq[jigs.targetSlot]+1,cost:jigs.costM});renderSub()", 'purple')}
+        ${btn('重置输入', "jigs.queue=[];renderSub()", 'warn-btn')}
+      </div>
+      <div class="sub-section">
+        <h4>模拟设置 (Simulation Settings)</h4>
+        ${line('目标角色', opt(names, names[p], 'p=this.selectedIndex;renderAll()'))}
+        ${line('升级部位', opt(slots, slots[jigs.targetSlot], 'jigs.targetSlot=this.selectedIndex;renderSub()'))}
+        ${line('成本 (M)', num(jigs.costM, 'jigs.costM', 99999))}
+        ${line('地图 / 难度', `${opt(['巨龙星球', '海盗湾', '秘法要塞'], jigs.zone, 'jigs.zone=this.value')} ${opt(['T0', 'T1', 'T2'], jigs.tier, 'jigs.tier=this.value')}`)}
+        ${line('时长 / 轮次', `${num(jigs.hours, 'jigs.hours', 720)} h · ${num(jigs.loops, 'jigs.loops', 20)} 轮`)}
+      </div>
+      <details class="sub-section"><summary style="cursor:pointer;font-weight:700;font-size:12px">Skills 技能微调</summary><div style="margin-top:6px">${['耐力', '智力', '攻击', '近战', '防御', '远程', '魔法'].map((n, i) => line(n, x.lv[i])).join('')}</div></details>
+    </section>
+
+    <div>
+      <section class="card">
+        <div class="sub-head">
+          <div class="row"><h2>Results 对比结果</h2><span class="badge-pill">${jigs.results.length} 条</span></div>
+          <div class="row">${btn('Wrap', 'jigs.wrap=!jigs.wrap;renderSub()')}${btn('导出 CSV', '')}${btn('清空结果', 'jigs.results=[];renderSub()', 'danger')}</div>
+        </div>
+        <div class="jigs-cols">
+          <span>显示列：</span>
+          ${colDefs.map(([k, lbl]) => `<label><input type="checkbox" ${jigs.cols[k] ? 'checked' : ''} onchange="jigs.cols.${k}=this.checked;renderSub()" />${lbl}</label>`).join('')}
+        </div>
+        <div class="sheet"><table><thead><tr>
+          <th>升级项</th><th>成本</th>
+          ${colDefs.filter(([k]) => jigs.cols[k]).map(([, lbl]) => `<th>${lbl}</th>`).join('')}
+        </tr></thead><tbody>
+          ${jigs.results.map(r => `<tr>
+            <td>${r.name}</td><td>${r.cost}M</td>
+            ${jigs.cols.timeToBuy ? `<td>${r.tBuy}</td>` : ''}${jigs.cols.repay ? `<td>${r.repay}</td>` : ''}
+            ${jigs.cols.dps ? `<td class="gain">${r.dps}</td>` : ''}${jigs.cols.profit ? `<td class="gain">${r.profit}</td>` : ''}
+            ${jigs.cols.exp ? `<td>${r.exp}</td>` : ''}${jigs.cols.eph ? `<td>${r.eph}</td>` : ''}
+            ${jigs.cols.dph ? `<td>${r.dph}</td>` : ''}${jigs.cols.goldPerDph ? `<td>${r.goldDph}</td>` : ''}
+          </tr>`).join('') || '<tr><td colspan="10" class="mid sub">暂无结果，请点击「运行队列」</td></tr>'}
+        </tbody></table></div>
+      </section>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
+        <section class="card">
+          <div class="sub-head"><h2>Simulation Queue 队列 (${jigs.queue.length})</h2>${btn('清空', 'jigs.queue=[];renderSub()')}</div>
+          <div class="sheet"><table><thead><tr><th>部位</th><th>装备</th><th>强化</th><th>成本</th></tr></thead><tbody>
+            ${jigs.queue.map(q => `<tr><td>${q.slot}</td><td>${q.item}</td><td class="mid">+${q.from} → +${q.to}</td><td>${q.cost}M</td></tr>`).join('') || '<tr><td colspan="4" class="mid sub">队列为空</td></tr>'}
+          </tbody></table></div>
+        </section>
+        <section class="card">
+          <div class="sub-head">
+            <h2>JIGS Stats 统计</h2>
+            <label class="sub" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" ${jigs.winsorize ? 'checked' : ''} onchange="jigs.winsorize=this.checked;renderSub()" /> Winsorize</label>
+          </div>
+          <div class="stat-chart">
+            ${(jigs.results.length ? jigs.results.slice(0, 4) : [{ name: '暂无数据', cost: 1 }]).map((r, i) => `<div class="stat-col"><b class="gain">${r.profit || '-'}</b><i style="height:${Math.max(18, 72 - i * 16)}px"></i><span class="sub">${r.name.split(' ')[0]}</span></div>`).join('')}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderTriggerPage() {
+  const x = players[p];
+  $('subView').innerHTML = `<div class="subpage">
+    <section class="card">
+      <div class="sub-head"><h2>Trigger 优化</h2><span class="badge-pill">hybrid_v3.1</span></div>
+      <div class="sub-section">
+        <h4>优化目标与求解引擎 <span class="sub">${cfg.map}</span></h4>
+        ${line('战斗模式', opt(['挂机（纯收益）', '地牢（通关率）'], trig.mode, 'trig.mode=this.value;renderSub()'))}
+        ${line('时间预算', opt(['1.5m', '3.0m', '6.0m', '10.0m'], trig.budget, 'trig.budget=this.value;renderSub()'))}
+        ${line('求解策略', opt(['hybrid_v3.1 (自适应)', 'JADE 动态种子'], trig.engine, 'trig.engine=this.value;renderSub()'))}
+      </div>
+      <div class="sub-section">
+        <h4>独立终局测试</h4>
+        ${line('每种子小时数', num(trig.hours, 'trig.hours', 720))}
+        ${line('终局种子数', num(trig.seeds, 'trig.seeds', 32))}
+        ${line('随机种子', `<input value="${trig.seed}" placeholder="留空自动生成" onchange="trig.seed=this.value" />`)}
+        <div class="sub" style="margin-top:6px;line-height:1.4">测试量越大越容易分辨微小收益；时间预算包含搜索与验证。</div>
+      </div>
+      <details class="sub-section">
+        <summary style="cursor:pointer;font-weight:700;font-size:12px">实验选项（默认关闭）</summary>
+        <div style="margin-top:6px;font-size:11.5px;display:flex;flex-direction:column;gap:4px">
+          <label><input type="checkbox" ${trig.sparse ? 'checked' : ''} onchange="trig.sparse=this.checked" /> 启用稀疏父代刷新 (legacy)</label>
+          <label><input type="checkbox" ${trig.multiscale ? 'checked' : ''} onchange="trig.multiscale=this.checked" /> 启用多尺度联合提议 (legacy_de)</label>
+          <label><input type="checkbox" ${trig.earlyMix ? 'checked' : ''} onchange="trig.earlyMix=this.checked" /> 早期混合策略 (early_rand_mix)</label>
+          <label><input type="checkbox" ${trig.pbest ? 'checked' : ''} onchange="trig.pbest=this.checked" /> 多精英引导 (pbest_de)</label>
+        </div>
+      </details>
+      <div class="sub-section">
+        <h4>参与优化技能（已选 ${trig.selected.length}/3） ${btn('捕获阵容', "trig.logs.push('[SYNC] 已刷新当前 5 人阵容快照');renderSub()")}</h4>
+        ${skills.map((s, i) => `<label class="line" style="cursor:pointer"><span>${s}</span><input type="checkbox" ${trig.selected.includes(i) ? 'checked' : ''} onchange="let k=trig.selected.indexOf(${i});if(k>=0)trig.selected.splice(k,1);else if(trig.selected.length<3)trig.selected.push(${i});renderSub()" /></label>`).join('')}
+      </div>
+      ${btn(trig.status === '运行中' ? '停止搜索' : '开始演示优化', "trig.status='运行中';trig.logs.push('[START] 启动 hybrid_v3.1 搜索（4 线程，独立终局验证）...');renderSub();setTimeout(()=>{trig.status='已完成';trig.logs.push('[DONE] 终局验证通过：EPH +1.78，LCB +0.36，DPH 0.00');renderSub()},500)", 'primary')}
+    </section>
+
+    <div>
+      <section class="card">
+        <div class="sub-head"><h2>实时监控与进度看板</h2><span class="badge-pill ok">${trig.status}</span></div>
+        <div class="trig-kpi">
+          <div><small>当前最优指标 (EPH)</small><b>${trig.status === '已完成' ? '204.18' : '—'}</b></div>
+          <div><small>DPH (时均死亡)</small><b class="ok">${trig.status === '已完成' ? '0.00' : '—'}</b></div>
+          <div><small>评估轮次</small><b>${trig.status === '已完成' ? '64 / 64' : '0 / 0'}</b></div>
+          <div><small>配对下界 (LCB)</small><b class="gain">${trig.status === '已完成' ? '+0.36' : '—'}</b></div>
+        </div>
+        <div class="sheet"><table><thead><tr><th>技能</th><th class="mid">当前阈值</th><th class="mid">建议阈值</th><th class="mid">变化</th></tr></thead><tbody>
+          ${trig.selected.map(i => `<tr><td>${skills[i]}</td><td class="mid">${x.tr[i]}</td><td class="mid">${trig.status === '已完成' ? x.tr[i] - 15 : '—'}</td><td class="mid ${trig.status === '已完成' ? 'gain' : ''}">${trig.status === '已完成' ? '-15%' : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="mid sub">请至少勾选 1 个技能</td></tr>'}
+        </tbody></table></div>
+        <div class="row" style="margin-top:10px">${btn('应用建议阈值到当前角色', "trig.logs.push('[APPLY] 已写入演示配置');renderSub()", 'success')}${btn('返回模拟首页', "route='home';renderAll()")}</div>
+      </section>
+      <section class="card" style="margin-top:10px">
+        <div class="sub-head"><h2>优化日志终端</h2><span class="sub">READY</span></div>
+        <div class="term">${trig.logs.map(l => `<div>${l}</div>`).join('')}</div>
+      </section>
+    </div>
+  </div>`;
+}
+
+function renderRunesPage() {
+  const x = players[p];
+  $('subView').innerHTML = `<div class="subpage">
+    <section class="card">
+      <div class="sub-head"><h2>符石模拟</h2><span class="badge-pill">统一子页面</span></div>
+      <div class="sub-section">
+        <h4>配置参数</h4>
+        ${line('目标角色', opt(names, names[p], 'p=this.selectedIndex;renderAll()'))}
+        ${line('腰带等级', opt(['无腰带', '一级腰带', '二级腰带', '三级腰带'], ['无腰带', '一级腰带', '二级腰带', '三级腰带'][x.belt], 'players[p].belt=this.selectedIndex;renderSub()'))}
+        ${line('扫描模式', opt(['快速扫描', '精确组合'], rune.mode, 'rune.mode=this.value'))}
+        ${line('词条等级', num(rune.grade, 'rune.grade', 5))}
+      </div>
+      <div class="sub-section">
+        <h4>候选词条</h4>
+        ${runeMods.map((m, i) => `<label class="line" style="cursor:pointer"><span>${m}</span><input type="checkbox" ${rune.pool.includes(i) ? 'checked' : ''} onchange="let k=rune.pool.indexOf(${i});if(k>=0)rune.pool.splice(k,1);else rune.pool.push(${i});renderSub()" /></label>`).join('')}
+      </div>
+      ${btn('开始测算', 'rune.done=true;renderSub()', 'primary')}
+    </section>
+    <section class="card">
+      <div class="sub-head"><h2>词条收益排行</h2><span class="badge-pill ok">${x.belt ? `已解锁 ${x.belt} 槽` : '未装备腰带'}</span></div>
+      <div class="sheet"><table><thead><tr><th>推荐词条</th><th class="mid">等级</th><th>DPS 变化</th><th>日收益变化</th><th>操作</th></tr></thead><tbody>
+        ${rune.pool.map((idx, k) => `<tr><td>${runeMods[idx]}</td><td class="mid">Lv.${rune.grade}</td><td class="gain">+${(3.8 - k * 0.6).toFixed(1)}%</td><td class="gain">+${(6.2 - k * 0.9).toFixed(2)}M</td><td>${btn('应用', "route='home';renderAll()", 'primary')}</td></tr>`).join('')}
+      </tbody></table></div>
+    </section>
+  </div>`;
+}
+
+function renderSub() {
+  if (route === 'jigs') renderJigsPage();
+  else if (route === 'trigger') renderTriggerPage();
+  else if (route === 'runes') renderRunesPage();
+}
+
+function renderAll() {
+  renderHeader();
+  const isHome = route === 'home';
+  $('homeView').hidden = !isHome;
+  $('subView').hidden = isHome;
+  if (isHome) {
+    $('teamBar').innerHTML = players.map((x, i) => btn(`${x.name} <em>${scores[i]}</em>${x.active ? '' : ' · 休'}`, `p=${i};renderAll()`, p === i ? 'on' : '')).join('');
+    renderLeft();
+    renderRight();
+  } else {
+    renderSub();
+  }
+}
+
+last = snapshot();
+records.push(last);
+renderAll();
+</script>
+</body>
+</html>

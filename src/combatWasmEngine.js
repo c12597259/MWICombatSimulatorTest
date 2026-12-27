@@ -2,9 +2,9 @@ import init, { PrototypeEngine, module_info } from '../.wasm-build/pkg/combat_wa
 import wasmUrl from '../.wasm-build/pkg/combat_wasm_bg.wasm';
 import dataUrl from '../.wasm-build/data/combat-data.json?asset';
 import testDataUrl from '../.wasm-build/data/test-combat-data.json?asset';
-import manifest from '../.wasm-build/manifest.json';
+import manifestJson from '../.wasm-build/manifest.json';
 
-export { manifest };
+export const manifest = manifestJson;
 const sha256 = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
     value => value.toString(16).padStart(2, '0')).join('');
 

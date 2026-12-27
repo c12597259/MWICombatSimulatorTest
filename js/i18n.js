@@ -12201,6 +12201,23 @@ document.addEventListener('DOMContentLoaded', function () {
         switcherContainer.style.display = 'flex';
         switcherContainer.style.gap = '4px';
 
+        const settingsButton = document.createElement('button');
+        settingsButton.id = 'buttonTopSettings';
+        settingsButton.type = 'button';
+        settingsButton.className = 'btn btn-sm btn-outline-secondary';
+        const updateSettingsButton = function () {
+            const isZh = String(i18next.language || 'zh').startsWith('zh');
+            settingsButton.textContent = isZh ? '⚙ 设置' : '⚙ Settings';
+            settingsButton.title = isZh ? '设置、更新日志与关于' : 'Settings, Changelog & About';
+        };
+        settingsButton.onclick = function () {
+            const modalEl = document.getElementById('simSettingsModal');
+            if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+                window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            }
+        };
+        updateSettingsButton();
+
         const darkModeButton = document.createElement('button');
         darkModeButton.type = 'button';
         const updateDarkModeButton = function () {
@@ -12225,6 +12242,7 @@ document.addEventListener('DOMContentLoaded', function () {
             i18next.changeLanguage('en').then(function () {
                 updateContent();
                 updateDarkModeButton();
+                updateSettingsButton();
             });
             enButton.className = 'btn btn-sm btn-primary';
             zhButton.className = 'btn btn-sm btn-outline-primary';
@@ -12237,6 +12255,7 @@ document.addEventListener('DOMContentLoaded', function () {
             i18next.changeLanguage('zh').then(function () {
                 updateContent();
                 updateDarkModeButton();
+                updateSettingsButton();
             });
             zhButton.className = 'btn btn-sm btn-primary';
             enButton.className = 'btn btn-sm btn-outline-primary';
@@ -12248,6 +12267,7 @@ document.addEventListener('DOMContentLoaded', function () {
             testServerButton.hidden = true;
             testServerButton.classList.add('d-none');
         }
+        switcherContainer.appendChild(settingsButton);
         switcherContainer.appendChild(darkModeButton);
         switcherContainer.appendChild(enButton);
         switcherContainer.appendChild(zhButton);

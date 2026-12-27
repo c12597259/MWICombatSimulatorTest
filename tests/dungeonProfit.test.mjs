@@ -28,6 +28,14 @@ const {
 const { getRecommendedWorkerCount } = await import("../src/simulationWorkerPool.js");
 const { runTriggerSearch } = await import("../src/triggerSearchCore.js");
 const { computeDungeonProfitView, computePlayerOverviewMetrics } = await import("../src/profitDisplay.js");
+const {
+    DEFAULT_SIM_SETTINGS,
+    buildIssueUrl,
+    compareVersions,
+    loadSimSettings,
+    resetSimSettings,
+    saveSimSettings,
+} = await import("../src/simSettings.js");
 
 test("dungeonProfit: clears, chest formula, direct reward scaling, and artisan+guzzling crafting", () => {
     const market = {
@@ -410,6 +418,64 @@ test("profitDisplay: computePlayerOverviewMetrics returns EPH, XP/h, DPS, deaths
     assert.equal(dungeon.wipes, 2);
     assert.equal(dungeon.ranOutOfMana, false);
     assert.equal(dungeon.outOfManaRatio, 0);
+});
+
+test("simSettings: defaults enable artisan tea, exclude back & cowbell; round-trips storage and builds issue URLs", () => {
+    assert.equal(DEFAULT_SIM_SETTINGS.dungeon.applyMarketTax, true);
+    assert.equal(DEFAULT_SIM_SETTINGS.dungeon.useArtisanTea, true);
+    assert.equal(DEFAULT_SIM_SETTINGS.dungeon.excludeBackEquipmentValue, true);
+    assert.equal(DEFAULT_SIM_SETTINGS.dungeon.excludeCowbellValue, true);
+    assert.equal(DEFAULT_SIM_SETTINGS.dungeon.expanded, false);
+
+    const store = new Map();
+    const storage = {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+    };
+    const saved = saveSimSettings(
+        { dungeon: { useArtisanTea: false, priceMode: "invalid", keySource: "market", expanded: true } },
+        storage
+    );
+    assert.equal(saved.dungeon.useArtisanTea, false);
+    assert.equal(saved.dungeon.priceMode, "all");
+    assert.equal(saved.dungeon.keySource, "market");
+    assert.equal(saved.dungeon.expanded, true);
+    assert.equal(loadSimSettings(storage).dungeon.keySource, "market");
+
+    const reset = resetSimSettings(storage);
+    assert.equal(reset.dungeon.useArtisanTea, true);
+    assert.equal(reset.dungeon.excludeBackEquipmentValue, true);
+    assert.equal(reset.dungeon.excludeCowbellValue, true);
+
+    assert.equal(compareVersions("2.1.1", "2.1.2"), -1);
+    assert.equal(compareVersions("2.1.2", "2.1.2"), 0);
+    assert.equal(compareVersions("2.2.0", "2.1.9"), 1);
+
+    const bugUrl = buildIssueUrl({ kind: "bug", bridgeVersion: "2.1.2", pageUrl: "https://prprmoka.github.io/MWISimLab/" });
+    assert.ok(bugUrl.startsWith("https://github.com/prprmoka/MWISimLab/issues/new?"));
+    assert.ok(bugUrl.includes("labels=bug"));
+    assert.ok(bugUrl.includes("2.1.2"));
+
+    // computeDungeonProfitView inherits new defaults when not overridden.
+    const defaultView = computeDungeonProfitView(
+        {
+            isDungeon: true,
+            zoneName: "/actions/combat/sinister_circus",
+            difficultyTier: 0,
+            numberOfPlayers: 5,
+            simulatedTime: 24 * 3600e9,
+            dungeonsCompleted: 24,
+            combatDropQuantity: { player1: 0.295 },
+            consumablesUsed: { player1: {} },
+        },
+        "player1",
+        { marketData: { "/items/mirror_of_protection": { "0": { a: 10_000_000, b: 9_000_000 } } } }
+    );
+    assert.equal(defaultView.calc.excludeBackEquipmentValue, true);
+    assert.equal(defaultView.calc.excludeCowbellValue, true);
+    assert.ok(defaultView.calc.artisan > 0);
+    assert.ok(defaultView.calc.materialMultiplier < 1);
 });
 
 test("dungeonProfit: token fixed-point valuation works when shopItems provided", () => {

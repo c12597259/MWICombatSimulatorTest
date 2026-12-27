@@ -31,6 +31,12 @@ module.exports = (env, argv = {}) => ({
     open: true,
     hot: false,
     liveReload: true,
+    client: {
+      overlay: {
+        errors: true,
+        warnings: false,
+      },
+    },
     setupMiddlewares: (middlewares, devServerInstance) => {
       const { attachNativeRoute } = require("./scripts/native-bridge.cjs");
       attachNativeRoute(devServerInstance.app, { root: __dirname });

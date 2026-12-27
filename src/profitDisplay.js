@@ -8,22 +8,46 @@ import {
     resolveItemPrice,
     setManualPriceOverride,
 } from "./marketPrices.js";
+import { DEFAULT_SIM_SETTINGS, loadSimSettings, normalizeSimSettings } from "./simSettings.js";
 
 const ONE_HOUR = 3600 * 1e9;
 const KEY_SOURCE_LABELS = {
     materials: "制作钥匙",
     market: "购买钥匙",
 };
+const initialDungeonDefaults = loadSimSettings().dungeon || DEFAULT_SIM_SETTINGS.dungeon;
 const dungeonPanelState = {
-    expanded: false, // default shows compact 制作钥匙 左买右卖 & 右买左卖
-    priceMode: "all", // "all" | "ask_bid" | "ask_ask" | "bid_bid" | "bid_ask"
-    keySource: "all", // "all" | "materials" | "market"
-    applyMarketTax: true,
-    useArtisanTea: false,
-    excludeBackEquipmentValue: false,
-    excludeCowbellValue: false,
+    expanded: Boolean(initialDungeonDefaults.expanded),
+    priceMode: initialDungeonDefaults.priceMode,
+    keySource: initialDungeonDefaults.keySource,
+    applyMarketTax: Boolean(initialDungeonDefaults.applyMarketTax),
+    useArtisanTea: Boolean(initialDungeonDefaults.useArtisanTea),
+    excludeBackEquipmentValue: Boolean(initialDungeonDefaults.excludeBackEquipmentValue),
+    excludeCowbellValue: Boolean(initialDungeonDefaults.excludeCowbellValue),
     pouchOverrides: new Map(), // playerKey -> { enabled: boolean, level: number }
 };
+
+export function applyDungeonDefaultSettings(dungeonSettings) {
+    const normalized = normalizeSimSettings({ dungeon: dungeonSettings }).dungeon;
+    dungeonPanelState.expanded = normalized.expanded;
+    dungeonPanelState.priceMode = normalized.priceMode;
+    dungeonPanelState.keySource = normalized.keySource;
+    dungeonPanelState.applyMarketTax = normalized.applyMarketTax;
+    dungeonPanelState.useArtisanTea = normalized.useArtisanTea;
+    dungeonPanelState.excludeBackEquipmentValue = normalized.excludeBackEquipmentValue;
+    dungeonPanelState.excludeCowbellValue = normalized.excludeCowbellValue;
+    return { ...dungeonPanelState };
+}
+
+const XP_SKILL_ORDER = [
+    ["stamina", "耐力"],
+    ["intelligence", "智力"],
+    ["attack", "攻击"],
+    ["melee", "近战"],
+    ["defense", "防御"],
+    ["ranged", "远程"],
+    ["magic", "魔法"],
+];
 
 export function computePlayerOverviewMetrics(simResult, playerToDisplay) {
     if (!simResult || !playerToDisplay) return null;
@@ -49,6 +73,11 @@ export function computePlayerOverviewMetrics(simResult, playerToDisplay) {
     const xpMap = simResult.experienceGained?.[playerToDisplay] || {};
     const totalXp = Object.values(xpMap).reduce((acc, v) => acc + (Number(v) || 0), 0);
     const xpPerHour = hoursSimulated > 0 ? totalXp / hoursSimulated : 0;
+    const xpBySkill = hoursSimulated > 0
+        ? XP_SKILL_ORDER
+            .map(([key, label]) => ({ key, label, perHour: (Number(xpMap[key]) || 0) / hoursSimulated }))
+            .filter((entry) => entry.perHour > 0)
+        : [];
 
     let totalDamage = 0;
     const playerAttacks = simResult.attacks?.[playerToDisplay];
@@ -93,6 +122,7 @@ export function computePlayerOverviewMetrics(simResult, playerToDisplay) {
         avgClearMinutes,
         wipes,
         xpPerHour,
+        xpBySkill,
         dps,
         deaths,
         deathsPerHour,
@@ -362,7 +392,7 @@ function renderSimulationOverview(simResult, playerToDisplay, summary, dungeonVi
     const profitGrid = document.createElement("div");
     profitGrid.className = "sim-profit-grid";
 
-    const buildProfitBox = (label, value, subText, { isDungeon = false, title = "" } = {}) => {
+    const buildProfitBox = (label, value, subText, { isDungeon = false, title = "", altText = "" } = {}) => {
         const box = document.createElement("div");
         box.className = "sim-profit-box";
         const lbl = document.createElement("div");
@@ -377,47 +407,16 @@ function renderSimulationOverview(simResult, playerToDisplay, summary, dungeonVi
         sub.className = "sim-profit-sub";
         sub.textContent = subText;
         box.append(lbl, big, sub);
+        if (altText) {
+            const alt = document.createElement("div");
+            alt.className = "sim-profit-alt";
+            alt.innerHTML = altText;
+            box.appendChild(alt);
+        }
         return box;
     };
 
-    if (metrics.isDungeon && dungeonView?.calc) {
-        const calc = dungeonView.calc;
-        const cons = calc.matrix.materials.ask_bid;
-        const opt = calc.matrix.materials.bid_ask;
-        profitGrid.appendChild(
-            buildProfitBox(
-                `制作钥匙 · 左买右卖 日利 (24h)`,
-                cons.dailyProfit,
-                `每车 ${formatSmart(cons.profitPerRun).text} · 总成本 ${formatSmart(cons.totalCost).text}${perDayLabel}`,
-                { isDungeon: true }
-            )
-        );
-        profitGrid.appendChild(
-            buildProfitBox(
-                `制作钥匙 · 右买左卖 日利 (24h)`,
-                opt.dailyProfit,
-                `每车 ${formatSmart(opt.profitPerRun).text} · 总成本 ${formatSmart(opt.totalCost).text}${perDayLabel}`,
-                { isDungeon: true }
-            )
-        );
-    } else {
-        const profitVal = Number(summary?.dailyNoRngAfterTaxProfit) || 0;
-        const preTaxVal = Number(summary?.dailyNoRngProfit) || 0;
-        const expVal = Number(summary?.dailyExpenses) || 0;
-        profitGrid.appendChild(
-            buildProfitBox(
-                `税后期望日利 (24h)`,
-                profitVal,
-                `税前 ${formatSmart(preTaxVal).text} · 吃喝 ${formatSmart(expVal).text}${perDayLabel} · 已模拟 ${metrics.hoursSimulated.toFixed(1)}h`
-            )
-        );
-    }
-    hero.appendChild(profitGrid);
-
-    // Row 2: Player-first KPI grid
-    const kpiGrid = document.createElement("div");
-    kpiGrid.className = "sim-kpi-grid";
-    const addKpi = (label, valueText, { cls = "", title = "" } = {}) => {
+    const buildKpiCard = (label, valueText, { cls = "", title = "" } = {}) => {
         const card = document.createElement("div");
         card.className = "sim-kpi-card";
         const lbl = document.createElement("div");
@@ -428,24 +427,90 @@ function renderSimulationOverview(simResult, playerToDisplay, summary, dungeonVi
         val.textContent = valueText;
         if (title) val.title = title;
         card.append(lbl, val);
-        kpiGrid.appendChild(card);
+        return card;
+    };
+
+    if (metrics.isDungeon && dungeonView?.calc) {
+        const calc = dungeonView.calc;
+        const cons = calc.matrix.materials.ask_bid;
+        const opt = calc.matrix.materials.bid_ask;
+        profitGrid.appendChild(
+            buildProfitBox(
+                `制作钥匙 · 左买右卖 日利`,
+                cons.dailyProfit,
+                `每车 ${formatSmart(cons.profitPerRun).text} · 总成本 ${formatSmart(cons.totalCost).text}${perDayLabel}`,
+                { isDungeon: true }
+            )
+        );
+        profitGrid.appendChild(
+            buildProfitBox(
+                `制作钥匙 · 右买左卖 日利`,
+                opt.dailyProfit,
+                `每车 ${formatSmart(opt.profitPerRun).text} · 总成本 ${formatSmart(opt.totalCost).text}${perDayLabel}`,
+                { isDungeon: true }
+            )
+        );
+        profitGrid.classList.add("has-two");
+    } else if (!metrics.isDungeon) {
+        const profitVal = Number(summary?.dailyNoRngAfterTaxProfit) || 0;
+        const preTaxVal = Number(summary?.dailyNoRngProfit) || 0;
+        const expVal = Number(summary?.dailyExpenses) || 0;
+        profitGrid.appendChild(
+            buildProfitBox(
+                `税后日利`,
+                profitVal,
+                `税前 ${formatSmart(preTaxVal).text} · 吃喝 ${formatSmart(expVal).text}${perDayLabel} · 已模拟 ${metrics.hoursSimulated.toFixed(1)}h`
+            )
+        );
+    }
+    if (metrics.isDungeon) {
+        // Dungeon-only stats sit next to the profit hero.
+        const side = document.createElement("div");
+        side.className = "sim-dungeon-side";
+        side.appendChild(buildKpiCard("平均完成时间", metrics.avgClearMinutes > 0 ? `${metrics.avgClearMinutes.toFixed(1)} 分/车` : "-"));
+        side.appendChild(buildKpiCard("团灭次数", `${metrics.wipes} 次`, { cls: metrics.wipes > 0 ? "text-danger" : "text-success" }));
+        profitGrid.appendChild(side);
+        if (profitGrid.children.length > 1) profitGrid.classList.add("has-side");
+    }
+    hero.appendChild(profitGrid);
+
+    // Row 2: Player-first KPI grid (always 5 cards)
+    const kpiGrid = document.createElement("div");
+    kpiGrid.className = "sim-kpi-grid";
+    const addKpi = (label, valueText, opts = {}) => {
+        kpiGrid.appendChild(buildKpiCard(label, valueText, opts));
     };
 
     if (metrics.isDungeon) {
-        addKpi("平均完成时间", metrics.avgClearMinutes > 0 ? `${metrics.avgClearMinutes.toFixed(1)} 分/车` : "-");
-        addKpi(
-            "团灭次数",
-            `${metrics.wipes} 次`,
-            { cls: metrics.wipes > 0 ? "text-danger" : "text-success" }
-        );
         addKpi("EPH（轮/时）", `${metrics.eph.toFixed(2)}`, { title: `约 ${(metrics.eph * 24).toFixed(1)} 轮/日` });
     } else {
         addKpi("EPH", `${metrics.eph.toFixed(1)} /h`);
     }
-    addKpi("总经验 / 时", formatSmart(metrics.xpPerHour).text, { title: formatSmart(metrics.xpPerHour).full });
+    {
+        // Experience per skill (e.g. defense charm → 防御 + 魔法 shown separately)
+        const card = buildKpiCard("经验 / 时", "");
+        const valEl = card.querySelector(".sim-kpi-value");
+        valEl.title = `合计 ${formatSmart(metrics.xpPerHour).full || formatSmart(metrics.xpPerHour).text}`;
+        if (!metrics.xpBySkill.length) {
+            valEl.textContent = "-";
+        } else {
+            for (const { label, perHour } of metrics.xpBySkill) {
+                const line = document.createElement("div");
+                line.className = "sim-kpi-xp-line";
+                const name = document.createElement("span");
+                name.className = "sim-kpi-xp-name";
+                name.textContent = label;
+                const num = document.createElement("span");
+                num.textContent = formatSmart(perHour).text;
+                line.append(name, num);
+                valEl.appendChild(line);
+            }
+        }
+        kpiGrid.appendChild(card);
+    }
     addKpi("DPS", formatSmart(metrics.dps).text, { title: formatSmart(metrics.dps).full });
     addKpi(
-        "死亡 / 时",
+        "平均每小时死亡",
         metrics.deathsPerHour.toFixed(2),
         { cls: metrics.deaths > 0 ? "text-danger" : "text-success", title: `共死亡 ${metrics.deaths} 次` }
     );

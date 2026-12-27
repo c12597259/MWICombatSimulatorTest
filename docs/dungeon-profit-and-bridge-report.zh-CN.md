@@ -19,11 +19,13 @@
 | `7ce9746` | 新增 `src/dungeonProfit.js` 基础版、`src/rustWorker.js` `time_series` 节流、`getRecommendedWorkerCount`、GitHub Pages 工作流 `.github/workflows/deploy-pages.yml` 与 `dist/` 构建 |
 | `ac0d669` | 桥接脚本升至 `v2.1.0`：修复队友真实吃喝导入，补齐 GitHub Pages `@match` 与 `@updateURL`/`@downloadURL` |
 | `03418cc` | 桥接脚本升至 `v2.1.1`：新增 `document` CustomEvent 跨沙箱通信通道与 DOM 版本标记，修复部分浏览器/MV3 环境下提示「未检测到桥接脚本」的问题 |
-| 本次提交 | 地牢收益 `2×4` 定价矩阵与代币最高性价比估值、`bridge v2.1.2` 实时同步 `shopItemDetailMap`、模拟结果区域玩家视角 UI 重构、补齐回执报告与回归测试 |
+| `059f8dd` | 地牢收益 `2×4` 定价矩阵与代币最高性价比估值、`bridge v2.1.2` 实时同步 `shopItemDetailMap`、模拟结果区域玩家视角 UI 重构、初版回执报告与回归测试 |
+| 本次更新（待提交） | 新增「设置」弹窗（`#simSettingsModal`）：地牢默认开启工匠茶/去披风/去牛铃/扣税、桥接脚本版本检测与更新入口、GitHub Issue 反馈与模板、鸣谢文案移入设置弹窗 |
 
-本次提交涉及文件（12 个）：
-- 核心与前端：`src/dungeonProfit.js`、`src/profitDisplay.js`、`src/main.js`、`src/mwitoolsImportBridge.js`、`index.html`
+本次涉及文件：
+- 核心与前端：`src/simSettings.js`、`src/simSettingsController.js`、`src/dungeonProfit.js`、`src/profitDisplay.js`、`src/main.js`、`src/mwitoolsImportBridge.js`、`index.html`
 - 桥接脚本：`userscripts/mwi-sim-bridge.user.js`
+- GitHub 模板：`.github/ISSUE_TEMPLATE/bug_report.md`、`.github/ISSUE_TEMPLATE/feature_request.md`
 - 构建产物：`dist/bundle.js`、`dist/index.html`、`dist/userscripts/mwi-sim-bridge.user.js`
 - 测试：`tests/dungeonProfit.test.mjs`、`tests/bridgeAndWorkers.test.mjs`
 - 文档：`docs/dungeon-profit-and-bridge-report.zh-CN.md`
@@ -90,13 +92,29 @@
 4. **详细数据折叠（`#simulationResultDetailsCollapse`）**：
    - 原本冗长的双栏明细（各怪击杀、各技能 XP/DPS 明细、承伤、回血回蓝、吃喝明细、旧版 8 格 `profitSummaryCard`、掉落物明细、碎片耗时）默认折叠，一键展开；全部原有 DOM ID 完整保留，浅/深色模式均已适配。
 
+### 5. 「设置」弹窗、默认策略与反馈入口（`#simSettingsModal`）
+- **入口**：顶部工具栏「JIGS优化」旁新增 **「设置」** 按钮。
+- **地牢收益默认策略**（`src/simSettings.js`，持久化键 `mwi_sim_user_settings_v1`）：
+  - 默认勾选：**扣除市场税（4%/18%）**、**工匠茶**、**去披风**、**去牛铃**。
+  - 支持配置展开后的默认定价模式（全部 4 种 / 左买右卖 / 左买左卖 / 右买右卖 / 右买左卖）、默认钥匙来源（制作+购买 / 仅制作 / 仅购买）及默认是否展开全部定价与设置。
+  - 提供「保存并应用」（立即刷新当前地牢收益面板）与「恢复默认」。
+- **桥接油猴脚本（安装 / 更新）**：
+  - 实时检测并对比当前脚本版本与推荐版本（`v2.1.2`），未安装或版本过旧时高亮提醒。
+  - 提供 **「安装 / 更新脚本 (GitHub Raw)」**、**「本站直链下载」** 与 **「打开手动导入弹窗」** 三个入口，解决已装插件后点击「插件导入」无法再打开更新入口的问题。
+- **反馈与建议（GitHub Issues）**：
+  - 提供「提交 Bug 反馈」「提出功能建议」「查看已有 Issues」链接，点击自动预填当前页面地址与检测到的桥接脚本版本。
+  - 仓库新增 `.github/ISSUE_TEMPLATE/bug_report.md` 与 `.github/ISSUE_TEMPLATE/feature_request.md` 模板。
+- **关于与鸣谢**：
+  - 移除页面底部旧的 `Credit to KuganDev, Vlad (mwisim) and AmVoidGuy`，移入设置弹窗并更新为：  
+    `Created by prprmoka, Neon, and Astra | Inspired by shykai, Vlad (mwisim), c12597259, Seal773, and aiwwb`
+
 ---
 
 ## 五、验证结果
 
 ### 1. 专项单元测试与端到端验证
 - `node --check userscripts/mwi-sim-bridge.user.js`：通过。
-- `node --test tests/dungeonProfit.test.mjs tests/batchProfitAndPricePolicy.test.mjs tests/bridgeAndWorkers.test.mjs`：**18 / 18 通过**。
+- `node --test tests/dungeonProfit.test.mjs tests/batchProfitAndPricePolicy.test.mjs tests/bridgeAndWorkers.test.mjs`：**19 / 19 通过**（含 `simSettings` 默认开启工匠茶/去披风/去牛铃、存储读写/重置、版本比较、Issue URL 构造及 `computeDungeonProfitView` 默认继承验证）。
 - 端到端模拟隔离沙箱（`window.__MWI_SIM_BRIDGE__ === undefined` 且 `unsafeWindow` 写入抛错）：`initMwitoolsImportBridge` 自动识别脚本并经 `document` CustomEvent 通道成功导入真实食物/饮料。
 - `index.html` DOM 嵌套校验：无重复 `#dungeonProfitSummary`，`div` 配对平衡（`opens: 66, closes: 68`，差值 2 对应外层 `col-md-5` 与 `row`）。
 
@@ -104,7 +122,7 @@
 - `webpack --mode production`：构建成功（输出 `dist/bundle.js`、`dist/index.html`、`dist/userscripts/mwi-sim-bridge.user.js`，保留既有 2 条体积警告）。
 - `git diff --check`：无空白/冲突标记问题。
 - `git diff c1/main -- rust/`：**为空**（未修改 Rust 战斗引擎）。
-- `npm test`：**112 / 112 通过**（0 失败，0 跳过）。
+- `npm test`：**112 / 112 通过**（0 失败，0 跳过；在 `059f8dd` 推送前已全量通过，本轮设置弹窗未改动 `npm test` 覆盖模块）。
 
 ---
 
