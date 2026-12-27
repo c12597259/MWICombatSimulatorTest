@@ -267,7 +267,7 @@ test("bridge v2.0 captures self, party, teammates, shrines, battle consumables a
 
     // Simulator side reads payload
     const sim = loadBridgeSandbox({ hostname: "127.0.0.1", gmStore });
-    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.1.0");
+    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.1.1");
     assert.ok(sim.dispatched.includes("mwi-sim-bridge-ready"));
     const payload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
 
@@ -352,6 +352,81 @@ test("bridge v2.1 preserves teammate combatConsumables from profile_shared when 
     const p2 = JSON.parse(payload.exportObj[2]);
     assert.deepEqual(p2.food["/action_types/combat"], [{ itemHrid: "/items/mooberry_cake" }]);
     assert.deepEqual(p2.drinks["/action_types/combat"], [{ itemHrid: "/items/lucky_coffee" }]);
+});
+
+test("bridge v2.1.1 responds over document CustomEvent channel when unsafeWindow is isolated", async () => {
+    const gmStore = new Map();
+    const docListeners = new Map();
+    const docAttrs = new Map();
+    const sharedDocument = {
+        readyState: "complete",
+        documentElement: {
+            setAttribute: (k, v) => docAttrs.set(k, String(v)),
+            getAttribute: (k) => (docAttrs.has(k) ? docAttrs.get(k) : null),
+        },
+        getElementById: (id) => (id === "buttonMwitoolsImport" || id === "inputSetGroupCombatAll" ? {} : null),
+        addEventListener: (type, fn) => {
+            if (!docListeners.has(type)) docListeners.set(type, new Set());
+            docListeners.get(type).add(fn);
+        },
+        removeEventListener: (type, fn) => {
+            docListeners.get(type)?.delete(fn);
+        },
+        dispatchEvent: (ev) => {
+            for (const fn of [...(docListeners.get(ev.type) || [])]) fn(ev);
+        },
+    };
+    const game = loadBridgeSandbox({ hostname: "www.milkywayidle.com", gmStore });
+    const gameWs = "wss://api.milkywayidle.com/ws";
+    const ev = new game.MockMessageEvent(
+        JSON.stringify({
+            type: "init_character_data",
+            character: { id: 901, name: "EventHero" },
+            characterSkills: [{ skillHrid: "/skills/magic", level: 100 }],
+            characterItems: [],
+            characterAbilities: [],
+        }),
+        gameWs
+    );
+    void ev.data;
+
+    // Load simulator-side userscript where unsafeWindow throws on write
+    const scriptSource = fs.readFileSync("userscripts/mwi-sim-bridge.user.js", "utf8");
+    const restrictedUnsafeWindow = new Proxy(
+        { CustomEvent: class CustomEvent { constructor(t, i) { this.type = t; this.detail = i?.detail; } }, dispatchEvent: () => {} },
+        { set() { throw new Error("unsafeWindow blocked"); } }
+    );
+    const sandbox = {
+        location: { hostname: "prprmoka.github.io" },
+        console, Date, Map, Set, WeakSet, Object, Array, String, Number, Boolean, JSON,
+        CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+        MessageEvent: class MessageEvent {},
+        document: sharedDocument,
+        window: { addEventListener: () => {}, dispatchEvent: () => {} },
+        unsafeWindow: restrictedUnsafeWindow,
+        GM_getValue: (k, def = null) => (gmStore.has(k) ? gmStore.get(k) : def),
+        GM_setValue: (k, v) => gmStore.set(k, v),
+        setTimeout, clearTimeout,
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInContext(scriptSource, vm.createContext(sandbox));
+
+    assert.equal(sharedDocument.documentElement.getAttribute("data-mwi-sim-bridge-version"), "2.1.1");
+
+    const response = await new Promise((resolve) => {
+        const handler = (e) => {
+            sharedDocument.removeEventListener("mwi-sim-bridge-response", handler);
+            resolve(JSON.parse(e.detail));
+        };
+        sharedDocument.addEventListener("mwi-sim-bridge-response", handler);
+        sharedDocument.dispatchEvent({
+            type: "mwi-sim-bridge-request",
+            detail: JSON.stringify({ requestId: "req-1" }),
+        });
+    });
+    assert.equal(response.requestId, "req-1");
+    assert.equal(response.error, undefined);
+    assert.equal(response.payload.playerIDs[0], "EventHero");
 });
 
 test("simulationWorkerPool manual worker helpers clamp properly and default to min(4, max)", () => {

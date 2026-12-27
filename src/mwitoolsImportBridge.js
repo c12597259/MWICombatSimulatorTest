@@ -138,8 +138,64 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
     const btnBridgePull = document.getElementById("buttonMwitoolsBridgePull");
     const modalEl = document.getElementById("mwitoolsImportModal");
 
+    const BRIDGE_EVENTS = {
+        READY: "mwi-sim-bridge-ready",
+        REQUEST: "mwi-sim-bridge-request",
+        RESPONSE: "mwi-sim-bridge-response",
+    };
+    let bridgeRequestSeq = 0;
+
+    const hasGlobalBridge = () =>
+        Boolean(window.__MWI_SIM_BRIDGE__ && typeof window.__MWI_SIM_BRIDGE__.getPayload === "function");
+    const hasDomBridgeMarker = () =>
+        Boolean(document.documentElement?.getAttribute?.("data-mwi-sim-bridge-version"));
+    const hasAnyBridge = () => hasGlobalBridge() || hasDomBridgeMarker();
+
+    const requestBridgePayloadViaEvent = (timeoutMs = 1500) =>
+        new Promise((resolve, reject) => {
+            const requestId = `mwi-bridge-${Date.now()}-${++bridgeRequestSeq}`;
+            let settled = false;
+            let timerId = null;
+
+            const cleanup = () => {
+                if (timerId !== null) clearTimeout(timerId);
+                document.removeEventListener(BRIDGE_EVENTS.RESPONSE, onResponse);
+            };
+
+            const onResponse = (event) => {
+                let parsed;
+                try {
+                    parsed = typeof event?.detail === "string" ? JSON.parse(event.detail) : event?.detail;
+                } catch {
+                    return;
+                }
+                if (!parsed || String(parsed.requestId || "") !== requestId) return;
+                settled = true;
+                cleanup();
+                if (parsed.error) {
+                    reject(new Error(String(parsed.error)));
+                } else {
+                    resolve({ responded: true, raw: parsed.payload ?? null });
+                }
+            };
+
+            document.addEventListener(BRIDGE_EVENTS.RESPONSE, onResponse);
+            timerId = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve({ responded: false, raw: null });
+            }, timeoutMs);
+
+            document.dispatchEvent(
+                new CustomEvent(BRIDGE_EVENTS.REQUEST, {
+                    detail: JSON.stringify({ requestId }),
+                })
+            );
+        });
+
     const updateStatus = () => {
-        const hasBridge = Boolean(window.__MWI_SIM_BRIDGE__ && typeof window.__MWI_SIM_BRIDGE__.getPayload === "function");
+        const hasBridge = hasAnyBridge();
         if (statusEl) {
             statusEl.textContent = hasBridge
                 ? "已检测到桥接脚本，可一键读取游戏实时数据。"
@@ -151,15 +207,29 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
         }
     };
 
-    const pullFromBridge = async () => {
-        const bridge = window.__MWI_SIM_BRIDGE__;
-        if (!bridge || typeof bridge.getPayload !== "function") {
+    const readBridgePayload = async ({ allowEventProbe = false } = {}) => {
+        if (hasGlobalBridge()) {
+            try {
+                const raw = await window.__MWI_SIM_BRIDGE__.getPayload();
+                return { responded: true, raw: raw ?? null };
+            } catch {
+                // Fall back to document CustomEvent channel when unsafeWindow access is blocked.
+            }
+        }
+        if (hasDomBridgeMarker() || allowEventProbe) {
+            return requestBridgePayloadViaEvent(allowEventProbe && !hasDomBridgeMarker() ? 400 : 1500);
+        }
+        return { responded: false, raw: null };
+    };
+
+    const pullFromBridge = async ({ allowEventProbe = false } = {}) => {
+        const { responded, raw } = await readBridgePayload({ allowEventProbe });
+        if (!responded) {
             return false;
         }
-        const raw = await bridge.getPayload();
         if (!raw) {
             showToast?.("桥接脚本暂未捕获到游戏数据，请先在游戏页面刷新。", "warning");
-            return false;
+            return true;
         }
         const text = typeof raw === "string" ? raw : JSON.stringify(raw);
         const payload = applyImportPayloadThroughDom(text, { onAfterImport });
@@ -180,17 +250,16 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
         return true;
     };
 
-    window.addEventListener("mwi-sim-bridge-ready", updateStatus);
+    window.addEventListener(BRIDGE_EVENTS.READY, updateStatus);
+    document.addEventListener(BRIDGE_EVENTS.READY, updateStatus);
     modalEl?.addEventListener("show.bs.modal", updateStatus);
 
     btnMain?.addEventListener("click", async () => {
-        if (window.__MWI_SIM_BRIDGE__ && typeof window.__MWI_SIM_BRIDGE__.getPayload === "function") {
-            try {
-                const ok = await pullFromBridge();
-                if (ok) return;
-            } catch (err) {
-                showToast?.(`插件导入失败: ${err?.message || err}`, "danger");
-            }
+        try {
+            const handled = await pullFromBridge({ allowEventProbe: true });
+            if (handled) return;
+        } catch (err) {
+            showToast?.(`插件导入失败: ${err?.message || err}`, "danger");
         }
         updateStatus();
         if (modalEl && globalThis.bootstrap?.Modal) {
@@ -200,7 +269,7 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
 
     btnBridgePull?.addEventListener("click", async () => {
         try {
-            const ok = await pullFromBridge();
+            const ok = await pullFromBridge({ allowEventProbe: true });
             if (ok && modalEl && globalThis.bootstrap?.Modal) {
                 globalThis.bootstrap.Modal.getInstance(modalEl)?.hide();
             }

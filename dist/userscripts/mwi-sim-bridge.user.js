@@ -2,14 +2,16 @@
 // @name         MWI Combat Simulator Bridge (c1 Enhanced)
 // @name:zh-CN   MWI 战斗模拟器桥接脚本 (c1 增强版)
 // @namespace    https://github.com/c12597259/MWICombatSimulatorTest
-// @version      2.1.0
+// @version      2.1.1
 // @description  Lightweight zero-lag read-only bridge that captures MWI character, party, teammate profiles, talismans, and combat shrines via filtered WebSocket hooks (compatible with MWITools cache).
 // @description:zh-CN 轻量零卡顿只读桥接脚本：通过消息类型预过滤监听 WebSocket，捕获自身/队伍/队友资料/符石/战斗神龛（并兼容 MWITools 缓存），供本战斗模拟器一键导入。
 // @match        https://www.milkywayidle.com/*
 // @match        https://test.milkywayidle.com/*
 // @match        https://www.milkywayidlecn.com/*
 // @match        https://milkywayidlecn.com/*
+// @match        https://prprmoka.github.io/MWISimLab
 // @match        https://prprmoka.github.io/MWISimLab/*
+// @match        https://prprmoka.github.io/mwisimlab/*
 // @match        http://localhost:*/*
 // @match        http://127.0.0.1:*/*
 // @updateURL    https://raw.githubusercontent.com/prprmoka/MWISimLab/feat/trigger-opt-fast/userscripts/mwi-sim-bridge.user.js
@@ -912,23 +914,84 @@
         };
     }
 
+    const BRIDGE_VERSION = "2.1.1";
+    const BRIDGE_EVENTS = {
+        READY: "mwi-sim-bridge-ready",
+        PING: "mwi-sim-bridge-ping",
+        PONG: "mwi-sim-bridge-pong",
+        REQUEST: "mwi-sim-bridge-request",
+        RESPONSE: "mwi-sim-bridge-response",
+    };
+    let bridgeListenersInstalled = false;
+
+    function dispatchBridgeEvent(target, name, detail) {
+        const Ctor = (target && typeof target.CustomEvent === "function" && target.CustomEvent) || CustomEvent;
+        const init = detail === undefined ? undefined : { detail };
+        try {
+            if (target && typeof target.dispatchEvent === "function") {
+                target.dispatchEvent(new Ctor(name, init));
+            }
+        } catch {
+            // ignore cross-realm dispatch errors
+        }
+    }
+
+    function installBridgeEventChannel() {
+        if (bridgeListenersInstalled || typeof document.addEventListener !== "function") return;
+        bridgeListenersInstalled = true;
+        document.addEventListener(BRIDGE_EVENTS.PING, () => {
+            dispatchBridgeEvent(document, BRIDGE_EVENTS.PONG, JSON.stringify({ version: BRIDGE_VERSION }));
+        });
+        document.addEventListener(BRIDGE_EVENTS.REQUEST, (event) => {
+            let requestId = "";
+            try {
+                const parsed = typeof event?.detail === "string" ? JSON.parse(event.detail) : event?.detail;
+                requestId = parsed?.requestId ? String(parsed.requestId) : "";
+            } catch {
+                requestId = "";
+            }
+            let message;
+            try {
+                message = { requestId, payload: buildPayload() };
+            } catch (err) {
+                message = { requestId, error: String(err?.message || err) };
+            }
+            dispatchBridgeEvent(document, BRIDGE_EVENTS.RESPONSE, JSON.stringify(message));
+        });
+    }
+
     function attachSimulatorBridge() {
         const isSimPage = Boolean(
             document.getElementById("buttonMwitoolsImport") || document.getElementById("inputSetGroupCombatAll")
         );
         if (!isSimPage) return false;
+        try {
+            document.documentElement?.setAttribute?.("data-mwi-sim-bridge-version", BRIDGE_VERSION);
+        } catch {
+            // ignore DOM attribute errors
+        }
+        installBridgeEventChannel();
         const target = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
-        target.__MWI_SIM_BRIDGE__ = {
-            version: "2.1.0",
-            getPayload: () => buildPayload(),
-        };
-        window.dispatchEvent(new CustomEvent("mwi-sim-bridge-ready"));
+        try {
+            target.__MWI_SIM_BRIDGE__ = {
+                version: BRIDGE_VERSION,
+                getPayload: () => buildPayload(),
+            };
+        } catch {
+            // document CustomEvent channel remains active even if unsafeWindow is restricted
+        }
+        dispatchBridgeEvent(document, BRIDGE_EVENTS.READY, JSON.stringify({ version: BRIDGE_VERSION }));
+        dispatchBridgeEvent(target, BRIDGE_EVENTS.READY);
+        if (target !== window) {
+            dispatchBridgeEvent(window, BRIDGE_EVENTS.READY);
+        }
         return true;
     }
 
     if (!attachSimulatorBridge()) {
         if (document.readyState === "loading") {
             document.addEventListener("DOMContentLoaded", attachSimulatorBridge, { once: true });
+            window.addEventListener("load", attachSimulatorBridge, { once: true });
         } else {
             setTimeout(attachSimulatorBridge, 200);
         }
