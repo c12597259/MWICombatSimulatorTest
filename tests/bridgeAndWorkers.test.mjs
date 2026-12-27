@@ -267,7 +267,7 @@ test("bridge v2.0 captures self, party, teammates, shrines, battle consumables a
 
     // Simulator side reads payload
     const sim = loadBridgeSandbox({ hostname: "127.0.0.1", gmStore });
-    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.1.1");
+    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.1.2");
     assert.ok(sim.dispatched.includes("mwi-sim-bridge-ready"));
     const payload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
 
@@ -411,7 +411,7 @@ test("bridge v2.1.1 responds over document CustomEvent channel when unsafeWindow
     sandbox.globalThis = sandbox;
     vm.runInContext(scriptSource, vm.createContext(sandbox));
 
-    assert.equal(sharedDocument.documentElement.getAttribute("data-mwi-sim-bridge-version"), "2.1.1");
+    assert.equal(sharedDocument.documentElement.getAttribute("data-mwi-sim-bridge-version"), "2.1.2");
 
     const response = await new Promise((resolve) => {
         const handler = (e) => {
@@ -427,6 +427,35 @@ test("bridge v2.1.1 responds over document CustomEvent channel when unsafeWindow
     assert.equal(response.requestId, "req-1");
     assert.equal(response.error, undefined);
     assert.equal(response.payload.playerIDs[0], "EventHero");
+});
+
+test("bridge v2.1.2 captures only dungeon token entries from init_client_data.shopItemDetailMap", () => {
+    const gmStore = new Map();
+    const game = loadBridgeSandbox({ hostname: "www.milkywayidle.com", gmStore });
+    const pushFrame = (obj) => {
+        const ev = new game.MockMessageEvent(JSON.stringify(obj), "wss://api.milkywayidle.com/ws");
+        void ev.data;
+    };
+    pushFrame({
+        type: "init_client_data",
+        shopItemDetailMap: {
+            "/shop_items/apple": { itemHrid: "/items/apple", costs: [{ itemHrid: "/items/coin", count: 100 }] },
+            "/shop_items/kraken_fang": { itemHrid: "/items/kraken_fang", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+            "/shop_items/orions_star": { itemHrid: "/items/orions_star", costs: [{ itemHrid: "/items/constellation_token", count: 3000 }] },
+        },
+    });
+    pushFrame({
+        type: "init_character_data",
+        character: { id: 7, name: "TokenHero" },
+        characterSkills: [{ skillHrid: "/skills/magic", level: 100 }],
+        characterItems: [],
+        characterAbilities: [],
+    });
+    const sim = loadBridgeSandbox({ hostname: "prprmoka.github.io", gmStore });
+    const payload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
+    assert.ok(payload.shopItemDetailMap["/shop_items/kraken_fang"]);
+    assert.ok(payload.shopItemDetailMap["/shop_items/orions_star"]);
+    assert.equal(payload.shopItemDetailMap["/shop_items/apple"], undefined);
 });
 
 test("simulationWorkerPool manual worker helpers clamp properly and default to min(4, max)", () => {

@@ -2,7 +2,7 @@
 // @name         MWI Combat Simulator Bridge (c1 Enhanced)
 // @name:zh-CN   MWI 战斗模拟器桥接脚本 (c1 增强版)
 // @namespace    https://github.com/c12597259/MWICombatSimulatorTest
-// @version      2.1.1
+// @version      2.1.2
 // @description  Lightweight zero-lag read-only bridge that captures MWI character, party, teammate profiles, talismans, and combat shrines via filtered WebSocket hooks (compatible with MWITools cache).
 // @description:zh-CN 轻量零卡顿只读桥接脚本：通过消息类型预过滤监听 WebSocket，捕获自身/队伍/队友资料/符石/战斗神龛（并兼容 MWITools 缓存），供本战斗模拟器一键导入。
 // @match        https://www.milkywayidle.com/*
@@ -31,7 +31,16 @@
         PROFILES: "mwi_sim_bridge_profiles_v2",
         SHRINES: "mwi_sim_bridge_shrines_v2",
         BATTLE: "mwi_sim_bridge_battle_v2",
+        SHOP_ITEMS: "mwi_sim_bridge_shop_items_v1",
     };
+
+    const DUNGEON_TOKEN_SET = new Set([
+        "/items/chimerical_token",
+        "/items/sinister_token",
+        "/items/enchanted_token",
+        "/items/pirate_token",
+        "/items/constellation_token",
+    ]);
 
     const GAME_SOCKET_HOSTS = [
         "api.milkywayidle.com/ws",
@@ -41,6 +50,7 @@
     ];
 
     const CAPTURE_TYPES = [
+        "init_client_data",
         "init_character_data",
         "party_updated",
         "profile_shared",
@@ -436,6 +446,23 @@
             return;
         }
         if (!msg || msg.type !== msgType) return;
+
+        if (msgType === "init_client_data" && msg.shopItemDetailMap && typeof msg.shopItemDetailMap === "object") {
+            const filtered = {};
+            for (const [key, item] of Object.entries(msg.shopItemDetailMap)) {
+                const costs = Array.isArray(item?.costs) ? item.costs : [];
+                if (item?.itemHrid && costs.some((c) => DUNGEON_TOKEN_SET.has(c?.itemHrid))) {
+                    filtered[key] = {
+                        itemHrid: item.itemHrid,
+                        costs: costs.map((c) => ({ itemHrid: c.itemHrid, count: Number(c.count) || 0 })),
+                    };
+                }
+            }
+            if (Object.keys(filtered).length > 0) {
+                writeJson(KEYS.SHOP_ITEMS, filtered);
+            }
+            return;
+        }
 
         if (msgType === "init_character_data" && msg.character) {
             const combatAbilities = Array.isArray(msg.combatUnit?.combatAbilities)
@@ -910,11 +937,12 @@
             isZoneDungeon,
             isParty,
             missingTeammates,
+            shopItemDetailMap: readJson(KEYS.SHOP_ITEMS, null),
             simulationTime: 24,
         };
     }
 
-    const BRIDGE_VERSION = "2.1.1";
+    const BRIDGE_VERSION = "2.1.2";
     const BRIDGE_EVENTS = {
         READY: "mwi-sim-bridge-ready",
         PING: "mwi-sim-bridge-ping",

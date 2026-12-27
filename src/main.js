@@ -2049,6 +2049,7 @@ function showSimulationResult(simResult) {
     updateProfitDisplay(simResult, playerToDisplay, {
         getItemName: getSimulationHistoryItemName,
         getPerDayLabel: () => i18next.t("common:perDay"),
+        getPlayerGuzzlingPouchInfo,
     });
     
     // 显示战斗图表
@@ -5301,6 +5302,47 @@ function initSimulationPlans() {
 }
 
 // #endregion
+
+function getPlayerGuzzlingPouchInfo(playerToDisplay) {
+    const playerNumber = String(playerToDisplay || "").replace("player", "");
+    const raw = lastSimulationExperienceSnapshot[playerNumber] || playerDataMap[playerNumber];
+    if (raw) {
+        try {
+            const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+            const lists = [
+                parsed?.player?.equipment,
+                parsed?.characterItems,
+                parsed?.productionProfile?.characterItems,
+            ];
+            let found = false;
+            let maxLevel = 0;
+            for (const list of lists) {
+                if (!Array.isArray(list)) continue;
+                for (const item of list) {
+                    if (item?.itemHrid !== "/items/guzzling_pouch") continue;
+                    const loc = item?.itemLocationHrid;
+                    if (loc && loc !== "/item_locations/pouch") continue;
+                    found = true;
+                    const lv = Math.max(0, Math.min(20, Math.trunc(Number(item?.enhancementLevel) || 0)));
+                    if (lv > maxLevel) maxLevel = lv;
+                }
+            }
+            if (found) return { equipped: true, level: maxLevel };
+            if (lists.some((l) => Array.isArray(l))) return { equipped: false, level: 0 };
+        } catch {
+            // Fall through to DOM fallback when snapshot cannot be parsed.
+        }
+    }
+    if (playerNumber && String(playerNumber) === String(currentPlayerTabId)) {
+        const sel = document.getElementById("selectEquipment_pouch");
+        if (sel?.value === "/items/guzzling_pouch") {
+            const lvInput = document.getElementById("inputEquipmentEnhancementLevel_pouch");
+            const lv = Math.max(0, Math.min(20, Math.trunc(Number(lvInput?.value) || 0)));
+            return { equipped: true, level: lv };
+        }
+    }
+    return { equipped: false, level: 0 };
+}
 
 function getPlayerFragmentProductionData(playerToDisplay) {
     const playerNumber = playerToDisplay.replace("player", "");
@@ -10364,6 +10406,7 @@ const refreshProfitAndScores = () => {
             updateProfitDisplay(currentSimResults, playerToDisplay, {
                 getItemName: getSimulationHistoryItemName,
                 getPerDayLabel: () => i18next.t("common:perDay"),
+                getPlayerGuzzlingPouchInfo,
             });
         }
     }

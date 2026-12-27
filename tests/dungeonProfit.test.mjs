@@ -27,6 +27,7 @@ const {
 } = await import("../src/dungeonProfit.js");
 const { getRecommendedWorkerCount } = await import("../src/simulationWorkerPool.js");
 const { runTriggerSearch } = await import("../src/triggerSearchCore.js");
+const { computeDungeonProfitView, computePlayerOverviewMetrics } = await import("../src/profitDisplay.js");
 
 test("dungeonProfit: clears, chest formula, direct reward scaling, and artisan+guzzling crafting", () => {
     const market = {
@@ -163,6 +164,56 @@ test("dungeonProfit: calculates from real simResult shape preserving real dropQu
     assert.equal(res.combatDropQuantity, 0.4);
     assert.equal(res.dailyConsumablesCost, 500_000);
     assert.equal(res.simStats.wipes, 2);
+    // Per-side consumable costs tracked for ask (左买) vs bid (右买).
+    assert.equal(res.dailyConsumablesCostBySide.ask, 500_000);
+    assert.equal(res.dailyConsumablesCostBySide.bid, 450_000);
+    assert.equal(res.matrix.market.ask_bid.dailyConsumablesCost, 500_000);
+    assert.equal(res.matrix.market.bid_ask.dailyConsumablesCost, 450_000);
+});
+
+test("dungeonProfit: exposes full 2x4 matrix (ask_bid / ask_ask / bid_bid / bid_ask) with pre-tax gross vs after-tax profit", () => {
+    const market = {
+        "/items/mirror_of_protection": { "0": { a: 10_000_000, b: 9_000_000 } },
+        "/items/bag_of_10_cowbells": { "0": { a: 1_500_000, b: 1_400_000 } },
+        "/items/purity_rune": { "0": { a: 50_000, b: 40_000 } },
+        "/items/chimerical_entry_key": { "0": { a: 200_000, b: 150_000 } },
+        "/items/chimerical_chest_key": { "0": { a: 240_000, b: 180_000 } },
+    };
+    const res = calculateDungeonProfit({
+        actionHrid: "/actions/combat/chimerical_den",
+        difficultyTier: 2,
+        partySize: 5,
+        clearMinutes: 30,
+        combatDropQuantity: 0.295,
+        dailyConsumablesCost: 1_000_000,
+        applyMarketTax: true,
+        marketData: market,
+    });
+    const expectedModes = ["ask_bid", "ask_ask", "bid_bid", "bid_ask"];
+    for (const src of ["materials", "market"]) {
+        for (const modeId of expectedModes) {
+            const cell = res.matrix[src][modeId];
+            assert.ok(cell, `missing matrix.${src}.${modeId}`);
+            // Gross outputs are pre-tax and strictly higher than after-tax revenues when applyMarketTax=true.
+            assert.ok(cell.grossTotalRevenue > cell.totalRevenue);
+            assert.ok(Math.abs(cell.dailyProfit - (cell.totalRevenue - cell.totalCost)) < 1e-6);
+            assert.ok(Math.abs(cell.profitPerRun - cell.dailyProfit / res.clears) < 1e-6);
+        }
+    }
+    const m = res.matrix.market;
+    // Left-sell (ask) gross revenue equals across ask_ask and bid_ask, and exceeds right-sell (bid).
+    assert.equal(m.ask_ask.grossTotalRevenue, m.bid_ask.grossTotalRevenue);
+    assert.equal(m.ask_bid.grossTotalRevenue, m.bid_bid.grossTotalRevenue);
+    assert.ok(m.ask_ask.grossTotalRevenue > m.ask_bid.grossTotalRevenue);
+    // Left-buy (ask) cost exceeds right-buy (bid) cost.
+    assert.ok(m.ask_bid.totalCost > m.bid_bid.totalCost);
+    assert.equal(m.ask_bid.totalCost, m.ask_ask.totalCost);
+    assert.equal(m.bid_bid.totalCost, m.bid_ask.totalCost);
+    // Ordering: ask_bid (左买右卖) is most conservative, bid_ask (右买左卖) is most optimistic.
+    assert.ok(m.ask_bid.dailyProfit < m.ask_ask.dailyProfit);
+    assert.ok(m.ask_bid.dailyProfit < m.bid_bid.dailyProfit);
+    assert.ok(m.bid_ask.dailyProfit > m.ask_ask.dailyProfit);
+    assert.ok(m.bid_ask.dailyProfit > m.bid_bid.dailyProfit);
 });
 
 test("progress reports always include completedGenerations and popSize after gen 1; recommended worker count reserves core", async () => {
@@ -204,6 +255,161 @@ test("progress reports always include completedGenerations and popSize after gen
         prev = e.completedGenerations;
     }
     assert.ok(events.some((e) => e.popSize >= 4));
+});
+
+test("profitDisplay: computeDungeonProfitView dynamically reads player speed, consumables, and guzzling pouch level", () => {
+    const market = {
+        "/items/apple": { "0": { a: 2000, b: 1800 } },
+        "/items/chimerical_entry_key": { "0": { a: 150000, b: 120000 } },
+        "/items/chimerical_chest_key": { "0": { a: 180000, b: 140000 } },
+        "/items/mirror_of_protection": { "0": { a: 10_000_000, b: 9_000_000 } },
+    };
+    const simResult = {
+        isDungeon: true,
+        zoneName: "/actions/combat/chimerical_den",
+        difficultyTier: 2,
+        numberOfPlayers: 5,
+        simulatedTime: 12 * 3600e9,
+        dungeonsCompleted: 30,
+        combatDropQuantity: { player1: 0.25, player2: 0.1 },
+        consumablesUsed: {
+            player1: { "/items/apple": 1000 },
+            player2: { "/items/apple": 200 },
+        },
+    };
+    const pouchByPlayer = {
+        player1: { equipped: true, level: 12 },
+        player2: { equipped: false, level: 0 },
+    };
+    const v1 = computeDungeonProfitView(simResult, "player1", {
+        getPlayerGuzzlingPouchInfo: (p) => pouchByPlayer[p],
+        useArtisanTea: true,
+        marketData: market,
+    });
+    const v2 = computeDungeonProfitView(simResult, "player2", {
+        getPlayerGuzzlingPouchInfo: (p) => pouchByPlayer[p],
+        useArtisanTea: true,
+        marketData: market,
+    });
+    assert.ok(v1 && v2);
+    assert.equal(v1.calc.clearMinutes, 24);
+    assert.equal(v1.calc.clears, 60);
+    assert.equal(v1.useGuzzlingPouch, true);
+    assert.equal(v1.guzzlingLevel, 12);
+    assert.equal(v2.useGuzzlingPouch, false);
+    assert.equal(v2.guzzlingLevel, 0);
+    assert.ok(v1.calc.materialMultiplier < v2.calc.materialMultiplier);
+    assert.equal(v1.calc.dailyConsumablesCostBySide.ask, 4_000_000);
+    assert.equal(v1.calc.dailyConsumablesCostBySide.bid, 3_600_000);
+    assert.equal(v2.calc.dailyConsumablesCostBySide.ask, 800_000);
+    // Planet result returns null so non-dungeon panel stays hidden.
+    assert.equal(computeDungeonProfitView({ ...simResult, isDungeon: false }, "player1"), null);
+});
+
+test("dungeonProfit: token valuation picks best redeemable item and separates pre-tax vs after-tax token values", () => {
+    const market = {
+        "/items/chimerical_essence": { "0": { a: 1000, b: 900 } }, // 1 token -> 1000 ask / 900 bid
+        "/items/griffin_leather": { "0": { a: 1_200_000, b: 900_000 } }, // 600 tokens -> 2000 ask / 1500 bid (best!)
+        "/items/manticore_sting": { "0": { a: 500_000, b: 400_000 } }, // 1000 tokens -> 500 ask / 400 bid
+        "/items/chimerical_entry_key": { "0": { a: 100_000, b: 90_000 } },
+        "/items/chimerical_chest_key": { "0": { a: 100_000, b: 90_000 } },
+    };
+    const res = calculateDungeonProfit({
+        actionHrid: "/actions/combat/chimerical_den",
+        difficultyTier: 0,
+        partySize: 5,
+        clearMinutes: 60,
+        applyMarketTax: true,
+        marketData: market,
+    });
+    assert.equal(res.tokenShopSource, "builtin");
+    const tv = res.tokenValuations.find((t) => t.tokenHrid === "/items/chimerical_token");
+    assert.ok(tv);
+    assert.ok(tv.quantity > 0);
+    // Best pre-tax redemption is griffin_leather (2000 ask / 1500 bid per token).
+    assert.equal(tv.pretaxAsk.itemHrid, "/items/griffin_leather");
+    assert.equal(tv.pretaxAsk.unitValue, 2000);
+    assert.equal(tv.pretaxBid.itemHrid, "/items/griffin_leather");
+    assert.equal(tv.pretaxBid.unitValue, 1500);
+    // After-tax token value applies 4% tax to griffin_leather.
+    assert.equal(tv.ask.unitValue, Math.floor(1_200_000 * 0.96) / 600);
+    assert.equal(tv.bid.unitValue, Math.floor(900_000 * 0.96) / 600);
+    // Gross token row uses pre-tax token value, net token row uses after-tax token value.
+    const grossRow = res.grossExpectedDrops.find((r) => r.itemHrid === "/items/chimerical_token");
+    const netRow = res.expectedDrops.find((r) => r.itemHrid === "/items/chimerical_token");
+    assert.equal(grossRow.ask, 2000);
+    assert.equal(netRow.ask, Math.floor(1_200_000 * 0.96) / 600);
+    // Excluded back items (sinister_cape) are not used as best sinister_token redemption.
+    const sinisterMarket = {
+        "/items/sinister_essence": { "0": { a: 500, b: 400 } },
+        "/items/mirror_of_protection": { "0": { a: 100_000_000, b: 90_000_000 } },
+    };
+    const sinisterExcl = calculateDungeonProfit({
+        actionHrid: "/actions/combat/sinister_circus",
+        difficultyTier: 0,
+        partySize: 5,
+        clearMinutes: 60,
+        excludeBackEquipmentValue: true,
+        applyMarketTax: false,
+        marketData: sinisterMarket,
+    });
+    const stv = sinisterExcl.tokenValuations.find((t) => t.tokenHrid === "/items/sinister_token");
+    assert.equal(stv.pretaxAsk.itemHrid, "/items/sinister_essence");
+    assert.equal(stv.pretaxAsk.unitValue, 500);
+});
+
+test("profitDisplay: computePlayerOverviewMetrics returns EPH, XP/h, DPS, deaths, mana shortage, and dungeon clear time/wipes", () => {
+    const planet = computePlayerOverviewMetrics(
+        {
+            isDungeon: false,
+            simulatedTime: 10 * 3600e9,
+            lastEncounterFinishTime: 10 * 3600e9,
+            encounters: 1200,
+            experienceGained: { player1: { melee: 500_000, stamina: 300_000 } },
+            attacks: {
+                player1: {
+                    dragon: {
+                        auto: { "100": 3600, miss: 100 },
+                        skill: { "1000": 360 },
+                    },
+                },
+            },
+            deaths: { player1: 2 },
+            playerRanOutOfMana: { player1: true },
+            playerRanOutOfManaTime: {
+                player1: { isOutOfMana: false, startTimeForOutOfMana: 0, totalTimeForOutOfMana: 1 * 3600e9 },
+            },
+        },
+        "player1"
+    );
+    assert.equal(planet.isDungeon, false);
+    assert.equal(planet.eph, 120);
+    assert.equal(planet.xpPerHour, 80_000);
+    assert.equal(planet.dps, (360_000 + 360_000) / 36_000);
+    assert.equal(planet.deathsPerHour, 0.2);
+    assert.equal(planet.ranOutOfMana, true);
+    assert.equal(planet.outOfManaRatio, 10);
+
+    const dungeon = computePlayerOverviewMetrics(
+        {
+            isDungeon: true,
+            simulatedTime: 12 * 3600e9,
+            lastDungeonFinishTime: 12 * 3600e9,
+            dungeonsCompleted: 30,
+            wipeEvents: [{}, {}],
+            experienceGained: { player1: { magic: 1_200_000 } },
+            attacks: {},
+            deaths: { player1: 0 },
+            playerRanOutOfMana: { player1: false },
+        },
+        "player1"
+    );
+    assert.equal(dungeon.isDungeon, true);
+    assert.equal(dungeon.eph, 2.5);
+    assert.equal(dungeon.avgClearMinutes, 24);
+    assert.equal(dungeon.wipes, 2);
+    assert.equal(dungeon.ranOutOfMana, false);
+    assert.equal(dungeon.outOfManaRatio, 0);
 });
 
 test("dungeonProfit: token fixed-point valuation works when shopItems provided", () => {

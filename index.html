@@ -596,6 +596,87 @@
             border-color: #555;
             background-color: rgba(255, 255, 255, 0.04);
         }
+        .sim-overview-hero {
+            border: 1px solid #d0d7e2;
+            border-radius: 10px;
+            padding: 12px 14px;
+            background: linear-gradient(135deg, rgba(25, 135, 84, 0.06), rgba(13, 110, 253, 0.04));
+        }
+        body.dark-mode .sim-overview-hero {
+            border-color: #424962;
+            background: linear-gradient(135deg, rgba(40, 167, 69, 0.12), rgba(79, 124, 255, 0.08));
+        }
+        .sim-profit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .sim-profit-box {
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            border-radius: 8px;
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.72);
+        }
+        body.dark-mode .sim-profit-box {
+            border-color: rgba(255, 255, 255, 0.1);
+            background: rgba(20, 24, 38, 0.65);
+        }
+        .sim-profit-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            opacity: 0.78;
+            margin-bottom: 2px;
+        }
+        .sim-profit-big {
+            font-size: 1.7rem;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+        .sim-profit-big.is-dungeon {
+            font-size: 1.45rem;
+        }
+        .sim-profit-sub {
+            font-size: 0.75rem;
+            opacity: 0.8;
+            margin-top: 3px;
+        }
+        .sim-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+            gap: 8px;
+        }
+        .sim-kpi-card {
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            border-radius: 8px;
+            padding: 7px 10px;
+            background: rgba(255, 255, 255, 0.65);
+        }
+        body.dark-mode .sim-kpi-card {
+            border-color: rgba(255, 255, 255, 0.1);
+            background: rgba(20, 24, 38, 0.52);
+        }
+        .sim-kpi-label {
+            font-size: 0.72rem;
+            opacity: 0.72;
+            margin-bottom: 2px;
+        }
+        .sim-kpi-value {
+            font-size: 1rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .sim-details-toggle {
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .sim-details-toggle[aria-expanded="true"] .sim-toggle-label-closed,
+        .sim-details-toggle[aria-expanded="false"] .sim-toggle-label-open {
+            display: none;
+        }
         body.dark-mode #expensesTable,
         body.dark-mode #noRngRevenueTable {
             color: #f0f0f0;
@@ -1609,9 +1690,22 @@
                 <!-- #endregion -->
             </div>
             <div class="col-md-5">
-                <div class="row mb-3">
-                    <b data-i18n="common:simulationResults.title">Simulation Results</b>
+                <div class="row mb-2 align-items-center">
+                    <div class="col">
+                        <b data-i18n="common:simulationResults.title">Simulation Results</b>
+                    </div>
                 </div>
+                <div id="simulationResultOverview" class="mb-2 d-none"></div>
+                <div id="dungeonProfitSummary" class="mb-2 d-none"></div>
+                <div class="mb-2">
+                    <button class="btn btn-outline-secondary btn-sm w-100 sim-details-toggle" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#simulationResultDetailsCollapse"
+                        aria-expanded="false" aria-controls="simulationResultDetailsCollapse">
+                        <span class="sim-toggle-label-closed">展开详细战斗 / 掉落 / 吃喝数据 ▾</span>
+                        <span class="sim-toggle-label-open">收起详细战斗 / 掉落 / 吃喝数据 ▴</span>
+                    </button>
+                </div>
+                <div class="collapse" id="simulationResultDetailsCollapse">
                 <div class="row">
                     <!-- #region Simulation Results -->
                     <div class="col-md-5">
@@ -1734,6 +1828,7 @@
                         </div>
                     </div>
                     <!-- #endregion -->
+                </div>
                 </div>
             </div>
         </div>

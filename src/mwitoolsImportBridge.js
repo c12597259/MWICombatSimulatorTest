@@ -5,6 +5,8 @@
  * modal supporting clipboard/JSON import.
  */
 
+import { saveCachedDungeonShopItems } from "./dungeonProfit.js";
+
 function parseImportPayload(rawText) {
     const trimmed = String(rawText ?? "").trim();
     if (!trimmed) {
@@ -232,8 +234,15 @@ export function initMwitoolsImportBridge({ onAfterImport, showToast } = {}) {
             return true;
         }
         const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+        const earlyMeta = typeof raw === "object" ? raw : null;
+        if (earlyMeta?.shopItemDetailMap && typeof earlyMeta.shopItemDetailMap === "object") {
+            saveCachedDungeonShopItems(earlyMeta.shopItemDetailMap);
+        }
         const payload = applyImportPayloadThroughDom(text, { onAfterImport });
-        const meta = payload?.meta || (typeof raw === "object" ? raw : null);
+        const meta = payload?.meta || earlyMeta;
+        if (meta !== earlyMeta && meta?.shopItemDetailMap && typeof meta.shopItemDetailMap === "object") {
+            saveCachedDungeonShopItems(meta.shopItemDetailMap);
+        }
         const importedCount = Array.isArray(meta?.importedPlayerPositions)
             ? meta.importedPlayerPositions.filter(Boolean).length
             : 1;

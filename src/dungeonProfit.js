@@ -13,7 +13,91 @@ export const DEFAULT_DUNGEON_DROP_QUANTITY = 0.295;
 export const DEFAULT_REGULAR_TAX_RATE = 0.04;
 export const DEFAULT_COWBELL_TAX_RATE = 0.18;
 export const COWBELL_BAG_FALLBACK_PRICE = 1404339;
+export const DUNGEON_SHOP_CACHE_KEY = "mwi_sim_dungeon_shop_items_v1";
 const ONE_HOUR_NS = 3600e9;
+
+export const DUNGEON_TOKEN_HRIDS = Object.freeze([
+    "/items/chimerical_token",
+    "/items/sinister_token",
+    "/items/enchanted_token",
+    "/items/pirate_token",
+    "/items/constellation_token",
+]);
+
+// Verified community fallback for the 4 older dungeon token shops (overridden automatically
+// when live `init_client_data.shopItemDetailMap` is captured by the bridge script or passed via `shopItems`).
+// Note: constellation_token (and any newly added shop items such as kraken_fang) require live shop data.
+export const BUILTIN_DUNGEON_SHOP_ITEMS = Object.freeze({
+    "/shop_items/chimerical_essence": { itemHrid: "/items/chimerical_essence", costs: [{ itemHrid: "/items/chimerical_token", count: 1 }] },
+    "/shop_items/griffin_leather": { itemHrid: "/items/griffin_leather", costs: [{ itemHrid: "/items/chimerical_token", count: 600 }] },
+    "/shop_items/manticore_sting": { itemHrid: "/items/manticore_sting", costs: [{ itemHrid: "/items/chimerical_token", count: 1000 }] },
+    "/shop_items/jackalope_antler": { itemHrid: "/items/jackalope_antler", costs: [{ itemHrid: "/items/chimerical_token", count: 1200 }] },
+    "/shop_items/dodocamel_plume": { itemHrid: "/items/dodocamel_plume", costs: [{ itemHrid: "/items/chimerical_token", count: 3000 }] },
+    "/shop_items/griffin_talon": { itemHrid: "/items/griffin_talon", costs: [{ itemHrid: "/items/chimerical_token", count: 3000 }] },
+    "/shop_items/sinister_essence": { itemHrid: "/items/sinister_essence", costs: [{ itemHrid: "/items/sinister_token", count: 1 }] },
+    "/shop_items/acrobats_ribbon": { itemHrid: "/items/acrobats_ribbon", costs: [{ itemHrid: "/items/sinister_token", count: 2000 }] },
+    "/shop_items/magicians_cloth": { itemHrid: "/items/magicians_cloth", costs: [{ itemHrid: "/items/sinister_token", count: 2000 }] },
+    "/shop_items/chaotic_chain": { itemHrid: "/items/chaotic_chain", costs: [{ itemHrid: "/items/sinister_token", count: 3000 }] },
+    "/shop_items/cursed_ball": { itemHrid: "/items/cursed_ball", costs: [{ itemHrid: "/items/sinister_token", count: 3000 }] },
+    "/shop_items/sinister_cape": { itemHrid: "/items/sinister_cape", costs: [{ itemHrid: "/items/sinister_token", count: 27000 }] },
+    "/shop_items/enchanted_essence": { itemHrid: "/items/enchanted_essence", costs: [{ itemHrid: "/items/enchanted_token", count: 1 }] },
+    "/shop_items/royal_cloth": { itemHrid: "/items/royal_cloth", costs: [{ itemHrid: "/items/enchanted_token", count: 2000 }] },
+    "/shop_items/knights_ingot": { itemHrid: "/items/knights_ingot", costs: [{ itemHrid: "/items/enchanted_token", count: 2000 }] },
+    "/shop_items/bishops_scroll": { itemHrid: "/items/bishops_scroll", costs: [{ itemHrid: "/items/enchanted_token", count: 2000 }] },
+    "/shop_items/regal_jewel": { itemHrid: "/items/regal_jewel", costs: [{ itemHrid: "/items/enchanted_token", count: 3000 }] },
+    "/shop_items/sundering_jewel": { itemHrid: "/items/sundering_jewel", costs: [{ itemHrid: "/items/enchanted_token", count: 3000 }] },
+    "/shop_items/pirate_essence": { itemHrid: "/items/pirate_essence", costs: [{ itemHrid: "/items/pirate_token", count: 1 }] },
+    "/shop_items/kraken_leather": { itemHrid: "/items/kraken_leather", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+    "/shop_items/marksman_brooch": { itemHrid: "/items/marksman_brooch", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+    "/shop_items/damaged_anchor": { itemHrid: "/items/damaged_anchor", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+    "/shop_items/corsair_crest": { itemHrid: "/items/corsair_crest", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+    "/shop_items/maelstrom_plating": { itemHrid: "/items/maelstrom_plating", costs: [{ itemHrid: "/items/pirate_token", count: 2000 }] },
+});
+
+export function saveCachedDungeonShopItems(shopItems) {
+    if (typeof localStorage === "undefined" || !shopItems || typeof shopItems !== "object") return false;
+    const keys = Object.keys(shopItems);
+    if (keys.length === 0) return false;
+    try {
+        localStorage.setItem(DUNGEON_SHOP_CACHE_KEY, JSON.stringify({ updatedAt: Date.now(), shopItems }));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function loadCachedDungeonShopItems() {
+    if (typeof localStorage === "undefined") return null;
+    try {
+        const raw = localStorage.getItem(DUNGEON_SHOP_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed?.shopItems && typeof parsed.shopItems === "object" && Object.keys(parsed.shopItems).length > 0) {
+            return parsed.shopItems;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+export function resolveDungeonShopItems(explicitShopItems) {
+    if (explicitShopItems && typeof explicitShopItems === "object") {
+        return { shopItems: explicitShopItems, source: "explicit" };
+    }
+    const cached = loadCachedDungeonShopItems();
+    if (cached) {
+        return { shopItems: cached, source: "live_cache" };
+    }
+    return { shopItems: BUILTIN_DUNGEON_SHOP_ITEMS, source: "builtin" };
+}
+
+export const DUNGEON_PRICE_MODES = Object.freeze([
+    Object.freeze({ id: "ask_bid", label: "左买右卖", buyLabel: "左买", sellLabel: "右卖", buySide: "ask", sellSide: "bid" }),
+    Object.freeze({ id: "ask_ask", label: "左买左卖", buyLabel: "左买", sellLabel: "左卖", buySide: "ask", sellSide: "ask" }),
+    Object.freeze({ id: "bid_bid", label: "右买右卖", buyLabel: "右买", sellLabel: "右卖", buySide: "bid", sellSide: "bid" }),
+    Object.freeze({ id: "bid_ask", label: "右买左卖", buyLabel: "右买", sellLabel: "左卖", buySide: "bid", sellSide: "ask" }),
+]);
 
 export const SPECIAL_PRICE_SOURCES = Object.freeze({
     [COWBELL_HRID]: { itemHrid: COWBELL_BAG_HRID, divisor: 10 },
@@ -135,15 +219,25 @@ export function computeDungeonTokenValues({
     shopItems = null,
     regularTaxRate = DEFAULT_REGULAR_TAX_RATE,
     cowbellTaxRate = DEFAULT_COWBELL_TAX_RATE,
+    excludeBackEquipmentValue = false,
+    excludeCowbellValue = false,
+    items = itemDetailMap,
 } = {}) {
     const tokenValues = { ask: new Map(), bid: new Map() };
-    if (!shopItems || typeof shopItems !== "object") return tokenValues;
+    const bestItems = { ask: new Map(), bid: new Map() };
+    if (!shopItems || typeof shopItems !== "object") {
+        return Object.assign(tokenValues, { bestItems });
+    }
+    const isExcluded = (itemHrid) =>
+        (Boolean(excludeBackEquipmentValue) && isBackEquipment(itemHrid, items)) ||
+        (Boolean(excludeCowbellValue) && isCowbellItem(itemHrid));
     const priceOpts = { applyMarketTax, marketData, regularTaxRate, cowbellTaxRate };
     const entries = Object.values(shopItems || {});
     for (let iter = 0; iter < 20; iter++) {
         for (const shopItem of entries) {
             const costs = Array.isArray(shopItem?.costs) ? shopItem.costs : [];
-            if (!costs.length) continue;
+            if (!costs.length || !shopItem?.itemHrid) continue;
+            if (isExcluded(shopItem.itemHrid)) continue;
             for (const side of ["ask", "bid"]) {
                 const outputValue =
                     tokenValues[side].get(shopItem.itemHrid) ||
@@ -153,12 +247,17 @@ export function computeDungeonTokenValues({
                     const unitVal = outputValue / (costs.length * Number(cost.count));
                     if (unitVal > (tokenValues[side].get(cost.itemHrid) || 0)) {
                         tokenValues[side].set(cost.itemHrid, unitVal);
+                        bestItems[side].set(cost.itemHrid, {
+                            itemHrid: shopItem.itemHrid,
+                            cost: Number(cost.count),
+                            unitValue: unitVal,
+                        });
                     }
                 }
             }
         }
     }
-    return tokenValues;
+    return Object.assign(tokenValues, { bestItems });
 }
 
 export function expandDungeonChestDrops(rewards, {
@@ -215,6 +314,7 @@ export function calculateDungeonProfit({
     clearMinutes,
     combatDropQuantity = DEFAULT_DUNGEON_DROP_QUANTITY,
     dailyConsumablesCost = 0,
+    dailyConsumablesCostBySide = null,
     useArtisanTea = false,
     useGuzzlingPouch = true,
     guzzlingLevel = 0,
@@ -281,22 +381,44 @@ export function calculateDungeonProfit({
     const data = marketData ?? getRawMarketData() ?? {};
     const recipes = actions === actionDetailMap ? defaultRecipeIndex : buildRecipeIndex(actions);
     const materialSettings = getCraftingMaterialSettings({ useArtisanTea, useGuzzlingPouch, guzzlingLevel, items });
-    const tokenValues = computeDungeonTokenValues({ applyMarketTax, marketData: data, shopItems, regularTaxRate, cowbellTaxRate });
+    const resolvedShop = resolveDungeonShopItems(shopItems);
+    const pretaxTokenValues = computeDungeonTokenValues({
+        applyMarketTax: false,
+        marketData: data,
+        shopItems: resolvedShop.shopItems,
+        regularTaxRate,
+        cowbellTaxRate,
+        excludeBackEquipmentValue,
+        excludeCowbellValue,
+        items,
+    });
+    const tokenValues = applyMarketTax
+        ? computeDungeonTokenValues({
+              applyMarketTax: true,
+              marketData: data,
+              shopItems: resolvedShop.shopItems,
+              regularTaxRate,
+              cowbellTaxRate,
+              excludeBackEquipmentValue,
+              excludeCowbellValue,
+              items,
+          })
+        : pretaxTokenValues;
     const missingPrices = new Set();
 
     const isExcluded = (itemHrid) =>
         (Boolean(excludeBackEquipmentValue) && isBackEquipment(itemHrid, items)) ||
         (Boolean(excludeCowbellValue) && isCowbellItem(itemHrid));
 
-    const valueDrops = (dropMap, taxOn = applyMarketTax) => {
+    const valueDrops = (dropMap, taxOn = applyMarketTax, activeTokenValues = tokenValues) => {
         let askTotal = 0;
         let bidTotal = 0;
         const rows = [];
         for (const [itemHrid, quantity] of dropMap.entries()) {
             const excluded = isExcluded(itemHrid);
             const priceOpts = { applyMarketTax: taxOn, marketData: data, regularTaxRate, cowbellTaxRate };
-            const ask = excluded ? 0 : (tokenValues.ask.get(itemHrid) || getDungeonDirectPrice(itemHrid, "ask", priceOpts));
-            const bid = excluded ? 0 : (tokenValues.bid.get(itemHrid) || getDungeonDirectPrice(itemHrid, "bid", priceOpts));
+            const ask = excluded ? 0 : (activeTokenValues.ask.get(itemHrid) || getDungeonDirectPrice(itemHrid, "ask", priceOpts));
+            const bid = excluded ? 0 : (activeTokenValues.bid.get(itemHrid) || getDungeonDirectPrice(itemHrid, "bid", priceOpts));
             if (!excluded && itemHrid !== COIN_HRID && ask <= 0 && bid <= 0) missingPrices.add(itemHrid);
             const askValue = quantity * ask;
             const bidValue = quantity * bid;
@@ -307,13 +429,27 @@ export function calculateDungeonProfit({
         return { items: rows, askTotal, bidTotal };
     };
 
-    const normalOutput = valueDrops(expanded.normalDrops);
-    const refinementOutput = valueDrops(expanded.refinementDrops);
-    const directOutput = valueDrops(directDrops);
+    const grossNormalOutput = valueDrops(expanded.normalDrops, false, pretaxTokenValues);
+    const grossRefinementOutput = valueDrops(expanded.refinementDrops, false, pretaxTokenValues);
+    const grossDirectOutput = valueDrops(directDrops, false, pretaxTokenValues);
+    const normalOutput = applyMarketTax ? valueDrops(expanded.normalDrops, true, tokenValues) : grossNormalOutput;
+    const refinementOutput = applyMarketTax ? valueDrops(expanded.refinementDrops, true, tokenValues) : grossRefinementOutput;
+    const directOutput = applyMarketTax ? valueDrops(directDrops, true, tokenValues) : grossDirectOutput;
     const allDrops = new Map(expanded.normalDrops);
     for (const [k, v] of expanded.refinementDrops) allDrops.set(k, (allDrops.get(k) || 0) + v);
     for (const [k, v] of directDrops) allDrops.set(k, (allDrops.get(k) || 0) + v);
-    const totalOutput = valueDrops(allDrops);
+    const grossTotalOutput = valueDrops(allDrops, false, pretaxTokenValues);
+    const totalOutput = applyMarketTax ? valueDrops(allDrops, true, tokenValues) : grossTotalOutput;
+
+    const dungeonTokensInDrops = [...allDrops.keys()].filter((h) => DUNGEON_TOKEN_HRIDS.includes(h));
+    const tokenValuations = dungeonTokensInDrops.map((tokenHrid) => ({
+        tokenHrid,
+        quantity: allDrops.get(tokenHrid) || 0,
+        pretaxAsk: pretaxTokenValues.bestItems?.ask?.get(tokenHrid) || null,
+        pretaxBid: pretaxTokenValues.bestItems?.bid?.get(tokenHrid) || null,
+        ask: tokenValues.bestItems?.ask?.get(tokenHrid) || null,
+        bid: tokenValues.bestItems?.bid?.get(tokenHrid) || null,
+    }));
 
     const costPriceOf = (itemHrid, side, mode) => {
         const buyOpts = { applyMarketTax: false, marketData: data, regularTaxRate, cowbellTaxRate };
@@ -339,6 +475,14 @@ export function calculateDungeonProfit({
     const ticketHrid = dungeonInfo.keyItemHrid;
     const ticketQuantity = normalQuantity;
     const dailyConsumablesCoins = Math.max(0, Number(dailyConsumablesCost) || 0);
+    const consumablesAsk =
+        dailyConsumablesCostBySide?.ask !== undefined
+            ? Math.max(0, Number(dailyConsumablesCostBySide.ask) || 0)
+            : dailyConsumablesCoins;
+    const consumablesBid =
+        dailyConsumablesCostBySide?.bid !== undefined
+            ? Math.max(0, Number(dailyConsumablesCostBySide.bid) || 0)
+            : dailyConsumablesCoins;
 
     const buildCostScenario = (mode) => {
         const ticketPrices = {
@@ -365,9 +509,9 @@ export function calculateDungeonProfit({
         const openingBid = normalOpeningBid + refinementOpeningBid;
 
         const profitConservative =
-            normalOutput.bidTotal + refinementOutput.bidTotal + directOutput.bidTotal - ticketCostAsk - openingAsk - dailyConsumablesCoins;
+            normalOutput.bidTotal + refinementOutput.bidTotal + directOutput.bidTotal - ticketCostAsk - openingAsk - consumablesAsk;
         const profitOptimistic =
-            normalOutput.askTotal + refinementOutput.askTotal + directOutput.askTotal - ticketCostBid - openingBid - dailyConsumablesCoins;
+            normalOutput.askTotal + refinementOutput.askTotal + directOutput.askTotal - ticketCostBid - openingBid - consumablesBid;
 
         return {
             ticketPrices,
@@ -380,8 +524,10 @@ export function calculateDungeonProfit({
             refinementOpeningCostOptimistic: refinementOpeningBid,
             openingCostConservative: openingAsk,
             openingCostOptimistic: openingBid,
-            totalCostConservative: ticketCostAsk + openingAsk + dailyConsumablesCoins,
-            totalCostOptimistic: ticketCostBid + openingBid + dailyConsumablesCoins,
+            consumablesCostAsk: consumablesAsk,
+            consumablesCostBid: consumablesBid,
+            totalCostConservative: ticketCostAsk + openingAsk + consumablesAsk,
+            totalCostOptimistic: ticketCostBid + openingBid + consumablesBid,
             profitConservative,
             profitOptimistic,
             profitPerRunConservative: clears > 0 ? profitConservative / clears : 0,
@@ -394,22 +540,82 @@ export function calculateDungeonProfit({
         market: buildCostScenario("market"),
     };
 
+    const totalOpeningKeyQty = [...expanded.openingKeys.values()].reduce((acc, q) => acc + q, 0);
+
+    const buildModeEntry = (src, modeMeta) => {
+        const sc = costScenarios[src];
+        const isAskBuy = modeMeta.buySide === "ask";
+        const isAskSell = modeMeta.sellSide === "ask";
+        const tCost = isAskBuy ? sc.ticketCostConservative : sc.ticketCostOptimistic;
+        const nOpen = isAskBuy ? sc.normalOpeningCostConservative : sc.normalOpeningCostOptimistic;
+        const rOpen = isAskBuy ? sc.refinementOpeningCostConservative : sc.refinementOpeningCostOptimistic;
+        const openCost = nOpen + rOpen;
+        const consCost = isAskBuy ? consumablesAsk : consumablesBid;
+        const tCostUnit = isAskBuy ? sc.ticketPrices.ask : sc.ticketPrices.bid;
+        const openUnit = totalOpeningKeyQty > 0 ? openCost / totalOpeningKeyQty : 0;
+
+        const grossNormal = isAskSell ? grossNormalOutput.askTotal : grossNormalOutput.bidTotal;
+        const grossRefinement = isAskSell ? grossRefinementOutput.askTotal : grossRefinementOutput.bidTotal;
+        const grossDirect = isAskSell ? grossDirectOutput.askTotal : grossDirectOutput.bidTotal;
+        const nRev = isAskSell ? normalOutput.askTotal : normalOutput.bidTotal;
+        const rRev = isAskSell ? refinementOutput.askTotal : refinementOutput.bidTotal;
+        const dRev = isAskSell ? directOutput.askTotal : directOutput.bidTotal;
+
+        const nDailyProfit = nRev - tCost - nOpen;
+        const rDailyProfit = rRev - rOpen;
+        const netDailyProfit = nDailyProfit + rDailyProfit + dRev - consCost;
+
+        return {
+            keySource: src,
+            modeId: modeMeta.id,
+            label: modeMeta.label,
+            buyLabel: modeMeta.buyLabel,
+            sellLabel: modeMeta.sellLabel,
+            buySide: modeMeta.buySide,
+            sellSide: modeMeta.sellSide,
+            ticketUnitCost: tCostUnit,
+            openingKeyUnitCost: openUnit,
+            openingKeyPrices: sc.openingKeys.map((k) => ({
+                itemHrid: k.itemHrid,
+                quantity: k.quantity,
+                unitCost: isAskBuy ? k.ask : k.bid,
+            })),
+            ticketCost: tCost,
+            normalOpeningCost: nOpen,
+            refinementOpeningCost: rOpen,
+            openingCost: openCost,
+            dailyConsumablesCost: consCost,
+            totalCost: tCost + openCost + consCost,
+            grossNormalRevenue: grossNormal,
+            grossRefinementRevenue: grossRefinement,
+            grossDirectRevenue: grossDirect,
+            grossTotalRevenue: grossNormal + grossRefinement + grossDirect,
+            normalRevenue: nRev,
+            refinementRevenue: rRev,
+            directRevenue: dRev,
+            totalRevenue: nRev + rRev + dRev,
+            normalChestUnitProfit: normalQuantity > 0 ? nDailyProfit / normalQuantity : 0,
+            refinementChestUnitProfit: refinementQuantity > 0 ? rDailyProfit / refinementQuantity : 0,
+            dailyProfit: netDailyProfit,
+            profitPerRun: clears > 0 ? netDailyProfit / clears : 0,
+        };
+    };
+
+    const matrix = {
+        materials: {},
+        market: {},
+    };
+    for (const src of ["materials", "market"]) {
+        for (const modeMeta of DUNGEON_PRICE_MODES) {
+            matrix[src][modeMeta.id] = buildModeEntry(src, modeMeta);
+        }
+    }
+
     const normKeySource = keySource === "market" ? "market" : "materials";
     const normBuySide = buySide === "bid" ? "bid" : "ask";
     const normSellSide = sellSide === "ask" ? "ask" : "bid";
-    const sel = costScenarios[normKeySource];
-    const ticketCost = normBuySide === "ask" ? sel.ticketCostConservative : sel.ticketCostOptimistic;
-    const normalOpeningCost = normBuySide === "ask" ? sel.normalOpeningCostConservative : sel.normalOpeningCostOptimistic;
-    const refinementOpeningCost = normBuySide === "ask" ? sel.refinementOpeningCostConservative : sel.refinementOpeningCostOptimistic;
-    const openingCost = normalOpeningCost + refinementOpeningCost;
-    const normalRevenue = normSellSide === "ask" ? normalOutput.askTotal : normalOutput.bidTotal;
-    const refinementRevenue = normSellSide === "ask" ? refinementOutput.askTotal : refinementOutput.bidTotal;
-    const directRevenue = normSellSide === "ask" ? directOutput.askTotal : directOutput.bidTotal;
-    const normalChestDailyProfit = normalRevenue - ticketCost - normalOpeningCost;
-    const refinementChestDailyProfit = refinementRevenue - refinementOpeningCost;
-    const totalRevenue = normalRevenue + refinementRevenue + directRevenue;
-    const totalCost = ticketCost + openingCost + dailyConsumablesCoins;
-    const dailyProfit = normalChestDailyProfit + refinementChestDailyProfit + directRevenue - dailyConsumablesCoins;
+    const customModeId = `${normBuySide}_${normSellSide}`;
+    const customScenario = matrix[normKeySource][customModeId];
 
     return {
         actionHrid,
@@ -427,13 +633,22 @@ export function calculateDungeonProfit({
         refinementQuantity,
         directRewards,
         openingKeys: [...expanded.openingKeys.entries()].map(([itemHrid, quantity]) => ({ itemHrid, quantity })),
-        dailyConsumablesCost: dailyConsumablesCoins,
+        dailyConsumablesCost: normBuySide === "ask" ? consumablesAsk : consumablesBid,
+        dailyConsumablesCostBySide: { ask: consumablesAsk, bid: consumablesBid },
         applyMarketTax: Boolean(applyMarketTax),
         regularTaxRate,
         cowbellTaxRate,
         excludeBackEquipmentValue: Boolean(excludeBackEquipmentValue),
         excludeCowbellValue: Boolean(excludeCowbellValue),
         ...materialSettings,
+        grossNormalRevenueBid: grossNormalOutput.bidTotal,
+        grossNormalRevenueAsk: grossNormalOutput.askTotal,
+        grossRefinementRevenueBid: grossRefinementOutput.bidTotal,
+        grossRefinementRevenueAsk: grossRefinementOutput.askTotal,
+        grossDirectRevenueBid: grossDirectOutput.bidTotal,
+        grossDirectRevenueAsk: grossDirectOutput.askTotal,
+        grossTotalRevenueBid: grossTotalOutput.bidTotal,
+        grossTotalRevenueAsk: grossTotalOutput.askTotal,
         normalRevenueBid: normalOutput.bidTotal,
         normalRevenueAsk: normalOutput.askTotal,
         refinementRevenueBid: refinementOutput.bidTotal,
@@ -443,25 +658,12 @@ export function calculateDungeonProfit({
         totalRevenueBid: totalOutput.bidTotal,
         totalRevenueAsk: totalOutput.askTotal,
         expectedDrops: totalOutput.items,
+        grossExpectedDrops: grossTotalOutput.items,
         costScenarios,
-        customScenario: {
-            keySource: normKeySource,
-            buySide: normBuySide,
-            sellSide: normSellSide,
-            ticketCost,
-            openingCost,
-            normalOpeningCost,
-            refinementOpeningCost,
-            totalCost,
-            normalRevenue,
-            refinementRevenue,
-            directRevenue,
-            totalRevenue,
-            normalChestUnitProfit: normalQuantity > 0 ? normalChestDailyProfit / normalQuantity : 0,
-            refinementChestUnitProfit: refinementQuantity > 0 ? refinementChestDailyProfit / refinementQuantity : 0,
-            dailyProfit,
-            profitPerRun: clears > 0 ? dailyProfit / clears : 0,
-        },
+        matrix,
+        customScenario,
+        tokenValuations,
+        tokenShopSource: resolvedShop.source,
         missingPrices: [...missingPrices],
     };
 }
@@ -480,17 +682,21 @@ export function calculateDungeonProfitFromSimResult(simResult, playerHrid, optio
             : Number(simResult.combatDropQuantity?.[playerHrid] ?? 0);
 
     let dailyConsumablesCost = options.dailyConsumablesCost;
-    if (dailyConsumablesCost === undefined) {
+    let dailyConsumablesCostBySide = options.dailyConsumablesCostBySide || null;
+    if (dailyConsumablesCost === undefined && !dailyConsumablesCostBySide) {
         const marketData = options.marketData ?? getRawMarketData() ?? {};
-        const buySide = options.buySide === "bid" ? "bid" : "ask";
         const used = simResult.consumablesUsed?.[playerHrid] ?? {};
-        let total = 0;
+        let totalAsk = 0;
+        let totalBid = 0;
         for (const [itemHrid, amount] of Object.entries(used)) {
             const qty = Number(amount) || 0;
             if (qty <= 0) continue;
-            total += qty * getDungeonDirectPrice(itemHrid, buySide, { applyMarketTax: false, marketData });
+            totalAsk += qty * getDungeonDirectPrice(itemHrid, "ask", { applyMarketTax: false, marketData });
+            totalBid += qty * getDungeonDirectPrice(itemHrid, "bid", { applyMarketTax: false, marketData });
         }
-        dailyConsumablesCost = total * (24 / hours);
+        const scale = 24 / hours;
+        dailyConsumablesCostBySide = { ask: totalAsk * scale, bid: totalBid * scale };
+        dailyConsumablesCost = options.buySide === "bid" ? dailyConsumablesCostBySide.bid : dailyConsumablesCostBySide.ask;
     }
 
     const result = calculateDungeonProfit({
@@ -501,6 +707,7 @@ export function calculateDungeonProfitFromSimResult(simResult, playerHrid, optio
         clearMinutes,
         combatDropQuantity: dropQty,
         dailyConsumablesCost,
+        dailyConsumablesCostBySide,
     });
     if (!result) return null;
     return {
