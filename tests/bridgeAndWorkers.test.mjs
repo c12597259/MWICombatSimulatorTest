@@ -267,7 +267,7 @@ test("bridge v2.0 captures self, party, teammates, shrines, battle consumables a
 
     // Simulator side reads payload
     const sim = loadBridgeSandbox({ hostname: "127.0.0.1", gmStore });
-    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.0.0");
+    assert.equal(sim.sandbox.window.__MWI_SIM_BRIDGE__.version, "2.1.0");
     assert.ok(sim.dispatched.includes("mwi-sim-bridge-ready"));
     const payload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
 
@@ -306,6 +306,52 @@ test("bridge v2.0 captures self, party, teammates, shrines, battle consumables a
     const soloPayload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
     assert.equal(soloPayload.isParty, false);
     assert.deepEqual([...soloPayload.importedPlayerPositions], [true, false, false, false, false]);
+});
+
+test("bridge v2.1 preserves teammate combatConsumables from profile_shared when new_battle is absent", () => {
+    const gmStore = new Map();
+    const game = loadBridgeSandbox({ hostname: "www.milkywayidle.com", gmStore });
+    const wsUrl = "wss://api.milkywayidle.com/ws";
+    const pushFrame = (obj) => {
+        const ev = new game.MockMessageEvent(JSON.stringify(obj), wsUrl);
+        void ev.data;
+    };
+
+    pushFrame({
+        type: "init_character_data",
+        character: { id: 101, name: "HeroSelf" },
+        characterSkills: [{ skillHrid: "/skills/magic", level: 100 }],
+        characterItems: [],
+        characterAbilities: [],
+        actionTypeFoodSlotsMap: { "/action_types/combat": [{ itemHrid: "/items/apple" }] },
+        actionTypeDrinkSlotsMap: { "/action_types/combat": [{ itemHrid: "/items/wisdom_coffee" }] },
+        partyInfo: {
+            partySlotMap: {
+                0: { characterID: 101, name: "HeroSelf" },
+                1: { characterID: 202, name: "MateShared" },
+            },
+            party: { actionHrid: "/actions/combat/dragon_planet", difficultyTier: 0 },
+        },
+    });
+    pushFrame({
+        type: "profile_shared",
+        profile: {
+            character: { id: 202, name: "MateShared" },
+            characterSkills: [{ characterID: 202, skillHrid: "/skills/ranged", level: 110 }],
+            wearableItemMap: { "/item_locations/main_hand": { itemHrid: "/items/crossbow", enhancementLevel: 5 } },
+            equippedAbilities: [],
+            combatConsumables: [
+                { itemHrid: "/items/mooberry_cake" },
+                { itemHrid: "/items/lucky_coffee" },
+            ],
+        },
+    });
+
+    const sim = loadBridgeSandbox({ hostname: "prprmoka.github.io", gmStore });
+    const payload = sim.sandbox.window.__MWI_SIM_BRIDGE__.getPayload();
+    const p2 = JSON.parse(payload.exportObj[2]);
+    assert.deepEqual(p2.food["/action_types/combat"], [{ itemHrid: "/items/mooberry_cake" }]);
+    assert.deepEqual(p2.drinks["/action_types/combat"], [{ itemHrid: "/items/lucky_coffee" }]);
 });
 
 test("simulationWorkerPool manual worker helpers clamp properly and default to min(4, max)", () => {

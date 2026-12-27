@@ -2,15 +2,18 @@
 // @name         MWI Combat Simulator Bridge (c1 Enhanced)
 // @name:zh-CN   MWI 战斗模拟器桥接脚本 (c1 增强版)
 // @namespace    https://github.com/c12597259/MWICombatSimulatorTest
-// @version      2.0.0
+// @version      2.1.0
 // @description  Lightweight zero-lag read-only bridge that captures MWI character, party, teammate profiles, talismans, and combat shrines via filtered WebSocket hooks (compatible with MWITools cache).
 // @description:zh-CN 轻量零卡顿只读桥接脚本：通过消息类型预过滤监听 WebSocket，捕获自身/队伍/队友资料/符石/战斗神龛（并兼容 MWITools 缓存），供本战斗模拟器一键导入。
 // @match        https://www.milkywayidle.com/*
 // @match        https://test.milkywayidle.com/*
 // @match        https://www.milkywayidlecn.com/*
 // @match        https://milkywayidlecn.com/*
+// @match        https://prprmoka.github.io/MWISimLab/*
 // @match        http://localhost:*/*
 // @match        http://127.0.0.1:*/*
+// @updateURL    https://raw.githubusercontent.com/prprmoka/MWISimLab/feat/trigger-opt-fast/userscripts/mwi-sim-bridge.user.js
+// @downloadURL  https://raw.githubusercontent.com/prprmoka/MWISimLab/feat/trigger-opt-fast/userscripts/mwi-sim-bridge.user.js
 // @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -509,6 +512,11 @@
                 guildBuffs: normalizeGuildBuffLevels(profile.guildBuffLevelMap ?? profile.characterGuildBuffLevelMap ?? profile.guildBuffs),
                 talismans: profile.slottedTalismans ?? profile.characterTalismans ?? [],
                 talismanCombatStats: profile.talismanCombatStats ?? null,
+                combatConsumables: Array.isArray(profile.combatConsumables)
+                    ? profile.combatConsumables.filter((c) => c?.itemHrid).map((c) => ({ itemHrid: c.itemHrid }))
+                    : [],
+                food: slimConsumableSlots(profile.actionTypeFoodSlotsMap?.["/action_types/combat"]),
+                drinks: slimConsumableSlots(profile.actionTypeDrinkSlotsMap?.["/action_types/combat"]),
                 timestamp: Date.now(),
             };
             const map = readJson(KEYS.PROFILES, {});
@@ -528,15 +536,16 @@
         }
 
         if (msgType === "new_battle" && msg.actionHrid) {
-            const players = Array.isArray(msg.players)
-                ? msg.players.map((p) => ({
-                      characterID: p?.character?.id ?? p?.characterID ?? null,
-                      name: p?.character?.name ?? p?.name ?? "",
-                      combatConsumables: Array.isArray(p?.combatConsumables)
-                          ? p.combatConsumables.filter((c) => c?.itemHrid).map((c) => ({ itemHrid: c.itemHrid }))
-                          : [],
-                  }))
-                : [];
+            const rawPlayers = Array.isArray(msg.players)
+                ? msg.players
+                : (Array.isArray(msg.battle?.players) ? msg.battle.players : []);
+            const players = rawPlayers.map((p) => ({
+                characterID: p?.character?.id ?? p?.characterID ?? null,
+                name: p?.character?.name ?? p?.name ?? "",
+                combatConsumables: Array.isArray(p?.combatConsumables)
+                    ? p.combatConsumables.filter((c) => c?.itemHrid).map((c) => ({ itemHrid: c.itemHrid }))
+                    : [],
+            }));
             const isZoneDungeon = Boolean(msg.isDungeon || msg.battle?.dungeonInfo || DUNGEON_ZONES.has(msg.actionHrid));
             const difficultyTier = Number(msg.difficultyTier ?? 0);
             const sig = `${msg.actionHrid}|${difficultyTier}|${isZoneDungeon ? 1 : 0}|${players
@@ -619,8 +628,21 @@
         return;
     }
 
+    function splitCombatConsumables(list) {
+        const food = [];
+        const drinks = [];
+        if (!Array.isArray(list)) return { food, drinks };
+        for (const c of list) {
+            const hrid = c?.itemHrid;
+            if (!hrid) continue;
+            if (hrid.includes("coffee") || hrid.endsWith("_tea")) drinks.push({ itemHrid: hrid });
+            else food.push({ itemHrid: hrid });
+        }
+        return { food, drinks };
+    }
+
     // ---- Simulator side helpers (also compatible with MWITools GM storage keys) ----
-    function buildSelfExport(charData, shrineCache, mwitoolsShrines) {
+    function buildSelfExport(charData, shrineCache, mwitoolsShrines, selfBattlePlayer = null, battleUpdatedAt = 0) {
         const selfId = charData.character?.id;
         let guildBuffs = {};
         if (shrineCache?.buffs && (shrineCache.characterID == null || String(shrineCache.characterID) === String(selfId))) {
@@ -642,8 +664,17 @@
                       ? charData.combatUnit.combatAbilities
                       : (charData.characterAbilities || []).filter((a) => (a?.slotNumber ?? 0) > 0).sort((a, b) => a.slotNumber - b.slotNumber)
               );
-        const food = charData.food || slimConsumableSlots(charData.actionTypeFoodSlotsMap?.["/action_types/combat"]);
-        const drinks = charData.drinks || slimConsumableSlots(charData.actionTypeDrinkSlotsMap?.["/action_types/combat"]);
+        let food = charData.food || slimConsumableSlots(charData.actionTypeFoodSlotsMap?.["/action_types/combat"]);
+        let drinks = charData.drinks || slimConsumableSlots(charData.actionTypeDrinkSlotsMap?.["/action_types/combat"]);
+        if (
+            Array.isArray(selfBattlePlayer?.combatConsumables) &&
+            selfBattlePlayer.combatConsumables.length > 0 &&
+            (Number(battleUpdatedAt) || 0) > (Number(charData.updatedAt) || 0)
+        ) {
+            const live = splitCombatConsumables(selfBattlePlayer.combatConsumables);
+            food = live.food;
+            drinks = live.drinks;
+        }
         const triggerMap = charData.triggerMap || {
             ...(charData.abilityCombatTriggersMap || {}),
             ...(charData.consumableCombatTriggersMap || {}),
@@ -684,12 +715,23 @@
         const abilities = buildFiveSlotAbilities(profile.abilities || p.equippedAbilities);
         let food = [];
         let drinks = [];
+        const profileFood = Array.isArray(profile.food) ? profile.food : slimConsumableSlots(p.actionTypeFoodSlotsMap?.["/action_types/combat"]);
+        const profileDrinks = Array.isArray(profile.drinks) ? profile.drinks : slimConsumableSlots(p.actionTypeDrinkSlotsMap?.["/action_types/combat"]);
+        const profileConsumables =
+            Array.isArray(profile.combatConsumables) && profile.combatConsumables.length > 0
+                ? profile.combatConsumables
+                : (Array.isArray(p.combatConsumables) && p.combatConsumables.length > 0 ? p.combatConsumables : []);
         if (Array.isArray(battlePlayer?.combatConsumables) && battlePlayer.combatConsumables.length > 0) {
-            for (const c of battlePlayer.combatConsumables) {
-                if (!c?.itemHrid) continue;
-                if (c.itemHrid.includes("coffee")) drinks.push({ itemHrid: c.itemHrid });
-                else food.push({ itemHrid: c.itemHrid });
-            }
+            const split = splitCombatConsumables(battlePlayer.combatConsumables);
+            food = split.food;
+            drinks = split.drinks;
+        } else if (profileConsumables.length > 0) {
+            const split = splitCombatConsumables(profileConsumables);
+            food = split.food;
+            drinks = split.drinks;
+        } else if (profileFood.some((f) => f?.itemHrid) || profileDrinks.some((d) => d?.itemHrid)) {
+            food = profileFood;
+            drinks = profileDrinks;
         } else {
             const defaults = defaultConsumablesForWeapon(equipment);
             food = defaults.food;
@@ -768,7 +810,12 @@
 
         const selfId = charData.character.id;
         const selfName = charData.character.name || "Player 1";
-        const selfExport = buildSelfExport(charData, shrineCache, mwitoolsShrines);
+        const battlePlayersList = Array.isArray(battle?.players) ? battle.players : [];
+        const selfBattlePlayer =
+            battlePlayersList.find((bp) => bp?.characterID != null && String(bp.characterID) === String(selfId)) ||
+            battlePlayersList.find((bp) => bp?.name === selfName) ||
+            null;
+        const selfExport = buildSelfExport(charData, shrineCache, mwitoolsShrines, selfBattlePlayer, battle?.updatedAt || 0);
 
         const activeParty =
             partyCache && (partyCache.updatedAt || 0) >= (charData.updatedAt || 0)
@@ -872,7 +919,7 @@
         if (!isSimPage) return false;
         const target = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
         target.__MWI_SIM_BRIDGE__ = {
-            version: "2.0.0",
+            version: "2.1.0",
             getPayload: () => buildPayload(),
         };
         window.dispatchEvent(new CustomEvent("mwi-sim-bridge-ready"));
