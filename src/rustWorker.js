@@ -53,12 +53,18 @@ self.onmessage = async ({ data: request }) => {
         });
         self.postMessage(progressMessage(0));
         let lastReport = performance.now();
+        let lastTimeSeriesReport = lastReport;
+        const TIME_SERIES_INTERVAL_MS = 500;
         while (!simulation.done()) {
             const progress = JSON.parse(simulation.advance(10000));
-            // Yield/report by elapsed time, rather than a timer for every event chunk.
-            if (performance.now() - lastReport >= 100) {
+            const nowMs = performance.now();
+            // Yield/report by elapsed time; throttle heavy time_series payloads to reduce main-thread stutter.
+            if (nowMs - lastReport >= 100) {
                 const message = progressMessage(progress.progress);
-                if (input.visualization) message.timeSeriesData = JSON.parse(simulation.time_series());
+                if (input.visualization && nowMs - lastTimeSeriesReport >= TIME_SERIES_INTERVAL_MS) {
+                    message.timeSeriesData = JSON.parse(simulation.time_series());
+                    lastTimeSeriesReport = nowMs;
+                }
                 self.postMessage(message);
                 await new Promise(resolve => setTimeout(resolve, 0));
                 lastReport = performance.now();

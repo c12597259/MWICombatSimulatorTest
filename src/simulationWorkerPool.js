@@ -9,6 +9,15 @@ export function getDefaultWorkerCount(hardwareConcurrency) {
     return Math.min(4, getMaxWorkerCount(hardwareConcurrency));
 }
 
+// Foreground-friendly recommendation reserving a core and capping on low-memory devices.
+export function getRecommendedWorkerCount(hardwareConcurrency, deviceMemory) {
+    const max = getMaxWorkerCount(hardwareConcurrency);
+    const reserveOne = max >= 2 ? max - 1 : 1;
+    const mem = Number(deviceMemory);
+    const memCap = mem > 0 && mem <= 4 ? 2 : mem > 0 && mem <= 8 ? 3 : 4;
+    return Math.max(1, Math.min(reserveOne, memCap));
+}
+
 export function normalizeWorkerCount(value, maxWorkers) {
     const max = Math.max(1, Math.min(32, Math.floor(Number(maxWorkers) || 4)));
     const fallback = Math.min(4, max);
