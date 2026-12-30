@@ -46,6 +46,25 @@ test('all rune-bearing monsters respect tier gates, normal luck, party share in 
     }
 });
 
+test('Dragon Planet T0 rare chests ignore combat quantity but keep Rare Find and party share', () => {
+    const monster = '/monsters/elder_dragon';
+    const chest = '/items/large_treasure_chest';
+    const fragment = '/items/dragon_key_fragment';
+    const baseRate = combatMonsterDetailMap[monster].rareDropTable.find(drop => drop.itemHrid === chest).dropRate;
+    for (const testServer of [false, true]) {
+        const result = { testServer, difficultyTier: 0, numberOfPlayers: 3, deaths: { [monster]: 300 },
+            rareFindMultiplier: { player1: 2.036 }, dropRateMultiplier: { player1: 1.17 } };
+        for (const quantity of [0, .295, .445]) {
+            const drops = calcExpectedDropMap({ ...result, combatDropQuantity: { player1: quantity } }, 'player1');
+            assert.ok(Math.abs(drops.get(chest) - 100 * baseRate * 2.036) < 1e-9);
+            assert.ok(Math.abs(drops.get(fragment) - 100 * .05 * 1.17 * (1 + quantity)) < 1e-9);
+        }
+        const unbuffed = calcExpectedDropMap({ ...result, rareFindMultiplier: {}, dropRateMultiplier: {},
+            debuffOnLevelGap: { player1: -.1 } }, 'player1');
+        assert.ok(Math.abs(unbuffed.get(chest) - 90 * baseRate) < 1e-9);
+    }
+});
+
 test('purity rolls only for completed dungeons and only regular Temple chests contain runes', () => {
     const zones = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove', 'constellation_temple'];
     for (const [i, name] of zones.entries()) {

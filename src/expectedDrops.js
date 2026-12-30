@@ -38,14 +38,16 @@ export function calcExpectedDropMap(result, player) {
         return drops;
     }
 
-    const share = (1 + (result.debuffOnLevelGap?.[player] ?? 0)) * (1 + quantity) / result.numberOfPlayers;
+    const share = (1 + (result.debuffOnLevelGap?.[player] ?? 0)) / result.numberOfPlayers;
     for (const monster of Object.keys(result.deaths).sort()) {
         const detail = getCombatDefinition("combatMonsterDetailMap", monster, testServer);
         if (!detail) continue;
         const rolls = result.deaths[monster] * share;
+        // Combat Drop Quantity applies only to the regular monster drop table.
+        const regularRolls = rolls * (1 + quantity);
         for (const drop of detail.dropTable ?? []) {
             const rate = tierRate(drop, tier) * (result.dropRateMultiplier?.[player] ?? 1);
-            addDrop(drops, drop, Math.min(1, rate), rolls);
+            addDrop(drops, drop, Math.min(1, rate), regularRolls);
         }
         for (const drop of detail.rareDropTable ?? []) {
             if (tier < drop.minDifficultyTier) continue;
