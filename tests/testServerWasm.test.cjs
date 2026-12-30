@@ -123,7 +123,7 @@ for (const spec of [
     { name: 'production-baseline', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2 },
     { name: 'mana-spring-regen', testServer: false, zone: '/actions/combat/smelly_planet', tier: 2, manaSpring: true },
     { name: 'last-target-and-parry', testServer: true, zone: '/actions/combat/infernal_abyss',
-        weapons: ['regal_sword', 'chaotic_flail_refined', 'sundering_crossbow'], level: 220, seconds: 1800 },
+        weapons: ['regal_sword', 'chaotic_flail_refined', 'sundering_crossbow'], level: 220, seconds: 1800, seed: 7 },
     { name: 'live-mimic', testServer: false, lab: '/monsters/mimic', tankSetup: true, talismans: true },
     { name: 'live-tank', testServer: false, zone: '/actions/combat/dragon_planet', tier: 1, tankSetup: true, talismans: true },
     { name: 'live-temple', testServer: false, tankSetup: true, level: 500, seconds: 9000, zone: '/actions/combat/constellation_temple', temple: true, talismans: true },
@@ -151,7 +151,11 @@ for (const spec of [
         assert.ok(actual.result.manapointsGained.player1['/abilities/mana_spring'] > 0);
         assert.ok(actual.result.manapointsGained.player3['/abilities/mana_spring'] > 0);
     }
-    if (spec.weapons) assert.ok(Object.values(actual.result.hitpointsGained).some(row => row.parry > 0));
+    if (spec.name === 'last-target-and-parry') {
+        assert.ok(Object.values(actual.result.hitpointsGained).some(row => row.parry > 0));
+        // Seed 7 kills a casting boss by parry. Both engines used to count that kill twice.
+        assert.equal(actual.result.deaths['/monsters/demonic_overlord'], Math.floor(actual.result.encounters / 10));
+    }
     if (spec.temple) {
         assert.ok(actual.result.dungeonsCompleted > 0);
         for (const name of ['pegasus', 'gemini', 'leo', 'taurus', 'draco', 'orion']) {

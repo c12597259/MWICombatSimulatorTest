@@ -118,6 +118,28 @@ test('parry heals the lowest living HP fraction once, capped at missing HP, in b
     assert.equal(sim.simResult.hitpointsGained.player2.parry, 30);
 });
 
+test('a lethal spell parry credits one boss kill, one lifetime and one fragment roll', () => {
+    Math.random = () => .5;
+    const player = new Player();
+    player.hrid = 'player1';
+    const sim = new CombatSimulator([player], new Zone('/actions/combat/infernal_abyss', 4), null);
+    sim.reset();
+    Object.assign(player.combatDetails, { smashAccuracyRating: 1e6, smashMaxDamage: 200 });
+    Object.assign(player.combatDetails.combatStats, { parry: 1, consistency: 1 });
+    const boss = new Monster('/monsters/demonic_overlord', 4);
+    boss.reset();
+    boss.combatDetails.currentHitpoints = 1;
+    sim.enemies = [boss];
+    sim.simResult.updateTimeSpentAlive(boss.hrid, true, 0);
+    sim.simulationTime = 5e9;
+    assert.ok(sim.tryUseAbility(boss, new Ability('/abilities/fireball', 40)));
+    assert.equal(boss.combatDetails.currentHitpoints, 0);
+    assert.equal(sim.simResult.deaths[boss.hrid], 1);
+    assert.equal(sim.simResult.timeSpentAlive.find(row => row.name === boss.hrid).timeSpentAlive, 5e9);
+    const drops = calcExpectedDropMap({ ...sim.simResult, difficultyTier: 4, numberOfPlayers: 1 }, 'player1');
+    assert.ok(Math.abs(drops.get('/items/burning_key_fragment') - .252) < 1e-9);
+});
+
 test('last living enemy bonus applies to solo and chained autos, not earlier hits', () => {
     const attack = (testServer, stats, count) => {
         setCombatDataProfile(testServer);

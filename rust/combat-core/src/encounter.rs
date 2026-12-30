@@ -2189,6 +2189,7 @@ impl EncounterRun {
             }
         }
         self.next_attack(source)?;
+        // Record the caster's death once, including lethal parries and reflected damage.
         self.death_if_zero(source);
         self.check_end()?;
         Ok(true)
@@ -2334,7 +2335,10 @@ impl EncounterRun {
                 let result = self.attack(parry, source, None, AttackMode::Counter)?;
                 self.record_attack(parry, source, 1, &result);
                 self.record_returns(parry, source, &result, true, false);
-                self.death_if_zero(source);
+                // Preserve event order by cancelling immediately. The cast records the death.
+                if self.unit(source).attributes.details.current_hitpoints == 0.0 {
+                    self.clear_unit(source);
+                }
                 if self.unit(parry).attributes.details.current_hitpoints == 0.0
                     && (result.thorn_damage_done != 0.0 || result.retaliation_damage_done != 0.0)
                 {

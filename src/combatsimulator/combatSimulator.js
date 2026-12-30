@@ -1270,7 +1270,7 @@ class CombatSimulator extends EventTarget {
 
         this.addNextAttackEvent(source);
 
-        // Could die from reflect damage
+        // Record the caster's death once, including lethal parries and reflected damage.
         if (source.combatDetails.currentHitpoints == 0) {
             this.eventQueue.clearEventsForUnit(source);
             this.simResult.addDeath(source);
@@ -1400,16 +1400,12 @@ class CombatSimulator extends EventTarget {
                     this.simResult.addAttack(tempTarget, tempSource, "retaliation", attackResult.retaliationDamageDone > 0 ? attackResult.retaliationDamageDone : "miss");
                 }
 
-                if (tempTarget.combatDetails.currentHitpoints == 0) {
+                // Cancel pending events immediately to preserve event order. tryUseAbility records the death.
+                if (tempTarget.combatDetails.currentHitpoints === 0) {
                     this.eventQueue.clearEventsForUnit(tempTarget);
-                    this.simResult.addDeath(tempTarget);
-                    if (!tempTarget.isPlayer) {
-                        this.simResult.updateTimeSpentAlive(tempTarget.hrid, false, this.simulationTime);
-                    }
-                    // console.log(tempTarget.hrid, "died");
                 }
 
-                // Could die from reflect damage
+                // The defender can also die from reflected damage.
                 if (tempSource.combatDetails.currentHitpoints == 0 && 
                     (attackResult.thornDamageDone != 0 || attackResult.retaliationDamageDone != 0)
                 ) {
