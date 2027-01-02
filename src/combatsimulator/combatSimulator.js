@@ -275,6 +275,16 @@ class CombatSimulator extends EventTarget {
         this.simResult.testServer = isTestServerMode();
     }
 
+    recordDeath(unit) {
+        this.eventQueue.clearEventsForUnit(unit);
+        this.simResult.addDeath(unit);
+        if (unit.isPlayer) return;
+        this.simResult.updateTimeSpentAlive(unit.hrid, false, this.simulationTime);
+        if (this.zone && !this.zone.isDungeon) {
+            for (const player of this.players) this.simResult.recordDropRoll(player, unit.hrid);
+        }
+    }
+
     processEvent(event) {
         this.simulationTime = event.time;
 
@@ -622,11 +632,7 @@ class CombatSimulator extends EventTarget {
             }
 
             if (target.combatDetails.currentHitpoints == 0) {
-                this.eventQueue.clearEventsForUnit(target);
-                this.simResult.addDeath(target);
-                if (!target.isPlayer) {
-                    this.simResult.updateTimeSpentAlive(target.hrid, false, this.simulationTime);
-                }
+                this.recordDeath(target);
                 // console.log(target.hrid, "died");
             }
 
@@ -634,11 +640,7 @@ class CombatSimulator extends EventTarget {
             if (source.combatDetails.currentHitpoints == 0 && 
                 (attackResult.thornDamageDone != 0 || attackResult.retaliationDamageDone != 0)
             ) {
-                this.eventQueue.clearEventsForUnit(source);
-                this.simResult.addDeath(source);
-                if (!source.isPlayer) {
-                    this.simResult.updateTimeSpentAlive(source.hrid, false, this.simulationTime);
-                }
+                this.recordDeath(source);
                 break;
             }
 
@@ -893,11 +895,7 @@ class CombatSimulator extends EventTarget {
         }
 
         if (event.target.combatDetails.currentHitpoints == 0) {
-            this.eventQueue.clearEventsForUnit(event.target);
-            this.simResult.addDeath(event.target);
-            if (!event.target.isPlayer) {
-                this.simResult.updateTimeSpentAlive(event.target.hrid, false, this.simulationTime);
-            }
+            this.recordDeath(event.target);
         }
 
         this.checkEncounterEnd();
@@ -1272,11 +1270,7 @@ class CombatSimulator extends EventTarget {
 
         // Record the caster's death once, including lethal parries and reflected damage.
         if (source.combatDetails.currentHitpoints == 0) {
-            this.eventQueue.clearEventsForUnit(source);
-            this.simResult.addDeath(source);
-            if (!source.isPlayer) {
-                this.simResult.updateTimeSpentAlive(source.hrid, false, this.simulationTime);
-            }
+            this.recordDeath(source);
         }
 
         this.checkEncounterEnd();
@@ -1409,11 +1403,7 @@ class CombatSimulator extends EventTarget {
                 if (tempSource.combatDetails.currentHitpoints == 0 && 
                     (attackResult.thornDamageDone != 0 || attackResult.retaliationDamageDone != 0)
                 ) {
-                    this.eventQueue.clearEventsForUnit(tempSource);
-                    this.simResult.addDeath(tempSource);
-                    if (!tempSource.isPlayer) {
-                        this.simResult.updateTimeSpentAlive(tempSource.hrid, false, this.simulationTime);
-                    }
+                    this.recordDeath(tempSource);
                 }
             } else {
                 targets = targets.filter((unit) => unit && !avoidTarget.includes(unit.hrid) && unit.combatDetails.currentHitpoints > 0);
@@ -1595,11 +1585,7 @@ class CombatSimulator extends EventTarget {
                 }
 
                 if (target.combatDetails.currentHitpoints == 0) {
-                    this.eventQueue.clearEventsForUnit(target);
-                    this.simResult.addDeath(target);
-                    if (!target.isPlayer) {
-                        this.simResult.updateTimeSpentAlive(target.hrid, false, this.simulationTime);
-                    }
+                    this.recordDeath(target);
                     // console.log(target.hrid, "died");
                 }
 

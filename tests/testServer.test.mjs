@@ -65,6 +65,35 @@ test('Dragon Planet T0 rare chests ignore combat quantity but keep Rare Find and
     }
 });
 
+test('monster rolls use each player’s buffs at death, including capped and rare drops', () => {
+    const party = ['player1', 'player2'].map(hrid => Object.assign(new Player(), { hrid }));
+    const sim = new CombatSimulator(party, new Zone('/actions/combat/dragon_planet', 0), null);
+    const boss = new Monster('/monsters/elder_dragon', 0);
+    const stats = party[0].combatDetails.combatStats;
+    for (const rate of [.3, 0, .3]) {
+        sim.simResult.updateTimeSpentAlive(boss.hrid, true, 0);
+        Object.assign(stats, { combatDropRate: rate, combatDropQuantity: rate ? .25 : 0, combatRareFind: rate ? .5 : 0 });
+        sim.recordDeath(boss);
+    }
+    const result = sim.simResult;
+    assert.equal(result.dropRolls.player1[boss.hrid].length, 2);
+    assert.equal(result.dropRolls.player2[boss.hrid].length, 1);
+    const drops = calcExpectedDropMap(result, 'player1');
+    // Two capped 80% coin rolls, one unbuffed, shared by two players.
+    assert.equal(drops.get('/items/coin'), (2 * 1.25 + .8) * 105000 / 2);
+    const fragment = '/items/dragon_key_fragment';
+    assert.ok(Math.abs(drops.get(fragment) - (2 * 1.25 * 1.3 + 1) * .05 / 2) < 1e-9);
+    assert.ok(Math.abs(calcExpectedDropMap(result, 'player2').get(fragment) - 3 * .05 / 2) < 1e-9);
+    const chest = '/items/large_treasure_chest';
+    const base = combatMonsterDetailMap[boss.hrid].rareDropTable.find(drop => drop.itemHrid === chest).dropRate;
+    assert.equal(drops.get(chest), (2 * 1.5 + 1) * base / 2);
+    for (const rate of [0, .3]) {
+        stats.combatDropRate = rate;
+        result.setDropRateMultipliers(party[0]);
+        assert.deepEqual(calcExpectedDropMap(result, 'player1'), drops);
+    }
+});
+
 test('purity rolls only for completed dungeons and only regular Temple chests contain runes', () => {
     const zones = ['chimerical_den', 'sinister_circus', 'enchanted_fortress', 'pirate_cove', 'constellation_temple'];
     for (const [i, name] of zones.entries()) {

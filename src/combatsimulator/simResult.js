@@ -214,6 +214,20 @@ class SimResult {
         this.manapointsGained[unit.hrid][source] += amount;
     }
 
+    // Group equal kill-time bonuses instead of retaining an event per kill.
+    recordDropRoll(player, monster) {
+        const byPlayer = this.dropRolls ??= {};
+        const byMonster = byPlayer[player.hrid] ??= {};
+        const groups = byMonster[monster] ??= [];
+        const stats = player.combatDetails.combatStats;
+        const rate = 1 + stats.combatDropRate;
+        const rare = 1 + stats.combatRareFind;
+        const quantity = stats.combatDropQuantity;
+        const group = groups.find(g => g.rate === rate && g.rare === rare && g.quantity === quantity);
+        if (group) group.kills++;
+        else groups.push({ rate, rare, quantity, kills: 1 });
+    }
+
     setDropRateMultipliers(unit) {
         if (!this.dropRateMultiplier[unit.hrid]) {
             this.dropRateMultiplier[unit.hrid] = {};

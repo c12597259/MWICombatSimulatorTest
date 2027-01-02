@@ -73,6 +73,12 @@ function loadout(testServer, talismans, interrupts, level = 0, temple = false, t
 async function parity(spec) {
     await ready;
     const players = loadout(spec.testServer, spec.talismans, spec.interrupts, spec.level, spec.temple, spec.tankSetup, spec.manaSpring);
+    if (spec.bossCoffee) {
+        players[0].drinks[0] = new api.Consumable('/items/lucky_coffee', [
+            new api.Trigger('/combat_trigger_dependencies/targeted_enemy', '/combat_trigger_conditions/current_hp',
+                '/combat_trigger_comparators/greater_than_equal', 4000),
+        ]);
+    }
     if (spec.weapons) {
         players.length = spec.weapons.length;
         spec.weapons.forEach((weapon, i) => {
@@ -164,6 +170,21 @@ for (const spec of [
         const attacks = actual.result.attacks['/monsters/orion'];
         for (let i = 1; i <= 5; i++) assert.ok(attacks['player' + i]['/abilities/meteor_shower']);
     }
+});
+
+test('lucky coffee first triggered on a boss does not retroactively buff earlier kills', async () => {
+    const { actual } = await parity({ name: 'boss-coffee', testServer: false, zone: '/actions/combat/golem_cave',
+        level: 300, bossCoffee: true });
+    const { dropRolls, deaths } = actual.result;
+    for (const player of Object.values(dropRolls)) {
+        for (const [monster, groups] of Object.entries(player)) {
+            assert.equal(groups.reduce((sum, group) => sum + group.kills, 0), deaths[monster]);
+        }
+    }
+    const groups = dropRolls.player1['/monsters/granite_golem'];
+    assert.equal(groups.length, 2);
+    assert.ok(groups[0].rate < groups[1].rate);
+    assert.equal(dropRolls.player2['/monsters/granite_golem'].length, 1);
 });
 
 test('test engines support chunked runs, release handles, and cannot change the production engine', async () => {

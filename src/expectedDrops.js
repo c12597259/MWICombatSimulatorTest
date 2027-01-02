@@ -42,16 +42,25 @@ export function calcExpectedDropMap(result, player) {
     for (const monster of Object.keys(result.deaths).sort()) {
         const detail = getCombatDefinition("combatMonsterDetailMap", monster, testServer);
         if (!detail) continue;
-        const rolls = result.deaths[monster] * share;
-        // Combat Drop Quantity applies only to the regular monster drop table.
-        const regularRolls = rolls * (1 + quantity);
-        for (const drop of detail.dropTable ?? []) {
-            const rate = tierRate(drop, tier) * (result.dropRateMultiplier?.[player] ?? 1);
-            addDrop(drops, drop, Math.min(1, rate), regularRolls);
-        }
-        for (const drop of detail.rareDropTable ?? []) {
-            if (tier < drop.minDifficultyTier) continue;
-            addDrop(drops, drop, drop.dropRate * (result.rareFindMultiplier?.[player] ?? 1), rolls);
+        // Older results only have the final multipliers. Cap each kill-time
+        // group separately, since a capped drop cannot offset a missed buff.
+        const groups = result.dropRolls?.[player]?.[monster] ?? [{
+            kills: result.deaths[monster], quantity,
+            rate: result.dropRateMultiplier?.[player] ?? 1,
+            rare: result.rareFindMultiplier?.[player] ?? 1,
+        }];
+        for (const group of groups) {
+            const rolls = group.kills * share;
+            // Combat Drop Quantity applies only to the regular monster drop table.
+            const regularRolls = rolls * (1 + group.quantity);
+            for (const drop of detail.dropTable ?? []) {
+                const rate = tierRate(drop, tier) * group.rate;
+                addDrop(drops, drop, Math.min(1, rate), regularRolls);
+            }
+            for (const drop of detail.rareDropTable ?? []) {
+                if (tier < drop.minDifficultyTier) continue;
+                addDrop(drops, drop, drop.dropRate * group.rare, rolls);
+            }
         }
     }
     return drops;

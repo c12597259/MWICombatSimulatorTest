@@ -124,9 +124,9 @@ impl<T: Serialize> Serialize for Names<'_, T> {
     }
 }
 #[derive(Default)]
-struct ResourceTotals(IdMap<IdMap<JsonNum>>);
-struct Resources<'a>(&'a ResourceTotals, &'a Interner);
-impl Serialize for Resources<'_> {
+struct ResourceTotals<T = JsonNum>(IdMap<IdMap<T>>);
+struct Resources<'a, T>(&'a ResourceTotals<T>, &'a Interner);
+impl<T: Serialize> Serialize for Resources<'_, T> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut m = s.serialize_map(Some(self.0 .0.len()))?;
         for (id, v) in &self.0 .0 {
@@ -405,6 +405,14 @@ impl Serialize for Wipes<'_> {
         a.end()
     }
 }
+#[derive(Serialize)]
+struct DropGroup {
+    rate: f64,
+    rare: f64,
+    quantity: f64,
+    kills: u64,
+}
+
 pub struct SimResult {
     pub strings: Rc<Interner>,
     hp: ResourceTotals,
@@ -413,6 +421,7 @@ pub struct SimResult {
     consumables: ResourceTotals,
     attacks: AttackCounts,
     deaths: IdMap<JsonNum>,
+    drop_rolls: ResourceTotals<Vec<DropGroup>>,
     experience_gained: IdMap<[JsonNum; 7]>,
     pub encounters: JsonNum,
     pub last_encounter_finish_time: JsonNum,
@@ -455,6 +464,7 @@ impl SimResult {
             consumables: Default::default(),
             attacks: Default::default(),
             deaths: Default::default(),
+            drop_rolls: Default::default(),
             experience_gained: Default::default(),
             encounters: Default::default(),
             last_encounter_finish_time: Default::default(),
@@ -507,6 +517,27 @@ impl SimResult {
             }
         }
         self.last_dungeon_finish_time = JsonNum::float(time);
+    }
+    pub(crate) fn record_drop_roll(&mut self, player: &RuntimeUnit, monster: u32) {
+        let stats = &player.attributes.details.combat_stats;
+        let rate = 1.0 + stats.combat_drop_rate;
+        let rare = 1.0 + stats.combat_rare_find;
+        let quantity = stats.combat_drop_quantity;
+        let by_monster = self.drop_rolls.0.entry(player.hid).or_default();
+        let groups = by_monster.entry(monster).or_default();
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|g| g.rate == rate && g.rare == rare && g.quantity == quantity)
+        {
+            group.kills += 1;
+        } else {
+            groups.push(DropGroup {
+                rate,
+                rare,
+                quantity,
+                kills: 1,
+            });
+        }
     }
     pub(crate) fn apply(&mut self, op: ResultOp, units: &UnitArena<RuntimeUnit>, time: f64) {
         if matches!(op, ResultOp::Encounter) {
@@ -745,6 +776,9 @@ impl Serialize for ResultView<'_> {
             };
         }
         field!("deaths", Names(&r.deaths, strings));
+        if !r.drop_rolls.0.is_empty() {
+            field!("dropRolls", Resources(&r.drop_rolls, strings));
+        }
         field!("experienceGained", Experience(r));
         field!("encounters", r.encounters);
         field!("attacks", Attacks(&r.attacks, strings));

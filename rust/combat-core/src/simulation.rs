@@ -226,6 +226,15 @@ impl EncounterRun {
     pub(crate) fn emit(&mut self, op: ResultOp) {
         if let Some(full) = &mut self.full {
             full.result.apply(op, &self.units, self.time);
+            if let ResultOp::Death(id) = op {
+                let unit = self.units.get(id).unwrap();
+                if !unit.player && full.zone.as_ref().is_some_and(|zone| !zone.dungeon) {
+                    for player in &self.players {
+                        full.result
+                            .record_drop_roll(self.units.get(*player).unwrap(), unit.hid);
+                    }
+                }
+            }
         }
         if self.full.is_none() || self.tracing {
             self.operations
